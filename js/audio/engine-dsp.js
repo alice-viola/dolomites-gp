@@ -34,7 +34,7 @@ export class V10 {
     const f64 = n => new Float64Array(n);
     this.off = new Int32Array(10); for (let i = 0; i < 10; i++) { const b = i / 5 | 0, k = i % 5; this.off[i] = (CYC * 2 - 720 * (2 * k + b) + SKEW[i]) % CYC; } this.off0 = this.off.slice(); this.odd = this.up = 1;
     // tunables (see dev/audio.html)
-    this.k = { vary: 1, noise: 1, hiss: 1, steep: 1.1, look: 1.6e-4, smear: 3600, back: .50, blow: 9.6, valve: .53, prim: .40, tail: .56, rt: 2.8, spread: 8, uneven: 7, low: .35, scatter: 1.5, flutter: .08, drift: .004, turb: .22, wide: .3, pop: 1, whine: 1, rattle: 1, rock: 1 };
+    this.k = { vary: 1, noise: .5, hiss: .6, steep: 1.1, look: 1.6e-4, smear: 3600, back: .50, blow: 9.6, valve: .53, prim: .40, tail: .56, rt: 2.8, spread: 3.2, uneven: 3, low: .35, scatter: 1, flutter: .08, drift: .004, turb: .07, wide: .3, pop: 1, whine: 1, rattle: 1, rock: 1 };
     // exhaust
     this.F = f64(10 * N); this.B = f64(10 * N); this.TF = f64(2 * N); this.TB = f64(2 * N); this.D = f64(10); this.bk = new Int32Array(10); this.slow = f64(3); this.P = f64(10).fill(1);
     this.fy = f64(10); this.fs_ = f64(10); this.fm = f64(10); this.tm = f64(2); this.lb2 = f64(10); this.fd = f64(10).fill(60); this.ts = f64(2); this.td = f64(2).fill(30); this.lb = f64(10); this.ty = f64(2); this.lt = f64(2); this.uz = f64(2); this.nz = f64(2); this.nl = f64(2);
@@ -64,7 +64,7 @@ export class V10 {
     if (all || tc) missed[b] = Math.min(3, missed[b] + (tc ? 0 : .25) * (f + .1));
     else if (lit && missed[b] > .25 + 1.2 * Math.abs(this.rand())) { this.bang(b, (.35 + .42 * missed[b]) * (.75 + .35 * this.rand()) * (this.soft ? .45 : 1)); missed[b] = 0; }
     film[b] += (f - film[b]) * (1 - Math.exp(-2 * every / (f > film[b] ? .08 : .38)));               // fuel film on the ports, burns off in pops after the throttle closes
-    if (this.over > .5 && Math.abs(this.rand()) < every * (.6 + 7 * Math.max(0, film[b] - .1))) this.bang(b, .12 + .8 * Math.abs(this.rand()) ** 3);
+    if (this.over > .5 && Math.abs(this.rand()) < every * (1.2 + 10 * Math.max(0, film[b] - .1))) this.bang(b, .2 + 1.3 * Math.abs(this.rand()) ** 2.5);
     this.burn[i] = lit ? Math.max(.03, e * weak + (weak < 1 ? .035 : 0)) : 0;
   }
   bang(b, a) { this.popv[b] += a * this.k.pop; this.popd[b] = Math.exp(-1 / (this.fs * (.0004 + .0011 * Math.abs(this.rand())))); }

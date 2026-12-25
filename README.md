@@ -65,7 +65,7 @@ node tools/timing_test.mjs
 node tools/audio/check.mjs
 ```
 
-`ui_test` drives the menus and modes with real key presses, `timing_test` checks the lap clock and writes the autopilot's ghost lap, `audio/check` measures the engine sound (clicks, level, pitch against rpm).
+`ui_test` drives the menus and modes with real key presses, `timing_test` checks the lap clock and writes the autopilot's ghost lap, `audio/check` measures the engine sound (clicks, loudness, the V10 chord of engine orders 2.5, 5, 7.5 and 10, speed); it runs its parts side by side, one part alone is `node tools/audio/check.mjs tune`.
 
 `WEATHER=0` or `WEATHER=2` before `ui_test` runs its driving tests in sun or at night. `LIMIT=150` gives a slow or hot computer more seconds. `GAME=https://alice-viola.github.io/trento-v10/` tests the public page.
 
@@ -86,7 +86,7 @@ The public page updates one or two minutes after the push. Only the packed files
 | Folder | Content |
 |---|---|
 | `js/game` | Car physics, input, cameras, timing, ghost, display |
-| `js/audio` | Engine and rain sound, computed live, no recordings |
+| `js/audio` | Engine and rain sound, computed live, no recordings: `engine-dsp.js` (cylinders, valves, pipes), `voice-dsp.js` (what an overloaded microphone on the car records of it), `mixer-dsp.js` (views, street, limiter) |
 | `js/gfx` | Light, shadows, sky, reflections, sharpening, surfaces; `rain.js` (falling rain, splashes, glow around lamps), `night.js` (map of all coloured lights) |
 | `js/world` | City, landmarks, trees, people, parked cars; `neon.js` (signs, light strips, holograms, flying traffic) |
 | `assets` | Finished data the game loads |

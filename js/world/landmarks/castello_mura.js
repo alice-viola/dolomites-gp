@@ -1,0 +1,82 @@
+// Walls of the Buonconsiglio: bastion wall with roundels along the street, gate, covered wall walk down to Torre Aquila, Torre del Falco, service buildings behind the wall.
+import { M, seq, lerp, frame, local, up, unit, bays } from './castello_kit.js';
+import { TILE, STONE, SOFFIT, eaves, swallow } from './castello_rocca.js';
+const { PI, sin, cos, hypot, max, min, round } = Math;
+const WALL = '#b0a694', PARA = '#beb4a2', RF = { hex: TILE, soffit: SOFFIT }, F = (w = .2) => ({ w, d: .07, hex: STONE });
+
+// Stretch of bastion wall, outside on the left hand of a walker coming from its right end. pts = [x, z, top, ground outside, nx, nz]; nx, nz = true surface normal on round parts.
+// Section: battered foot, half-round cordon, parapet with coping, walk behind (depth `walk`, height `yw` or 1.75 below the top), inner face down to `yi`
+function bastion(m, pts, { yw = null, walk = 1.9, yi = 8, caps = true, batter = .1, cy = null } = {}) {
+  const n = pts.length, seg = seq(n - 1, i => { const [x, z] = unit(pts[i], pts[i + 1]); return [-z, x]; }), out = pts.map((p, i) => { if (p[4] !== undefined) return [p[4], p[5]]; const a = seg[max(i - 1, 0)], b = seg[min(i, n - 2)], k = 1 + a[0] * b[0] + a[1] * b[1]; return [(a[0] + b[0]) / k, (a[1] + b[1]) / k]; });
+  const prof = pts.map(([, , T, g]) => { const c = cy ?? T - 1.2, w = yw ?? T - 1.75, f = y => batter * (c - .16 - y), face = [[f(g - 2.5), g - 2.5], [f(g + 1.2), g + 1.2], [0, c - .16]]; return m.lod ? [[f(g - 2.5) - .04, g - 2.5], [-.04, c - .16], [-.04, T], [-.7, T], [-.7, w], [-walk, w], [-walk, yi]] : [...face, [.13, c - .09], [.16, c], [.13, c + .09], [0, c + .16], [0, T - .16], [.09, T - .14], [.09, T - .02], [-.3, T + .04], [-.72, T - .02], [-.72, T - .14], [-.62, T - .14], [-.62, w], [-walk, w], [-walk, yi]]; });
+  const L = [0]; for (let i = 1; i < n; i++) L.push(L[i - 1] + hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const mat = m.lod ? ['r', 'p', 's', 'p', 'w', 'r'] : ['r', 'r', 's', 's', 's', 's', 'p', 's', 's', 's', 's', 's', 's', 'p', 'w', 'r'], MAT = { r: ['rubble', WALL], p: ['ashlar', PARA], s: ['stone', '#c4b9a6'], w: ['ashlar', '#cdc4b4'] }, V = (i, k) => { const [o, y] = prof[i][k]; return [pts[i][0] + out[i][0] * o, y, pts[i][1] + out[i][1] * o]; };
+  mat.forEach((c, k) => m.with(...MAT[c], () => { for (let i = 0; i < n - 1; i++) { const [o0, y0] = prof[i][k], [o1, y1] = prof[i][k + 1], l = hypot(y1 - y0, o1 - o0) || 1, h = (y1 - y0) / l, v = (o0 - o1) / l, N = j => { const e = pts[j][4] !== undefined ? out[j] : seg[i]; return [e[0] * h, v, e[1] * h]; }, a = k === 0 && !m.lod ? [.55, .55, 1, 1] : [1, 1, 1, 1], K = c === 'r' ? 2.1 : c === 'p' ? 1.5 : 1, t = (c === 'w' ? [[L[i], o0], [L[i + 1], o0], [L[i + 1], o1], [L[i], o1]] : [[L[i], y0], [L[i + 1], y0], [L[i + 1], y1], [L[i], y1]]).map(e => [e[0] * K, e[1] * K]); m.smoothQuad([V(i, k), V(i + 1, k), V(i + 1, k + 1), V(i, k + 1)], [N(i), N(i + 1), N(i + 1), N(i)], t, a); } }));
+  if (caps) m.with('rubble', PARA, () => { m.poly(prof[0].map((_, k) => V(0, k))); m.poly(prof[n - 1].map((_, k) => V(n - 1, k)).reverse()); });
+}
+// points on a circle from bearing a to b (degrees), T top, g ground
+const arc = (x, z, r, a, b, T, g, n) => seq(n + 1, i => { const t = lerp(a, b, i / n) * PI / 180; return [x + sin(t) * r, z - cos(t) * r, T, typeof g === 'function' ? g(i / n) : g, sin(t), -cos(t)]; });
+// round bastion: parapet cut by gun embrasures at the given bearings, paved floor
+function roundel(m, x, z, r, a, b, T, floor, g, ports, batter = .035, back = null) {
+  if (m.lod) r -= .06; const w = 58 / r, cut = m.lod ? [] : ports, e = [a, ...cut.flatMap(p => [p + w / 2, p - w / 2]), b], o = { yw: floor, walk: 1.2, batter, cy: T - 1.45 };
+  for (let i = 0; i + 1 < e.length; i++) bastion(m, arc(x, z, r, e[i], e[i + 1], i % 2 ? T - 1.05 : T, g, m.lod ? 6 : max(2, round(Math.abs(e[i] - e[i + 1]) / 11))), o);
+  m.with('ashlar', '#cbc2b2', () => m.poly(up([...arc(x, z, r - 1.1, a, b, 0, 0, 12), ...(back ?? [])].map(p => [p[0], floor - .01, p[1]])))); if (back) m.with('rubble', WALL, () => { const [s, t] = arc(x, z, r, a, b, 0, 0, 1); for (const e of [back, [t, back[0]], [back[1], s]]) m.W(...e, 7, floor - .01); });
+}
+
+export function mura(lod = 0) {
+  const m = new M(lod), E = [.3868, .9222], O = [-.9222, .3868], at = (s, o = 0) => [-61.9 + E[0] * s + O[0] * o, -1698.1 + E[1] * s + O[1] * o]; // along the wall from the service building to the gate, o = towards the street
+  // north roundel and the wall south to the gate
+  bastion(m, [[-71.6, -1747.4, 16.9, 5], [-75.6, -1749.1, 16.2, 4.4], [-81.5, -1751.9, 15.6, 3.7], [-91.2, -1756.4, 15.6, 3]], { yw: 13.4, walk: 1.2 }); roundel(m, -84.4, -1751.6, 7.3, -62, -178, 15.65, 13.6, 2.8, [-88, -132, -164], .09); m.with('rubble', WALL, () => m.lathe(-91.1, -1755.75, [[1.85, .3], [.55, 14]], lod ? 6 : 14)); m.with('ashlar', '#c4baa8', () => m.poly(up([[-90.6, 13.55, -1755.6], [-81.5, 13.55, -1751.5], [-71.6, 13.55, -1746.8], [-70.6, 13.55, -1736.6], [-77.5, 13.55, -1738.4], [-80.2, 13.55, -1744.9], [-87, 13.55, -1746]]))); m.with('rubble', WALL, () => { m.W([-77.5, -1738.4], [-70.6, -1736.6], 2, 13.54); m.W([-70.6, -1736.6], [-71.6, -1746.8], 2, 13.54); });
+  bastion(m, [[-85.06, -1744.59, 15.6, 3.6], [-80.5, -1743.2, 15.6, 4], [-79.4, -1739.8, 15.6, 4.2], [-71.2, -1720.3, 15.8, 4.6], [...at(-9), 16.5, 5.2], [...at(3.1), 16.9, 6]]); bastion(m, [[...at(9.4), 16.9, 6.1], [...at(13.6), 16.9, 6.1]]);
+  gate(m, frame(at(3, 1.3), at(9.5, 1.3)), at);
+  roundel(m, -55.3, -1679.7, 5.9, -10, -216, 17.1, 14.8, 6.2, [-52, -103, -155], .035, [[-50.9, -1675.7], [-55.2, -1686]]);
+  // south wall, second roundel, bend with the sundial, return to the tower
+  const S = t => [lerp(-52.4, -16.6, t), lerp(-1675, -1592.7, t)]; bastion(m, [[...S(0), 14.5, 6.2], [...S(.2), 14.8, 6.4], [...S(.4), 14.7, 6.9], [...S(.6), 14.95, 7.4], [...S(.8), 15, 8], [...S(1), 15.1, 8.4]], { batter: .085 });
+  roundel(m, -14.9, -1587.1, 6, -17, -210, 17.6, 15.5, 8.4, [-62, -112, -163], .035, [[-10.3, -1582.6], [-15.4, -1593.6]]);
+  bastion(m, [[-11.9, -1582.7, 15, 8.6], [-3.2, -1563.6, 15.1, 8.6], [4.2, -1547, 15.3, 8.8], [6.9, -1542.7, 15.9, 8.9]], { batter: .035 }); const c0 = [6.9, -1542.7], c1 = [9.1, -1540.1], c2 = [14.7, -1533.4], c3 = [25.7, -1533];
+  const wall = (a, b, T, y0, T1 = 11, t = 1) => { const P = frame(a, b), B = P(P.L, 0, -t), A = P(0, 0, -t); m.with('rubble', WALL, () => { m.W(a, b, y0, T, [], { yg: y0 + 2.4 }); m.W([B[0], B[2]], [A[0], A[2]], min(y0, T1 - 3), T); m.W([A[0], A[2]], a, y0, T); m.W(b, [B[0], B[2]], y0, T); }); m.with('stone', '#c4b9a6', () => { if (lod) m.quad(P(0, T), P(P.L, T), P(P.L, T, -t), P(0, T, -t)); else m.sl(P, -.06, T, P.L + .06, T + .16, -t - .08, .08, '+'); }); return P; };
+  wall(c0, c1, 16.6, 6.6); const P = wall(c1, c2, 17.4, 6.8); wall(c2, c3, 15.3, 7.5); wall(c3, [24.05, -1524.45], 14.6, 8.2); wall([25.7, -1533.7], [33, -1533.9], 15, 8.6, 11); sundial(m, P);
+  m.with('rubble', '#b8ac98', () => { m.W([32.4, -1529], [25.4, -1529], 8.6, 13.9); m.poly(up([[25, 13.9, -1529], [32.4, 13.9, -1529], [32.4, 13.9, -1524.4], [24.4, 13.9, -1524.4]])); });
+  // low wall between garden and moat, with its coping
+  for (const [a, b, T, g] of [[[34.2, -1585.4], [31.2, -1566], 16.3, 11.2], [[31.2, -1566], [28.6, -1549.5], 15.7, 10.8], [[28.6, -1549.5], [26.3, -1534.2], 14.9, 10.6]]) wall(b, a, T, g - 2.5, 13, .8);
+  const ramp = frame([-41, -1650.2], [-20.6, -1658.9]); m.with('rubble', WALL, () => { for (const [a, b] of [[[-41, -1650.2], [-20.6, -1658.9]], [[-20.9, -1659.6], [-41.3, -1650.9]]]) m.W(a, b, 7, 14.4); }); m.with('stone', '#c4b9a6', () => m.sl(ramp, 0, 14.4, ramp.L, 14.55, -.85, .08, lod ? 'fbrl' : '+'));
+  // crenellated wall along the ramp from the gate to the castle
+  { const a = [-49.4, -1683.2], b = [-27.8, -1692.6], G = frame(a, b); m.with('rubble', PARA, () => { m.W(a, b, 7, 15.2); m.W([-28.1, -1693.3], [-49.7, -1683.9], 7, 15.2); m.quad(G(0, 15.2), G(G.L, 15.2), G(G.L, 15.2, -.76), G(0, 15.2, -.76)); m.quad(G(0, 7, -.76), G(0, 7), G(0, 15.2), G(0, 15.2, -.76)); m.quad(G(G.L, 7), G(G.L, 7, -.76), G(G.L, 15.2, -.76), G(G.L, 15.2)); }); swallow(m, G, 0, G.L, 15.2, { h: 1.35, w: 1.1, gap: .8, t: .45, back: null }); }
+  walk(m); falco(m); service(m); return m;
+}
+// main entrance: projecting stone block with a round-arched portal, steps down to the street
+function gate(m, P, at) {
+  const L = P.L, x = L / 2, y = 7.5, T = 16.9; m.with('ashlar', '#c6bba8', () => m.W([P(0, 0)[0], P(0, 0)[2]], [P(L, 0)[0], P(L, 0)[2]], 3.4, T, [{ x, y, w: 2.3, h: 3.9, arch: 'round', depth: .6, fill: 'door', fillHex: '#4d3220', frame: { w: .42, d: .12, hex: '#d8cfbf' }, foot: true }, { x: x - 2.2, y: 12.9, w: .8, h: 1.1, depth: .4, fill: 'dark', grille: true, frame: F(.18), sill: true }, { x: x + 2.2, y: 12.9, w: .8, h: 1.1, depth: .4, fill: 'dark', grille: true, frame: F(.18), sill: true }], { yg: 5.7 }));
+  m.with('ashlar', '#c6bba8', () => { m.W(at(3, -1.6), at(3, 1.3), 3.4, T); m.W(at(9.5, 1.3), at(9.5, -1.6), 3.4, T); m.W(at(9.5, -1.6), at(3, -1.6), 6, T, [{ x, y: 7.6, w: 2.3, h: 3.8, arch: 'round', depth: .5, fill: 'dark' }]); });
+  m.with('stone', '#cbc1b0', () => { m.quad(P(0, T), P(L, T), P(L, T, -2.9), P(0, T, -2.9)); if (m.lod) return m.poly([P(x - 1.7, y - .02), P(x + 1.7, y - .02), P(x + 1.7, 5.6, 5), P(x - 1.7, 5.6, 5)].reverse()); m.sl(P, -.12, T - .5, L + .12, T - .28, 0, .14); m.sl(P, -.2, T - .28, L + .2, T, -.1, .26); m.sl(P, x - 1.9, 11.85, x + 1.9, 12.05, 0, .3); m.poly([P(x - .75, 13.4, .12), P(x, 12.75, .12), P(x + .75, 13.4, .12), P(x + .75, 14.7, .12), P(x - .75, 14.7, .12)]); m.sl(P, x - .95, 14.7, x + .95, 14.9, 0, .22); m.sl(P, x - 1.75, 4, x + 1.75, y, 0, 1, 'b'); for (let i = 0; i < 12; i++) m.sl(P, x - 1.75, 4, x + 1.75, y - .152 * (i + 1), 1 + i * .33, 1.33 + i * .33, 'b'); for (const s of [-1, 1]) { const a = x + s * 1.75, b = a + s * .4, l = min(a, b), r = max(a, b); m.sl(P, l, 4, r, y + .75, 0, 1.2, 'b'); m.quad(P(l, y + .75, 1.2), P(l, 5.9, 5.3), P(r, 5.9, 5.3), P(r, y + .75, 1.2)); m.poly([P(l, 4, 1.2), P(l, 4, 5.3), P(l, 5.9, 5.3), P(l, y + .75, 1.2)]); m.poly([P(r, 4, 5.3), P(r, 4, 1.2), P(r, y + .75, 1.2), P(r, 5.9, 5.3)]); m.quad(P(l, 4, 5.3), P(r, 4, 5.3), P(r, 5.9, 5.3), P(l, 5.9, 5.3)); } });
+}
+// small door with a painted sundial above it, at the corner towards Torre Aquila
+function sundial(m, P) {
+  if (m.lod) return; const x = 1.7, cx = 4.4, y0 = 12.2; m.hole({ x, y: 9.1, w: 1.1, h: 2.2, arch: 'round', depth: -.04, fill: 'door', frame: { w: .24, d: .12, hex: STONE }, foot: true }, P);
+  m.with('plaster', '#e6dcc6', () => m.sl(P, cx - 1.1, y0, cx + 1.1, y0 + 2.2, 0, .06)); m.with('paint', '#7a4a32', () => { for (const [a, b, c, d] of [[-1.02, .06, 1.02, .12], [-1.02, 2.08, 1.02, 2.14], [-1.02, .12, -.96, 2.08], [.96, .12, 1.02, 2.08]]) m.quad(P(cx + a, y0 + b, .07), P(cx + c, y0 + b, .07), P(cx + c, y0 + d, .07), P(cx + a, y0 + d, .07)); for (let i = 0; i <= 10; i++) { const t = PI * (1 + (i + .6) / 11.2), e = .018, r0 = .3, r1 = i % 2 ? 1.25 : 1.4, k = min(1, .92 / max(.01, Math.abs(cos(t)) * r1)), X = r => cx + cos(t) * r * k, Y = r => y0 + 1.8 + sin(t) * r * k, dx = -sin(t) * e, dy = cos(t) * e; m.quad(P(X(r0) + dx, Y(r0) + dy, .07), P(X(r0) - dx, Y(r0) - dy, .07), P(X(r1) - dx, Y(r1) - dy, .07), P(X(r1) + dx, Y(r1) + dy, .07)); } });
+  m.with('metal', '#3a3632', () => m.tube([P(cx, y0 + 1.8, .05), P(cx, y0 + 1.25, .55)], .015, 5));
+}
+// covered wall walk: long narrow building on the old town wall
+function walk(m) {
+  const W = [[41.6, -1581.6], [38.6, -1563], [36.9, -1552], [32.3, -1530], [31.6, -1524.4]], E = [[46, -1582.4], [43, -1563], [41.4, -1552], [36.9, -1530], [35.55, -1524.4]];
+  for (let i = 0; i < 4; i++) { const a = W[i], b = W[i + 1], c = E[i], d = E[i + 1], P = frame(a, b), n = max(1, round(P.L / 4.6)), y = 28.35, R = (p, k, h) => [p[0] + (p === c || p === d ? 1 : -1) * k, h, p[1]], mid = (p, r) => [(p[0] + r[0]) / 2, 31.15, (p[1] + r[1]) / 2];
+    m.with('rubble', '#b9ad98', () => m.W(a, b, 8.4, y, bays(0, P.L, n).map(x => ({ x, y: 21.5, w: .3, h: 1.1, depth: .4, fill: 'dark', frame: F(.14) })), { yg: 11.6 })); swallow(m, P, 0, P.L, y, { h: 1.6, w: 1.25, gap: .8, t: .16, back: '#cfc3ad', hex: '#d3cabb' }); m.with('rubble', '#b9ad98', () => m.W(d, c, 8.4, 30.1)); eaves(m, P, 0, P.L, 30.22, .5, 1.1);
+    m.roof(up([R(a, .55, 30.15), R(b, .55, 30.15), mid(b, d), mid(a, c)]), RF); m.roof(up([R(c, .5, 30.15), R(d, .5, 30.15), mid(b, d), mid(a, c)]), RF); m.cap(mid(a, c), mid(b, d)); }
+  // northern stretch between Torre del Falco and the palace
+  const a = [34.6, -1606.8], b = [40.1, -1587.9], c = [38.8, -1608], d = [44.4, -1589.6], P = frame(a, b); m.with('rubble', '#b9ad98', () => { m.W(a, b, 9, 30.1, [2, 7, 12, 17].map(x => ({ x, y: 26.8, w: .7, h: 1, depth: .35, fill: 'dark', frame: F(.16), sill: true })), { yg: 12 }); m.W(d, c, 9, 30.1); }); m.roof(up([[34, 30.15, -1606.6], [39.4, 30.15, -1588.4], [42.1, 31.2, -1589.1], [36.7, 31.2, -1607.4]]), RF); m.roof(up([[39.4, 30.15, -1608.2], [44.9, 30.15, -1589.8], [42.1, 31.2, -1589.1], [36.7, 31.2, -1607.4]]), RF);
+}
+function falco(m) {
+  const r = [[40, -1588], [44.9, -1589.4], [46.6, -1582.5], [41.7, -1581.2]], Y = 36.6, w = (x, y, k = 1) => ({ x, y, w: k, h: 1.6, arch: 'round', depth: .4, fill: 'dark', frame: F(.2), sill: true }), side = [[3, 2], [2, 1], [1, 0], [0, 3]]; // walls seen from outside: south, east, north, west
+  m.with('plasterOld', '#c9bba3', () => side.forEach(([i, j], k) => { const L = hypot(r[i][0] - r[j][0], r[i][1] - r[j][1]); m.W(r[i], r[j], 8.4, Y, k % 2 ? [w(L * .3, 33), w(L * .7, 33), w(L / 2, 25.5, .8)] : [w(L / 2, 33), w(L / 2, 25.5, .8)], { yg: 12, eave: .6 }); }));
+  const o = r.map(([x, z]) => { const dx = x - 43.3, dz = z + 1585.3, l = hypot(dx, dz); return [x + dx / l * 1, 36.45, z + dz / l * 1]; }), A = [42.7, 38.15, -1586.4], B = [43.8, 38.15, -1584.2]; m.roof(up([o[0], o[1], A]), RF); m.roof(up([o[2], o[3], B]), RF); m.roof(up([o[1], o[2], B, A]), RF); m.roof(up([o[3], o[0], A, B]), RF); m.cap(A, B); for (const [p, s] of [[o[0], A], [o[1], A], [o[2], B], [o[3], B]]) m.cap(p, s);
+  if (!m.lod) r.forEach((c, i) => m.quoins(c, unit(c, r[(i + 1) % 4]), unit(c, r[(i + 3) % 4]), 12, 36, { hexes: [STONE, '#c2b7a4', '#cbbfae'] }));
+}
+// two long service buildings behind the wall
+function service(m) {
+  const A = local(-71.8, -1745.6, 25.5), wall = '#cabda6', w = (x, y) => ({ x, y, w: 1, h: 1.4, depth: .3, bars: [2, 2], frame: F(.16), sill: true }); m.with('rubble', '#b3a690', () => { m.W(A(32.4, .2), A(4.6, .2), 2.5, 17.8, [5, 11, 17, 23].map(x => ({ x, y: 13.2, w: .5, h: 1, depth: .4, fill: 'dark', frame: F(.15) })), { yg: 5.4 }); m.W(A(46, .2), A(32.4, .2), 3.5, 21.6); }); m.with('plasterOld', wall, () => { m.W(A(4.6, .2), A(4.6, 8.8), 3, 14.6, [w(2.2, 10.4), w(6.4, 10.4)], { top: [[0, 17.6], [8.6, 14.5]] }); m.W(A(4.6, 8.8), A(46, 8.8), 3, 14.5, bays(1, 40.4, 10).flatMap(x => [w(x, 11.2), w(x, 7.4)])); });
+  m.roof(up([A(4.2, .1, 17.75), A(33, .1, 18.4), A(33, 9.5, 14.3), A(4.2, 9.5, 14.3)]), RF); m.roof(up([A(32.6, .1, 21.7), A(46.6, .1, 22.3), A(46.6, 9.4, 14.6), A(32.6, 9.4, 14.5)]), RF); m.with('plasterOld', wall, () => m.poly([A(32.8, .2, 16), A(32.8, 9, 13), A(32.8, 9, 14.6), A(32.8, .2, 21.6)]));
+  // main one: ridge parallel to the moat, its west eaves sit on the bastion wall
+  const B = local(-60.3, -1728.6, 51), e0 = B(1, .4, 14.45), e1 = B(27.4, .4, 14.7), r0 = B(8.5, 8.6, 17.3), r1 = B(27.4, 10.4, 18), w0 = B(2.6, 14.2, 15.1), w1 = B(25.4, 21.4, 15.7), w2 = B(27.4, 19.2, 16);
+  for (const p of [[e0, e1, r1, r0], [e0, r0, w0], [r0, r1, w2, w1, w0]]) m.roof(up(p), RF); const f0 = B(27.2, .4, 14.75), f1 = B(41.8, .4, 14.9), g0 = B(27.2, 6.6, 16.9), g1 = B(41.8, 6.6, 16.9), h0 = B(27.2, 13.3, 14.6), h1 = B(41.8, 11.6, 14.8); m.roof(up([f0, f1, g1, g0]), RF); m.roof(up([g0, g1, h1, h0]), RF); m.cap(r0, r1); m.cap(g0, g1);
+  m.with('plasterOld', wall, () => { m.W(B(27.2, 1), B(1.4, 1), 3, 14.6, bays(1, 24.8, 6).flatMap(x => [w(x, 7.6), w(x, 11.2)])); m.W(B(41.4, 1), B(27.2, 1), 4, 14.9, bays(.6, 13.6, 4).map(x => w(x, 11.2))); m.W(B(1.4, 1), B(2.8, 14), 3, 15, [w(3.5, 11.2), w(9.5, 11.2)]); m.W(B(41.4, 11.4), B(41.4, 1), 5, 15, [w(3, 11.2), w(7.4, 11.2)], { top: [[0, 14.8], [4.8, 16.8], [10.4, 14.9]] }); m.W(B(27.2, 13), B(41.4, 11.4), 4, 14.7, bays(.6, 13.6, 4).map(x => w(x, 11.2))); m.W(B(27.2, 19), B(27.2, 1), 4, 15.6, [], { top: [[0, 16], [8.8, 17.9], [18, 14.8]] }); });
+}

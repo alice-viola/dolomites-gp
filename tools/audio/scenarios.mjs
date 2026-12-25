@@ -1,0 +1,50 @@
+// Test runs for the sound, shared by render.mjs (node) and dev/audio.html (browser), so both play exactly the same thing.
+import { FIELDS, pack } from '../../js/audio/mixer-dsp.js';
+import { Driver, LapDemo, VMAX } from './driver.mjs';
+
+const clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, ramp = (t, a, b) => clamp((t - a) / (b - a));
+const base = { rpm: 4500, throttle: 0, torque: 0, cut: 0, limiter: false, shifting: false, gear: 0, clutch: 1, speed: 0, slipLong: 0, slipLat: 0, tyreLoad: 1, surface: 'asphalt', roughness: .1, wallL: 60, wallR: 60, height: 0, tunnel: 0, crowd: 0, river: 0, trackside: null };
+const steady = (rpm, throttle, o = {}) => () => ({ s: { ...base, rpm, throttle, torque: throttle > .1 ? 350 * throttle : -70, gear: 6, speed: rpm / 19000 * VMAX[6], ...o } });
+const STREET = { wallL: 4.5, wallR: 5.5, height: 16 };
+function launch(o) { let d; return (t, dt) => { if (t === 0) d = new Driver(); d.ev.length = 0; if (t > .6) for (let k = 0; k < 4; k++) d.step(dt / 4, 1, 0); else d.rpm += (13500 - d.rpm) * .12; const s = d.state(dt, o); if (t <= .6) { s.throttle = .45; s.cut = 0; } return { s, ev: d.ev }; }; }
+function flyby(pass, v) { return (t, dt) => { const x = (t - 4) * v, dist = Math.hypot(x, pass), gear = 6; return { s: { ...base, rpm: 17200 + 260 * t, throttle: 1, torque: 340, gear, speed: v, wallL: 12, wallR: 30, height: 9, trackside: { dist, radialSpeed: v * x / dist, pan: clamp(x / 40, -1, 1) } } }; }; }
+
+export const SCENARIOS = {
+  idle: { len: 5, f: () => ({ s: { ...base } }) },
+  blips: { len: 6, f: t => { const k = t % 1.7, on = t > .5 && t < 5.4 && k > .5 && k < .78, r = t > .5 ? k - .5 : -1; const up = clamp(r / .3), dn = clamp((r - .3) / .85); return { s: { ...base, throttle: on ? 1 : 0, rpm: r < 0 ? 4500 : 4500 + 13000 * (up ** .75) * (1 - dn) ** 1.6, torque: on ? 300 : -60 } }; } },
+  launch: { len: 11, f: launch({}) },
+  launch_tcam: { len: 11, view: 'tcam', f: launch({}) },
+  launch_cockpit: { len: 11, view: 'cockpit', f: launch({}) },
+  launch_street: { len: 11, f: launch(STREET) },
+  rain: { len: 14, f: launch({ ...STREET, rain: 1 }) }, rain_cockpit: { len: 14, view: 'cockpit', f: launch({ rain: 1 }) },
+  downshifts: { len: 4.5, f: (() => { let d; return (t, dt) => { if (t === 0) d = new Driver({ v: 88, gear: 7, rpm: 18200 }); d.ev.length = 0; for (let k = 0; k < 4; k++) d.step(dt / 4, t < .8 || d.v < 26 ? 1 : 0, t > .85 && d.v > 26 ? 1 : 0); return { s: d.state(dt), ev: d.ev }; }; })() },
+  full: { len: 4, f: steady(18500, 1) }, full_tcam: { len: 4, view: 'tcam', f: steady(18500, 1) }, full_cockpit: { len: 4, view: 'cockpit', f: steady(18500, 1) },
+  zero: { len: 4, f: steady(18500, 0) }, part: { len: 4, f: steady(12000, .4) }, mid: { len: 4, f: steady(12000, 1) }, low: { len: 4, f: steady(8000, 1) },
+  tcexit: { len: 5, f: t => ({ s: { ...base, rpm: 9500 + 7000 * ramp(t, .4, 4.6), throttle: .2 + .8 * ramp(t, .3, 1), torque: 260, cut: .55 * ramp(t, .6, 1) * (1 - ramp(t, 3, 4.2)), slipLong: .7 * ramp(t, .6, 1) * (1 - ramp(t, 3, 4.2)), gear: 2, speed: 18 + 22 * ramp(t, .4, 4.6), ...STREET } }) },
+  limiter: { len: 4, f: t => ({ s: { ...base, rpm: 17000 + 2000 * ramp(t, 0, 1), throttle: 1, torque: 330, limiter: t > 1, gear: 7, speed: 90 } }) },
+  sweep: { len: 10, f: t => ({ s: { ...base, rpm: 4500 + 14600 * ramp(t, .5, 9.5), throttle: 1, torque: 340, gear: 3, speed: 60 } }) },
+  sweep_tcam: { len: 10, view: 'tcam', f: t => ({ s: { ...base, rpm: 4500 + 14600 * ramp(t, .5, 9.5), throttle: 1, torque: 340, gear: 3, speed: 60 } }) },
+  sweep_off: { len: 10, f: t => ({ s: { ...base, rpm: 19000 - 14000 * ramp(t, .5, 9.5), throttle: 0, torque: -70, gear: 3, speed: 60 } }) },
+  flyby: { len: 9, view: 'trackside', f: flyby(6, 84) },
+  lap: { len: 75, f: (() => { let l; return (t, dt) => { if (t === 0) l = new LapDemo(20); const r = l.frame(dt); return { s: r.state, ev: r.events }; }; })() },
+  lap_tcam: { len: 75, view: 'tcam', f: (() => { let l; return (t, dt) => { if (t === 0) l = new LapDemo(20); const r = l.frame(dt); return { s: r.state, ev: r.events }; }; })() },
+  tunnel: { len: 7, f: t => ({ s: { ...base, rpm: 13000 + 5500 * ramp(t, 0, 5), throttle: t < 5 ? 1 : 0, torque: t < 5 ? 340 : -70, gear: 4, speed: 60, wallL: 5, wallR: 5, height: 5, tunnel: ramp(t, 1, 1.3) * (1 - ramp(t, 6, 6.2)) } }) },
+  events: { len: 34, f: (() => { const list = ['lightbeep', 'lightbeep', 'lightsout', 'ui', 'bestlap', 'startermotor', 'wall', 'scrape', 'bottom', 'land', 'kerbhit', 'backfire', 'pigeons', 'caralarm', 'crowdcheer', 'bell'], at = [.5, 1.5, 2.5, 3.6, 4.2, 5.6, 8, 9.2, 10.2, 11, 12, 12.8, 14, 16.5, 19, 24]; return (t, dt) => ({ s: { ...base, rpm: 0, height: 14, wallL: 15, wallR: 20, crowd: t > 18.5 && t < 23 ? .6 : 0, river: t > 31 ? 1 : 0 }, ev: list.filter((_, i) => at[i] >= t && at[i] < t + dt) }); })() },
+  surfaces: { len: 16, f: t => ({ s: { ...base, rpm: 0, speed: 45, tyreLoad: 1.3, roughness: t < 2 ? .8 : .1, surface: t < 2 ? 'asphalt' : t < 5 ? 'cobble' : t < 7 ? 'kerb' : t < 9 ? 'grass' : 'asphalt', slipLat: t > 9 && t < 12 ? ramp(t, 9, 11) : 0, slipLong: t > 12.3 && t < 14.5 ? ramp(t, 12.3, 13) * 1.1 : 0 } }) },
+};
+
+
+// Samples a scenario at a slightly irregular 60 Hz, like a real game: { sec, view, times, states (packed), events: [index of the state, name, strength, pan] }.
+export function script(name, sr = 48000) {
+  const { len, f, view = 'chase' } = SCENARIOS[name], times = [], packed = [], events = []; let next = 0, prev = 0, jit = 0;
+  for (let i = 0; i < len * sr; i += 128) {
+    const t = i / sr; if (t < next) continue; const first = next === 0, dt = first ? 1 / 60 : t - prev, { s, ev } = f(first ? 0 : t, dt);
+    for (const e of ev || []) events.push([times.length, e, 1, 0]); times.push(t); packed.push(pack({ ...s, dt }, new Float32Array(FIELDS.length))); prev = t; jit = (jit * 16807 + 11) % 2147483647; next += 1 / 60 + (jit / 2147483647 - .5) * .004;
+  }
+  const states = new Float32Array(packed.length * FIELDS.length); packed.forEach((p, i) => states.set(p, i * FIELDS.length)); return { name, sec: len, view, times, states, events };
+}
+export function wav(L, R, sr = 48000) {                                                     // 24-bit stereo
+  const n = L.length, b = new DataView(new ArrayBuffer(44 + n * 6)), str = (o, x) => { for (let i = 0; i < x.length; i++) b.setUint8(o + i, x.charCodeAt(i)); };
+  str(0, 'RIFF'); b.setUint32(4, 36 + n * 6, true); str(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 2, true); b.setUint32(24, sr, true); b.setUint32(28, sr * 6, true); b.setUint16(32, 6, true); b.setUint16(34, 24, true); str(36, 'data'); b.setUint32(40, n * 6, true);
+  for (let i = 0, o = 44; i < n; i++) for (const c of [L, R]) { const q = Math.round(clamp(c[i], -1, 1) * 8388607); b.setUint8(o++, q & 255); b.setUint8(o++, q >> 8 & 255); b.setUint8(o++, q >> 16 & 255); } return b.buffer;
+}

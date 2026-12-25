@@ -1,0 +1,116 @@
+# Trento V10
+
+A 2000s Formula 1 car with a V10 engine on a closed 13.5 km lap through the real streets of Trento.
+It runs in the browser: three.js, no build step.
+
+**Play: https://alice-viola.github.io/trento-v10/**
+
+It needs a computer with a keyboard or a gamepad, and a current Chrome, Edge or Safari. The first visit loads about 62 MB.
+
+## Run it locally
+
+```bash
+python3 serve.py
+```
+
+Open http://localhost:8791 in Chrome or Safari and click once (the browser starts sound only after a click).
+
+| Mode | What it does |
+|---|---|
+| Time attack | Standing start, three sectors, best lap saved, ghost car of your best lap (or of the autopilot) |
+| Free drive | The whole lap without a clock; keys 1–9 jump to nine places |
+| Watch a lap | The autopilot drives, TV cameras follow |
+
+**Weather** in the main and pause menu: Rainy (the default), Rainy night (neon signs, light strips on the barriers, holograms), Sunny. At night the road is lit by street lamps; the car has no headlights. Grip is the same in all three, so best laps and the ghost are shared. The address also accepts `?weather=0`, `1` or `2`.
+
+## Controls
+
+| Key | Action | Gamepad |
+|---|---|---|
+| ↑ ↓ ← → or W A S D | Drive | Triggers, left stick |
+| E / Q | Gear up / down | RB / LB |
+| C | Camera: front wing (the default), chase, far chase, T-cam, cockpit, TV | Y |
+| R | Back on track; hold to restart | Back |
+| B | Look back | B |
+| T / G | Traction control / automatic gears | |
+| V | Weather: sunny, rainy, rainy night | |
+| L | Afternoon, golden hour, morning (the rainy night has its own sky) | |
+| H / F | Hide display / full screen | |
+| Esc | Pause | Start |
+
+The game adjusts its sharpness by itself: lower when pictures come late (other programs running, or a hot computer), full again about a minute after that. If it is still not smooth: Options → Quality → Fast.
+
+The car helps with grip, brakes and wheelspin. It never steers for the driver.
+
+## What is real and what is invented
+
+- **Real:** the streets, the height of the ground, the outline and height of 7,670 buildings, the position of 39,000 trees, the mountains, the river.
+- **Modelled by hand:** 31 landmarks such as the cathedral, Torre Civica, Neptune fountain, Buonconsiglio castle, Torre Vanga, Santa Maria Maggiore. Many window layouts and façade details are guesses.
+- **Invented:** 124 of the street poles near the lap, ordinary façades, shops, parked cars, spectators, advertising. No real sponsors are used.
+- **The lap** follows the requested route, with the normal road between Trento and Povo. That makes it 13.5 km.
+
+## Tests
+
+The server must be running. Chrome must be installed.
+
+```bash
+node tools/ui_test.mjs
+```
+
+```bash
+node tools/timing_test.mjs
+```
+
+```bash
+node tools/audio/check.mjs
+```
+
+`ui_test` drives the menus and modes with real key presses, `timing_test` checks the lap clock and writes the autopilot's ghost lap, `audio/check` measures the engine sound (clicks, level, pitch against rpm).
+
+`WEATHER=0` or `WEATHER=2` before `ui_test` runs its driving tests in sun or at night. `LIMIT=150` gives a slow or hot computer more seconds. `GAME=https://alice-viola.github.io/trento-v10/` tests the public page.
+
+To try a changed file without touching the live game: `SWAP=js/gfx/pipeline.js=my/copy.js node tools/shot.mjs <url> …`.
+
+## Publish a change
+
+GitHub Pages shows the `main` branch of this repository. Pack the big data files first (only needed when one of them changed), then commit and push:
+
+```bash
+sh tools/pack.sh
+```
+
+The public page updates one or two minutes after the push. Only the packed files (`assets/*.gz`) go to GitHub; the game takes the plain ones on localhost if they are there.
+
+## Folders
+
+| Folder | Content |
+|---|---|
+| `js/game` | Car physics, input, cameras, timing, ghost, display |
+| `js/audio` | Engine and rain sound, computed live, no recordings |
+| `js/gfx` | Light, shadows, sky, reflections, sharpening, surfaces; `rain.js` (falling rain, splashes, glow around lamps), `night.js` (map of all coloured lights) |
+| `js/world` | City, landmarks, trees, people, parked cars; `neon.js` (signs, light strips, holograms, flying traffic) |
+| `assets` | Finished data the game loads |
+| `tools` | Tests, and the scripts that build `assets` |
+| `data`, `raw`, `dev` | Source data (1.8 GB) and pages that show single parts. Not on GitHub, the game does not need them |
+
+To rebuild `assets` from the source data, run in this order:
+
+1. `build_profile`, `build_ground`, `build_mesh`, `build_ground_tex`
+2. `node tools/replaces.mjs`
+3. `build_city` (runs `node tools/fix_double_walls.mjs` at its end: removes walls that lie on top of each other and flicker, puts open roofs on posts), `build_line`, `build_marks`
+4. `build_far`, `build_trees`, `build_leaves`
+5. `build_street`, `build_acoustic`, then with the server running `node tools/build_poles.mjs` (street poles for the dark gaps) and `node tools/place_stands.mjs` (moves every grandstand behind the barrier)
+6. `build_cams`, with the server running: it looks at the car through 1,248 possible TV cameras in the real scene and keeps the best 75
+
+Two scripts to leave alone:
+
+- `build_track.py`: the lap's centre line is frozen in `data/centerline.npz`.
+- `tools/people/build.py` without figure names: it would replace the checked spectators in `assets/people.bin` with unchecked ones. Their source is in `data/people`.
+
+## Credits
+
+- Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The map-based files in `assets` (streets, buildings, trees, street furniture) are available under the same licence, the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/).
+- Aerial photo: Ortofoto Digitale 2015 - PAT, and ground heights: LiDAR PAT 2014. Author and owner: Ufficio Sistemi Informativi – Servizio Geologico (Provincia Autonoma di Trento), [CC BY 2.5 IT](https://creativecommons.org/licenses/by/2.5/it/). The photo was cropped, recoloured and compressed, the heights were turned into 3D models for the game.
+- Mountain heights: [Mapterhorn](https://mapterhorn.com/attribution), which includes LiDAR data of the Provincia Autonoma di Trento (CC BY 2.5 IT)
+- Mountain colours: [Sentinel-2 cloudless 2016](https://cloudless.eox.at) by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), recoloured
+- three.js, MIT licence (`vendor/three.LICENSE`)

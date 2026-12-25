@@ -1,13 +1,17 @@
-"""Paint scheme: colour zones cut into the mesh with crisp edges, panel lines as a distance channel, decal placement.
-Zones are 'feathers': flame-like tongues that flow rearwards, a nod to the burning eagle of Trento."""
+"""Paint scheme: the zones of all liveries cut into one mesh with crisp edges, panel lines as a distance channel, decal placement."""
+import math
 import numpy as np
 from scipy.interpolate import PchipInterpolator
 from geo import *
 import body as BD
 from trim import sticker_uv
-HEX = dict(blue='#08257a', yellow='#ffcb00', white='#f2f2ec', navy='#051040', black='#0c0c0e', visor='#0d0f16', suit='#cfcdc6', suitdark='#141417', suede='#26272b', glove='#15171d', belt='#1b3fae', pad='#17191e', red='#c01414', hyellow='#ffcb00', ink='#06103a')
-PAL = {k: i for i, k in enumerate(HEX)}; PALETTE = list(HEX.values()); METAL = [dict(blue=.45, navy=.45, yellow=.08).get(k, 0) for k in HEX]
-PART = dict(body=0, fwmain=1, fwflap=2, fwplate=3, rwmain=4, rwflap=5, rwplate=6, board=7, flip=8, flipplate=9, winglet=10, mirror=11, nosecam=12, wingletplate=13, bead=14)
+# Paint slots: every zone of the car has its own slot, a livery (js/car/liveries.js) gives each slot a colour and a metalness. The values here are only the fallback.
+SLOT = dict(top=('#b4bac3', .75), cover=('#b4bac3', .75), spine=('#b4bac3', .75), ring=('#d9dce0', .85), edge=('#d3121a', 0), line=('#0b0d12', .3), flank=('#0b0d12', .3), deck=('#0b0d12', .3), pod=('#0b0d12', .3), low=('#0b0d12', .3), sweep=('#0b0d12', .3),
+            fwmain=('#0b0d12', .3), fwflap=('#0b0d12', .3), fwplate=('#0b0d12', .3), fwplate2=('#0b0d12', .3), rwmain=('#0b0d12', .3), rwflap=('#0b0d12', .3), rwplate=('#0b0d12', .3), rwplate2=('#0b0d12', .3), rwbeam=('#0b0d12', .3), board=('#0b0d12', .3), flip=('#0b0d12', .3), flipplate=('#0b0d12', .3), winglet=('#0b0d12', .3), wingletplate=('#0b0d12', .3), mirror=('#0b0d12', .3), bead=('#0b0d12', .3),
+            helm=('#eceef0', 0), helm2=('#12236e', .2), helmsep=('#c4c8ce', .3), suit=('#cfcdc6', 0), suit1=('#17181b', 0), suit2=('#d3121a', 0), belt=('#17181b', 0),
+            black=('#0c0c0e', 0), visor=('#0d0f16', 0), suitdark=('#141417', 0), suede=('#26272b', 0), glove=('#15171d', 0), pad=('#17191e', 0))
+HEX = {k: v[0] for k, v in SLOT.items()}; PAL = {k: i for i, k in enumerate(SLOT)}; PALETTE = list(HEX.values()); METAL = [v[1] for v in SLOT.values()]
+PART = dict(body=0, fwmain=1, fwflap=2, fwplate=3, rwmain=4, rwflap=5, rwplate=6, board=7, flip=8, flipplate=9, winglet=10, mirror=11, nosecam=12, wingletplate=13, bead=14, rwbeam=15)
 SEP = .0070     # width of the white separation
 
 def feather(z, y, pts):
@@ -20,34 +24,32 @@ YT, YS = tabz('yT'), tabz('yS')
 def start(m, col):
     m.fa = dict(col=np.full(len(m.f), PAL[col]), ln=np.zeros(len(m.f), np.int64), part=m.fa.get('part', np.zeros(len(m.f), np.int64))); return m
 def zone(m, fn, col, sep=SEP, fine=None):
-    """Colour everything where fn > 0, with a white separation of width sep around it."""
-    for g, c in (((lambda P: fn(P) + sep), 'white'), (fn, col)) if sep else ((fn, col),):
+    """Colour everything where fn > 0, with a separation line of width sep around it."""
+    for g, c in (((lambda P: fn(P) + sep), 'helmsep'), (fn, col)) if sep else ((fn, col),):
         if fine: m = refine(m, lambda q, r: np.abs(g(q)) < r * 1.1, fine)
         m, p = cut(m, g, 2e-4); m.fa['col'][p] = PAL[c]
     return m
 
 # ------------------------------------------------------------------ body zones
+lin = lambda *p: (lambda z, q=np.array(p, float): PchipInterpolator(q[:, 0], q[:, 1])(np.clip(z, q[0, 0], q[-1, 0])))
+YB = lin((-2.262, .243), (-2.2, .260), (-2.1, .288), (-1.9, .333), (-1.7, .377), (-1.5, .421), (-1.3, .463), (-1.1, .503), (-.9, .545), (-.7, .592), (-.5, .632), (-.3, .640), (-.1, .632), (.1, .614), (.3, .588), (.5, .552), (.7, .508), (.9, .460), (1.1, .412), (1.35, .350), (1.6, .29))      # shoulder line: lower border of the nose top, cockpit sides and engine cover
+YD = lambda z: np.interp(z, Z0 + DZ * np.arange(NZ), BD.TAB[BD.R['yP']]) - .026      # just under the upper edge of the side pods
+YL = lin((-.50, .300), (-.31, .235), (.0, .152), (.25, .122), (.45, .124), (.60, .160), (.75, .232), (.90, .322), (1.05, .400), (1.3, .46))      # lower border of the pod flank, rising with the bottle shape
+def onskin(fn):
+    """The same border, but measured along the surface: fn divided by its slope on the skin."""
+    def g(P):
+        e = 2e-4; n = grad(BD.F, BD.TAB, P, 5e-4); n /= np.maximum(np.linalg.norm(n, axis=1), 1e-9)[:, None]; G = np.stack([fn(P + np.eye(3)[a] * e) - fn(P - np.eye(3)[a] * e) for a in range(3)], 1) / (2 * e); G -= (G * n).sum(1)[:, None] * n; return fn(P) / np.maximum(np.linalg.norm(G, axis=1), .12)
+    return g
 def body_zones(m):
-    # nose: yellow tip that runs back as three tongues; coordinate = distance from the centre line around the section
-    def unroll(P): return np.abs(P[:, 0]) + .85 * np.maximum(0, YT(P[:, 2]) - .012 - P[:, 1])
-    wn = PchipInterpolator([-2.6, -2.02, -1.90, -1.75, -1.55, -1.30, -1.05, -.84], [.40, .30, .108, .082, .066, .046, .024, 0.])
-    n1 = lambda P: np.where(P[:, 2] < -.84, (wn(np.minimum(P[:, 2], -.84)) - unroll(P)) * .95, -.05)
-    n2 = lambda P: feather(P[:, 2], unroll(P), [(-2.03, .175, .060), (-1.86, .170, .034), (-1.6, .172, .021), (-1.35, .186, .012), (-1.02, .214, 0)])
-    m = zone(m, lambda P: np.maximum(n1(P), n2(P)), 'yellow')
-    # flanks: three flames rising towards the tail
-    side = lambda P: P[:, 1] + 0 * P[:, 0]
-    f1 = lambda P: feather(P[:, 2], side(P), [(-.60, .085, .040), (-.2, .105, .052), (.15, .125, .062), (.5, .165, .060), (.85, .235, .043), (1.15, .315, .022), (1.42, .400, 0)])
-    f2 = lambda P: feather(P[:, 2], side(P), [(-.12, .165, .012), (.1, .213, .024), (.4, .277, .023), (.65, .338, .012), (.84, .390, 0)])
-    f3 = lambda P: feather(P[:, 2], side(P), [(.12, .262, .0), (.28, .300, .011), (.44, .343, .010), (.64, .402, 0)])
-    pod = lambda P: np.minimum(np.abs(P[:, 0]) - .135, P[:, 2] + .48)
-    m = zone(m, lambda P: np.minimum(np.maximum(np.maximum(f1(P), f2(P)), f3(P)), pod(P)), 'yellow')
-    # airbox crown and spine
-    ts = PchipInterpolator([.1, .20, .34, .6, .95, 1.36], [.090, .078, .050, .030, .014, 0.])
-    crown = lambda P: np.where((P[:, 2] > .1) & (P[:, 2] < 1.36), (ts(np.clip(P[:, 2], .1, 1.36)) - (YS(P[:, 2]) + .022 * np.clip((.35 - P[:, 2]) / .15, 0, 1) - P[:, 1])) * .9, -.05)
-    m = zone(m, crown, 'yellow')
-    # lower chassis in navy behind the front wheels
-    nv = lambda P: np.minimum(feather(P[:, 2], P[:, 1], [(-1.75, .285, .010), (-1.45, .300, .034), (-1.1, .262, .070), (-.8, .20, .11), (-.45, .13, .10), (-.30, .10, .06)]), .32 - np.abs(P[:, 0]))
-    return zone(m, nv, 'navy', sep=0)
+    x, y, z = (lambda P: np.abs(P[:, 0])), (lambda P: P[:, 1]), (lambda P: P[:, 2]); behind = lambda P: np.minimum(z(P) + .50, np.maximum(x(P) - .33, z(P) + .30))
+    m = zone(m, behind, 'pod', 0); m = zone(m, lambda P: np.minimum(YL(z(P)) - y(P), behind(P)), 'low', 0)
+    m = zone(m, lambda P: np.minimum(feather(z(P), y(P), [(-.42, .292, 0), (-.15, .276, .018), (.15, .278, .032), (.45, .306, .040), (.75, .345, .034), (1.05, .388, .020), (1.30, .420, 0)]), behind(P)), 'sweep', 0)
+    m = zone(m, lambda P: np.minimum(y(P) - YD(z(P)), np.minimum(z(P) + .50, np.maximum(x(P) - .20, z(P) + .40))), 'deck', 0)
+    bd = lambda P: y(P) - YB(z(P)); sk = onskin(bd); we = lin((-2.262, .030), (-2.15, .021), (-2.0, .0135), (-1.8, .0105), (-1.4, .0090), (-1.15, .0075), (-.95, .0065))
+    m = zone(m, bd, 'top', 0); m = zone(m, lambda P: np.minimum(np.minimum(sk(P) + we(z(P)), -bd(P)), -.95 - z(P)), 'edge', 0); m = zone(m, lambda P: np.minimum(np.minimum(sk(P) + .0065, -bd(P)), np.minimum(z(P) + .95, 1.40 - z(P))), 'line', 0)
+    m = zone(m, lambda P: np.minimum(bd(P), z(P) - .135 - .42 * (y(P) - .64)), 'cover', 0)
+    ts = lin((.1, .060), (.34, .052), (.6, .036), (.95, .022), (1.36, .012)); m = zone(m, lambda P: np.minimum(ts(z(P)) - (YS(z(P)) - y(P)), np.minimum(z(P) - .24, 1.42 - z(P))), 'spine', 0)
+    return zone(m, lambda P: np.minimum(.0200 - (z(P) - .185 - .22 * np.maximum(y(P) - .82, -.05)), y(P) - .802), 'ring', 0)
 
 # ------------------------------------------------------------------ panel gaps: (implicit function, region mask)
 def lines():
@@ -56,8 +58,8 @@ def lines():
         def f(P): qx, qz = np.abs(x(P) - cx) - a + r, np.abs(z(P) - cz) - b + r; return np.hypot(np.maximum(qx, 0), np.maximum(qz, 0)) + np.minimum(np.maximum(qx, qz), 0) - r
         return f
     top = lambda P: (y(P) > YT(z(P)) - .05) * 1. - .5
-    L = [(lambda P: z(P) + 1.655 + .10 * (y(P) - .4), lambda P: z(P) + 1.9, .048),                                         # nose cone joint
-         (rr(0, -1.36, .085, .135, .025), lambda P: np.minimum(top(P), -z(P) - 1.1), .062),                                  # dash hatch
+    L = [(lambda P: z(P) + 1.655 + .10 * (y(P) - .4), lambda P: np.minimum(z(P) + 1.9, y(P) - .30), .048),                                         # nose cone joint
+         (rr(0, -1.36, .062, .135, .022), lambda P: np.minimum(top(P), -z(P) - 1.1), .062),                                  # dash hatch
          (lambda P: z(P) + .205 + .30 * (y(P) - .3), lambda P: x(P) - .315, .075),                                          # pod leading piece
          (lambda P: z(P) - .425 + .35 * (y(P) - .6), lambda P: np.minimum(.29 - x(P), y(P) - .40), .070),                    # airbox / engine cover
          (lambda P: y(P) - (.560 + .0 * z(P)) + .12 * np.maximum(z(P) - .15, 0) - .05 * np.clip(-z(P), 0, .4), lambda P: np.minimum(np.minimum(z(P) + .40, .43 - z(P)), .32 - x(P)), .085),
@@ -92,12 +94,12 @@ def finish(m, L=(), err=1.5e-4, maxlen=.09, field=None, sym=False, imp=None, bw=
 def importance(m):
     """Where the eye goes: cockpit rim, intake lips, nose tip, thin ducts. Hidden inner walls count little."""
     c = m.v[m.f].mean(1); x, y, z = np.abs(c[:, 0]), c[:, 1], c[:, 2]; w = np.ones(len(c)); o = np.array([BD.opening(a, b) for a, b in zip(x, z)]); rim = (np.abs(o) < .055) & (y > YT(z) - .07) & (z > -.86) & (z < .3)
-    w[rim] = 14; w[(z > .1) & (z < .36) & (y > .77)] = 6; w[(z < -.28) & (z > -.60) & (x > .27)] = np.maximum(w[(z < -.28) & (z > -.60) & (x > .27)], 4); w[z < -2.28] = 5; w[(z > .15) & (z < .5) & (x > .42) & (y > .50)] = 2; w[(z > .85) & (x > .12) & (y > .38)] = 2; w[z > 1.38] = 3; w[m.fa['part'] == 63] = .05; w[(m.fa['part'] == 63) & rim] = 3; w[(m.fa['part'] != 63) & (m.n[m.f[:, 0], 1] < -.8) & (z > -.5)] = .1; w[(m.fa['part'] != 63) & (m.n[m.f[:, 0], 1] > -.8) & (y < .15) & (z > -.5)] = 2.5; return w
+    w[rim] = 14; w[(z > .1) & (z < .30) & (y > .79)] = 6; w[(z < -.28) & (z > -.60) & (x > .27)] = np.maximum(w[(z < -.28) & (z > -.60) & (x > .27)], 4); w[z < -2.15] = 5; w[(z > .85) & (x > .12) & (y > .38)] = 2; w[z > 1.38] = 3; w[m.fa['part'] == 63] = .05; w[(m.fa['part'] == 63) & rim] = 3; w[(m.fa['part'] != 63) & (m.n[m.f[:, 0], 1] < -.8) & (z > -.5)] = .1; w[(m.fa['part'] != 63) & (m.n[m.f[:, 0], 1] > -.8) & (y < .15) & (z > -.5)] = 2.5; return w
 
 def body_paint(h, err):
     """Right half of the bodywork: dense iso-surface, cut, simplified. Returns painted skin and dark interior."""
-    V, A = mesh_sdf(BD.F, BD.TAB, (-.012, .03, -2.46), (.76, .96, 1.62), h, lip=2.2); V, A = clip_x0(BD.F, BD.TAB, V, A); G = grad(BD.F, BD.TAB, V, 5e-4); G /= np.maximum(np.linalg.norm(G, axis=1), 1e-9)[:, None]
-    m = start(Mesh(V, A, G), 'blue'); m, inn = cut(m, lambda P: np.maximum(-BD.OUT.pts(P, BD.TAB) - .0062, .0020 - np.abs(BD.duct(P))), 2e-4); m.fa['part'][inn] = 63; L = lines(); m = body_zones(m)
+    V, A = mesh_sdf(BD.F, BD.TAB, (-.012, .03, BD.ZN - .03), (.76, 1.03, 1.62), h, lip=2.2); V, A = clip_x0(BD.F, BD.TAB, V, A); G = grad(BD.F, BD.TAB, V, 5e-4); G /= np.maximum(np.linalg.norm(G, axis=1), 1e-9)[:, None]
+    m = start(Mesh(V, A, G), 'flank'); m, inn = cut(m, lambda P: -BD.OUT.pts(P, BD.TAB) - .0062, 2e-4); m.fa['part'][inn] = 63; L = lines(); m = body_zones(m)
     for i, (f, k, *_) in enumerate(L): m = panel(m, i, f, k)
     m.fa['ln'][m.fa['part'] == 63] = 0; m.fa['col'][m.fa['part'] == 63] = PAL['black']
     m = finish(m, L, err, .11, (BD.F, BD.TAB), True, importance(m), bw=30.); i = m.fa['part'] == 63; return m.pick(~i), m.pick(i), join([fasteners(m.pick(~i), L), stickers()])
@@ -126,11 +128,15 @@ def sticker(c, u, w, h, reg, k=3):
     """Small label wrapped onto the body near c (metres), reading along u."""
     c = np.array(c, float); P = project(BD.F, BD.TAB, c[None], 2e-3, 12); G = grad(BD.F, BD.TAB, P, 5e-4); n = G[0] / np.linalg.norm(G[0]); u = np.array(u, float); u -= (u @ n) * n; u /= np.linalg.norm(u); v = np.cross(n, u); s, t = np.meshgrid(np.linspace(0, 1, k), np.linspace(0, 1, k), indexing='ij'); Q = P[0] + u * ((s.reshape(-1, 1) - .5) * w) + v * ((t.reshape(-1, 1) - .5) * h); Q = project(BD.F, BD.TAB, Q, 2e-3, 6); G = grad(BD.F, BD.TAB, Q, 5e-4); G /= np.linalg.norm(G, axis=1)[:, None]
     i = np.arange(k * k).reshape(k, k); a, b, c_, d = i[:-1, :-1].ravel(), i[1:, :-1].ravel(), i[1:, 1:].ravel(), i[:-1, 1:].ravel(); return Mesh(Q + G * .0006, np.r_[np.stack([a, b, c_], 1), np.stack([a, c_, d], 1)], G, uv=sticker_uv(reg, np.stack([s.ravel(), t.ravel()], 1)))
+def skin_x(y, z):
+    """Outermost x of the bodywork at (y, z)."""
+    x = np.linspace(.02, .74, 1500); d = BD.F.pts(np.stack([x, np.full(1500, y), np.full(1500, z)], 1), BD.TAB); i = np.nonzero(d < 0)[0]; return float(x[i[-1]]) + .00024
 def stickers():
-    b = (0, 0, -1); return join([sticker((.225, .600, -.985), b, .030, .030, 'flash'), sticker((.235, .597, -.945), b, .030, .030, 'estop'), sticker((.13, .70, .335), b, .034, .034, 'estop'), sticker((.60, .500, -.10), (0, 0, -1), .060, .015, 'nostep'), sticker((.115, .47, -1.605), b, .046, .0115, 'jack'), sticker((.66, .27, .16), b, .050, .0125, 'nostep')])
+    b = (0, 0, -1); at = lambda y, z: (skin_x(y, z), y, z)
+    return join([sticker(at(.496, -.985), b, .028, .028, 'flash'), sticker(at(.503, -.945), b, .028, .028, 'estop'), sticker(at(.735, .345), b, .030, .030, 'estop'), sticker(at(.500, .02), b, .055, .0138, 'nostep'), sticker(at(.355, -1.70), b, .042, .0105, 'jack'), sticker(at(.24, .22), b, .046, .0115, 'nostep')])
 
 # ------------------------------------------------------------------ decals. ATLAS: name -> pixel rectangle in a 2048 sheet (drawn by js/car/textures.js)
-ATLAS = dict(trento=[0, 0, 1536, 300], bondone=[0, 300, 1280, 210], eagle=[0, 512, 1024, 640], ten=[1024, 512, 512, 440], ten2=[1536, 612, 512, 340], v10=[1536, 0, 512, 260], fersina=[1280, 300, 768, 130], adige=[1280, 430, 512, 82], tyrebrand=[1536, 512, 512, 100], trento2=[0, 1152, 2048, 270], brand2=[0, 1482, 1024, 160], marzola=[1024, 952, 512, 100], calisio=[1536, 952, 512, 100], vigolana=[1024, 1052, 512, 100], tn=[1536, 1052, 512, 100])
+ATLAS = dict(big=[0, 0, 2048, 404], fade=[0, 404, 1400, 64], flank=[0, 468, 1400, 330], num=[1400, 404, 340, 440], num2=[1740, 404, 308, 340], cover=[0, 798, 1400, 622], emblem=[1400, 844, 256, 256], deck=[1656, 744, 392, 356], nose1=[1400, 1100, 648, 160], nose2=[1400, 1260, 648, 160], flap=[0, 1420, 1024, 200], fplate=[1024, 1420, 1024, 200], rplate=[0, 1620, 700, 428], mirror=[700, 1620, 420, 150], board=[700, 1770, 640, 278], beam=[1340, 1620, 708, 110], v10=[1340, 1730, 400, 250], name=[1740, 1730, 308, 90], small=[1740, 1820, 308, 90])
 def cut_rect(m, q, w, h, depth, n, face):
     """Conforming cut along a projected rectangle: corners become vertices, then edges crossing a side are split. Returns mesh, inside flags."""
     fn = np.cross(m.v[m.f[:, 1]] - m.v[m.f[:, 0]], m.v[m.f[:, 2]] - m.v[m.f[:, 0]]); a, b, c = q(m.v); A, Bb, C = a[m.f], b[m.f], c[m.f]
@@ -158,32 +164,34 @@ def sides(m, name, o, w, depth, up=(0, 1, 0), dir_=(0, 0, -1), flip=False, **k):
 def part_paint(m, k):
     """m: raw part (one side or whole)."""
     K = np.concatenate([np.round(m.v / 2e-6), np.round(m.n * 300)], 1).astype(np.int64); _, i, inv = np.unique(K, axis=0, return_index=True, return_inverse=True); f = inv.ravel()[m.f]; f = f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 0] != f[:, 2])]
-    base = dict(fwflap='yellow', rwflap='yellow', flipplate='yellow', mirror='yellow', winglet='yellow', wingletplate='blue', nosecam='black').get(k, 'blue'); m = start(Mesh(m.v[i], f, m.n[i]), base); m.fa['part'][:] = PART[k]
-    if k in ('bead', 'mirror'): m.at['ci'] = np.full((len(m.v), 1), float(PAL[base])); m.at['pl'] = np.ones((len(m.v), 1)); return m        # already as light as it can be
-    zy = lambda *p: (lambda Q: feather(Q[:, 2], Q[:, 1], p)); fine = .011
-    if k == 'fwplate': m = zone(m, zy((-2.60, .06, .045), (-2.45, .085, .050), (-2.3, .135, .048), (-2.12, .215, .036), (-1.93, .325, .012)), 'yellow', fine=fine)
-    if k == 'rwplate': m = zone(m, lambda Q: np.maximum(zy((1.70, .26, .10), (1.84, .34, .085), (1.96, .46, .062), (2.06, .62, .034), (2.12, .78, .0))(Q), zy((1.60, .50, .045), (1.70, .555, .037), (1.80, .628, .020), (1.885, .702, .0))(Q)), 'yellow', fine=fine)
-    if k == 'board': m = zone(m, zy((-1.25, .13, .05), (-1.05, .15, .055), (-.85, .165, .050), (-.65, .19, .034), (-.45, .245, .0)), 'yellow', fine=fine)
+    m = start(Mesh(m.v[i], f, m.n[i]), k); m.fa['part'][:] = PART[k]
+    if k in ('bead', 'mirror'): m.at['ci'] = np.full((len(m.v), 1), float(PAL[k])); m.at['pl'] = np.ones((len(m.v), 1)); return m        # already as light as it can be
+    if k == 'fwplate': m = zone(m, lambda Q: .186 + .03 * (Q[:, 2] + 2.57) - Q[:, 1], 'fwplate2', 0, fine=.011)
+    if k == 'rwplate': m = zone(m, lambda Q: .650 - Q[:, 1], 'rwplate2', 0, fine=.011)
     return finish(m, (), 1.3e-4 if k in ('rwplate', 'fwplate') else 2.0e-4, .16)
 
 def decals(m, fine=True):
     """All pictures; fine=False leaves out the small ones."""
-    m.at['uv'] = np.tile([.9999, .0001], (len(m.v), 1)); s, c = .5, .866
-    m = sides(m, 'trento', (.67, .408, -.030), .60, .20, part='body')                         # side pod flanks
-    m = sides(m, 'eagle', (.10, .662, .650), .53, .115, dir_=(0, .30, -1), flip=True, part='body')   # engine cover
-    m = sides(m, 'fersina', (.25, .530, -.885), .38, .12, dir_=(0, -.13, -1), part='body')    # tub, ahead of the mirrors
-    m = decal(m, 'ten', (0, .45, -1.900), (-1, 0, 0), (0, .24, 1), .150, .12, part='body')     # nose, read from the front
-    m = sides(m, 'ten2', (.497, .795, 1.945), .155, .02, part='rwplate')                      # rear wing end plates, outside
-    m = sides(m, 'ten2', (.684, .285, -2.155), .105, .05, part='fwplate')
-    m = decal(m, 'trento2', (0, .855, 2.004), (1, 0, 0), (0, s, c), .76, .05, part='rwflap'); m = decal(m, 'trento2', (0, .846, 1.988), (-1, 0, 0), (0, s, c), .90, .05, part='rwflap')
-    m = decal(m, 'bondone', (0, .762, 1.785), (-1, 0, 0), (0, .16, 1), .62, .05, part='rwmain')
-    for x in (-.40, .40): m = decal(m, 'bondone', (x, .145, -2.345), (-1, 0, 0), (0, .14, 1), .44, .06, part='fwmain')
-    m = sides(m, 'adige', (.6895, .300, 1.035), .22, .03, dir_=(0, -.80, -1), up=(0, 1, -.8), part='flipplate')
+    m.at['uv'] = np.tile([.9999, .0001], (len(m.v), 1)); s, c = math.sin(math.radians(29)), math.cos(math.radians(29))
+    m = sides(m, 'flank', (.66, .404, -.085), .62, .20, part='body')                                   # side pod flanks
+    m = sides(m, 'cover', (.10, .715, .660), .60, .115, dir_=(0, .36, -1), part='body')               # engine cover
+    m = decal(m, 'num', (0, .57, -.990), (-1, 0, 0), (0, .22, 1), .140, .12, part='body')            # nose, read from the front: number, two words, emblem
+    m = decal(m, 'nose1', (0, .45, -1.580), (-1, 0, 0), (0, .25, 1), .170, .12, h=.056, part='body')
+    m = decal(m, 'emblem', (0, .33, -2.030), (-1, 0, 0), (0, .30, 1), .085, .12, part='body')
+    y0, z0 = .796 + .097 * s, 1.866 + .097 * c
+    m = decal(m, 'big', (0, y0 - .012, z0 + .004), (1, 0, 0), (0, s, c), .97, .05, h=.187, part='rwflap'); m = decal(m, 'big', (0, y0 + .012, z0 - .004), (-1, 0, 0), (0, s, c), .97, .05, h=.187, part='rwflap')
+    m = decal(m, 'fade', (0, .735, 1.765), (1, 0, 0), (0, .30, 1), .97, .075, face=.02, h=.262, part='rwmain'); m = decal(m, 'fade', (0, .745, 1.765), (-1, 0, 0), (0, .16, 1), .97, .075, face=.02, h=.262, part='rwmain')
+    m = sides(m, 'rplate', (.497, .684, 1.868), .290, .02, part='rwplate')                             # rear wing end plates, outside
+    m = sides(m, 'flap', (.372, .285, -2.125), .340, .07, dir_=(-1, 0, 0), up=(0, .50, 1), face=.2, part='fwflap')
+    m = sides(m, 'fplate', (.676, .252, -2.235), .400, .06, part='fwplate')
     if not fine: return m
-    m = sides(m, 'v10', (.08, .52, 1.16), .16, .058, dir_=(0, .25, -1), part='body')
-    m = sides(m, 'vigolana', (.497, .362, 2.018), .104, .03, part='rwplate')
-    m = sides(m, 'tyrebrand', (.690, .098, -2.27), .20, .05, part='fwplate')
-    m = sides(m, 'marzola', (.318, .322, -.965), .170, .06, dir_=(-.30, .0, -1), face=.3, part='board')
-    m = sides(m, 'calisio', (.29, .606, -.02), .24, .12, dir_=(0, -.06, -1), part='body')
-    m = sides(m, 'tn', (.20, .385, -1.06), .15, .12, dir_=(0, .05, -1), part='body')
+    m = decal(m, 'nose2', (0, .40, -1.830), (-1, 0, 0), (0, .25, 1), .135, .12, h=.045, part='body')
+    m = sides(m, 'deck', (.470, .56, -.130), .250, .12, dir_=(-1, 0, 0), up=(0, .12, 1), face=.5, part='body')
+    m = sides(m, 'board', (.340, .400, -.870), .190, .08, dir_=(-.50, .0, -1), face=.3, part='board')
+    m = sides(m, 'mirror', (.362, .698, -.720), .118, .05, dir_=(-1, 0, .16), up=(0, 1, 0), face=.4, part='mirror')
+    m = sides(m, 'beam', (.300, .497, 1.990), .270, .05, dir_=(1, 0, 0), up=(0, .30, .95), face=.2, part='rwbeam')
+    m = sides(m, 'num2', (.700, .600, 1.105), .070, .03, part='flipplate')
+    m = sides(m, 'v10', (.08, .50, 1.18), .125, .058, dir_=(0, .25, -1), part='body')
+    m = sides(m, 'name', (.29, .664, -.20), .132, .12, dir_=(0, -.02, -1), part='body')
+    m = sides(m, 'small', (.24, .555, -.76), .120, .12, dir_=(0, -.16, -1), part='body')
     return m

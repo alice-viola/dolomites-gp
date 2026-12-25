@@ -5,13 +5,14 @@ from geo import *
 import aero, cockpit, body as BD, livery, trim, wheels
 from wheels import bone, B
 
-MATS = []                    # (sRGB hex, roughness, metalness); index = `ci` of the mesh
+MATS = []                    # (sRGB hex, roughness, metalness[, paint slot]); index = `ci` of the mesh
 def mat(*k):
     if k not in MATS: MATS.append(k)
     return MATS.index(k)
 CARBON, DARK = mat('#15171a', .38, 0), mat('#0a0a0b', .75, 0); LAMP = mat('#7a0a0e', 1., 0)      # roughness 1 marks the rain light
 SOFT = dict(paint=.22, helmet=.22, cloth=.90)
-def paint_mat(group, i): i = livery.PAL['hyellow' if group == 'helmet' else 'yellow'] if i == livery.PAL['white'] else i; h = livery.PALETTE[i]; return mat(h, .10, .8) if i == livery.PAL['visor'] else mat(h, SOFT[group], livery.METAL[i])
+NAMES = list(livery.SLOT)
+def paint_mat(group, i): h = livery.PALETTE[i]; return mat(h, .10, .8) if i == livery.PAL['visor'] else mat(h, SOFT[group], livery.METAL[i], NAMES[i])
 def swatch(m):
     """Material of a trim part, read back from its texture coordinate."""
     u, v = m.at['uv'].mean(0) * trim.SIZE; y = trim.SIZE - v; i = int(y // trim.CELL) * trim.PER + int(u // trim.CELL); return mat(*trim.SW[trim.NAMES[i] if y < 192 and i < len(trim.NAMES) else 'titanium' if y < 256 else 'black'])
@@ -31,11 +32,11 @@ def shrink(m, col, err, maxlen=.35, bw=5., sym=False, field=None):
     r = Mesh(V, np.arange(len(V)).reshape(-1, 3), N); r.fa = dict(part=R % 64); r.at['ci'] = np.repeat(R // 64, 3).astype(float)[:, None]; return r
 
 def rim(rear):
-    """Wheel frame: barrel, lip line, disc, hub and nut; separately ten flat spokes, which the runtime hides at speed."""
-    xo = (wheels.WR if rear else wheels.WF)[1] - .021; xh, xr = (.062 if rear else .092), xo - .012; mg, ye, nu = mat('#77797c', .34, .92), mat(livery.HEX['yellow'], .38, 0), mat('#d8a21a', .30, .95); out, spokes = [], []
-    for prof, seg, k in (([(.1828, xo - .008), (.1800, xo + .002), (.1735, xo)], 24, ye), ([(.1735, xo), (.1655, xo - .040), (.165, -.10)], 24, mg), ([(.166, -.030), (.02, -.030)], 16, mat('#17181a', .6, .3)), ([(.139, .02), (.085, .02)], 20, mat('#3a3b3d', .5, .6)), ([(.050, xh - .010), (.044, xh + .008), (0, xh + .010)], 12, mg), ([(.030, xh + .008), (.026, xh + .034), (0, xh + .034)], 6, nu)): m = lathe(prof, seg); m.set('ci', k); out.append(m)
+    """Wheel frame: barrel, lip line, disc, hub and nut; separately fourteen flat spokes, which the runtime hides at speed."""
+    xo = (wheels.WR if rear else wheels.WF)[1] - .021; xh, xr = (.062 if rear else .092), xo - .012; mg, nu = mat('#b2b5ba', .30, .88), mat('#d8a21a', .30, .95); out, spokes = [], []
+    for prof, seg, k in (([(.1828, xo - .008), (.1800, xo + .002), (.1735, xo)], 24, mg), ([(.1735, xo), (.1655, xo - .040), (.165, -.10)], 24, mg), ([(.166, -.030), (.02, -.030)], 16, mat('#17181a', .6, .3)), ([(.139, .02), (.085, .02)], 20, mat('#3a3b3d', .5, .6)), ([(.050, xh - .010), (.044, xh + .008), (0, xh + .010)], 12, mg), ([(.030, xh + .008), (.026, xh + .034), (0, xh + .034)], 6, nu)): m = lathe(prof, seg); m.set('ci', k); out.append(m)
     b = lathe([(.166, -.06), (.02, -.05)][::-1], 16); b.set('ci', DARK); out.append(b if b.n[:, 0].mean() < 0 else b.flip())
-    for i in range(10): a = 2 * math.pi * (i + .5) / 10; c, s = math.cos(a), math.sin(a); q = np.array([[x, y * c - z * s, y * s + z * c] for x, y, z in ((xh + .006, .040, -.008), (xh + .006, .040, .008), (xr, .168, .012), (xr, .168, -.012))]); m = Mesh(q, [[0, 1, 2], [0, 2, 3]]); m = m if m.n[0, 0] > 0 else m.flip(); m.set('ci', mg); spokes.append(m)
+    for i in range(14): a = 2 * math.pi * ((i // 2) + .5 + (.095 if i % 2 else -.095)) / 7; c, s = math.cos(a), math.sin(a); q = np.array([[x, y * c - z * s, y * s + z * c] for x, y, z in ((xh + .006, .040, -.006), (xh + .006, .040, .006), (xr, .168, .009), (xr, .168, -.009))]); m = Mesh(q, [[0, 1, 2], [0, 2, 3]]); m = m if m.n[0, 0] > 0 else m.flip(); m.set('ci', mg); spokes.append(m)
     return join(out), join(spokes)
 
 ERR = dict(paint=2.4e-3, carbon=3.4e-3, trim=4.5e-3, cloth=6e-3, helmet=3.4e-3); CORNER = {5, 6, 7, 8, 9, 10, 19, 20, 21, 22, 23, 24}      # everything on the wheels is replaced

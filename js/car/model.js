@@ -1,14 +1,15 @@
 // V10-era single seater. createCar() -> { group, dims, update(state), dispose() }. See tools/car for the baker.
 import * as THREE from 'three';
-import { loadPack, toGeometry } from './load.js';
+import { loadPack, toGeometry, recolour } from './load.js';
 import * as TX from './textures.js';
+import { liveryById } from './liveries.js';
 
 const { sin, cos, tan, sqrt, tanh, abs, min, max } = Math, rad = Math.PI / 180, clamp = (x, a, b) => x < a ? a : x > b ? b : x;
-const WB = 3.08, TF = 1.47, TR = 1.42, R = .33, CAMF = 2.6 * rad, CAMR = 1 * rad;
+const WB = 3.10, TF = 1.47, TR = 1.42, R = .33, CAMF = 2.6 * rad, CAMR = 1 * rad;
 const B = { cFL: 1, cFR: 2, cRL: 3, cRR: 4, uFL: 5, uFR: 6, wFL: 7, wFR: 8, wRL: 9, wRR: 10, tFL: 11, tFR: 12, wheel: 13, head: 14, uaL: 15, uaR: 16, faL: 17, faR: 18, uRL: 19, uRR: 20 }, SPOKES = 14, NB = 25;   // spoke bones = wheel bones + 14, collapsed at speed
 // steering geometry (right side): lower ball joint, king pin direction, track rod end
-const LBJ = [.612, .205, -1.548], KP = (() => { const d = [-.012, .247, .016], l = Math.hypot(...d); return d.map(x => x / l); })(), TRE = [.585, .400, -1.652];
-const SWC = [0, .560, -.470], SWT = -24 * rad, HEAD = [0, .605, .020], SHOULDER = [.172, .575, .035], L1 = .285, L2 = .255, WRIST = [.146, -.030, .062];
+const LBJ = [.612, .205, -1.558], KP = (() => { const d = [-.012, .247, .016], l = Math.hypot(...d); return d.map(x => x / l); })(), TRE = [.585, .445, -1.662];
+const SWC = [0, .560, -.470], SWT = -24 * rad, HEAD = [0, .584, .020], SHOULDER = [.172, .575, .035], L1 = .285, L2 = .255, WRIST = [.146, -.030, .062];
 
 // ---- minimal column-major 4x4 helpers writing straight into the bone array (no allocation)
 const m0 = new Float32Array(16), m1 = new Float32Array(16);
@@ -17,11 +18,11 @@ const axis = (m, x, y, z, a) => { const c = cos(a), s = sin(a), t = 1 - c; m[0] 
 const mul = (o, k, a, i, b, j) => { for (let c = 0; c < 4; c++) { const x = b[j + c * 4], y = b[j + c * 4 + 1], z = b[j + c * 4 + 2], w = b[j + c * 4 + 3]; for (let r = 0; r < 4; r++) o[k + c * 4 + r] = a[i + r] * x + a[i + 4 + r] * y + a[i + 8 + r] * z + a[i + 12 + r] * w; } };
 
 const PATCH = { // paint: decal masks, metallic flakes, panel gaps with a small bevel. uv1.y = distance to the nearest gap (255 = 16 mm)
-  vs: 'varying vec3 vCar;', fs: `varying vec3 vCar; uniform sampler2D uDecal; uniform vec3 uCol[3]; float gap = 0.;
+  vs: 'varying vec3 vCar;', fs: `varying vec3 vCar; uniform sampler2D uDecal; uniform vec4 uCol[3]; float gap = 0.;
     vec3 flk(vec3 p){ p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx) - .5; }`,
-  color: `{ vec3 k = texture2D(uDecal, vUv, -.6).rgb; diffuseColor.rgb = mix(mix(mix(diffuseColor.rgb, uCol[0], k.r), uCol[1], k.g), uCol[2], k.b); float ink = max(k.r, max(k.g, k.b)); vMet = vColor.a * (1. - ink); diffuseColor.a = opacity;
+  color: `{ vec3 k = texture2D(uDecal, vUv, -.6).rgb; vec4 c = mix(mix(mix(vec4(diffuseColor.rgb, vColor.a), uCol[0], k.r), uCol[1], k.g), uCol[2], k.b); diffuseColor = vec4(c.rgb, opacity); vMet = c.a;
     float d = vAoMapUv.y * 16., w = max(fwidth(d), .02); gap = d > 15.5 ? 0. : (1. - smoothstep(.75 - .5 * w, .75 + .5 * w, d)) * min(1., 1.5 / w); diffuseColor.rgb *= 1. - .9 * gap; }`,
-  normal: `{ vec3 fw = fwidth(vCar) * 1150.; float fa = .20 * vMet * (1. - smoothstep(.35, 1.2, max(fw.x, max(fw.y, fw.z)))); if (fa > .001) normal = normalize(normal + mat3(viewMatrix) * flk(floor(vCar * 1150.)) * fa);
+  normal: `{ vec3 fw = fwidth(vCar) * 1150.; float fa = .05 * vMet * (1. - smoothstep(.35, 1.2, max(fw.x, max(fw.y, fw.z)))); if (fa > .001) normal = normalize(normal + mat3(viewMatrix) * flk(floor(vCar * 1150.)) * fa);
     float d = vAoMapUv.y * 16., w = fwidth(d); if (d < 3. && w < 1.5) { float H = -.0005 * (1. - smoothstep(.6, 1.9, d)); vec3 X = dFdx(-vViewPosition), Yy = dFdy(-vViewPosition), R1 = cross(Yy, nonPerturbedNormal), R2 = cross(nonPerturbedNormal, X); float det = dot(X, R1) * faceDirection; vec3 gr = sign(det) * (dFdx(H) * R1 + dFdy(H) * R2); vec3 nn = normalize(abs(det) * nonPerturbedNormal - gr); nn = normalize(mix(nonPerturbedNormal, nn, 1. - smoothstep(.5, 1.5, w))); normal = nn; nonPerturbedNormal = nn; } }` };
 // The stock AO chunk only dims reflections when USE_ENVMAP is set; the game feeds reflections another way, so do it here as well.
 const SPEC_AO = ['aomap_fragment', '#ifndef USE_ENVMAP\nreflectedLight.indirectSpecular *= computeSpecularOcclusion(saturate(dot(geometryNormal, geometryViewDir)), ambientOcclusion, material.roughness);\n#endif'];
@@ -52,8 +53,8 @@ const blurMaterial = (tr, ao, blur) => patch(new THREE.MeshStandardMaterial({ ao
 const helmetMaterial = (base, rm) => patch(new THREE.MeshPhysicalMaterial({ ...base, vertexColors: true, roughnessMap: rm, metalnessMap: rm, metalness: 1, roughness: 1, clearcoat: 1, clearcoatRoughness: .02 }), 'car-helmet', {}, [],
   [['normal_fragment_maps', '{ float c = saturate(dot(normal, normalize(vViewPosition))), k = 12.566 * 310. * sqrt(1. - (1. - c * c) / 2.25); if (vAoMapUv.y > .5) diffuseColor.rgb = .012 + .34 * (.5 - .5 * cos(k / vec3(650., 540., 450.))); }']]);
 /** Distant car: one mesh, colour and metalness (alpha) per vertex, roughness in uv1.y (1 = rain light). */
-const coarseMaterial = (base, decal, inks, lamp) => { const m = new THREE.MeshStandardMaterial({ ...base, vertexColors: true, metalness: 1, roughness: 1 }); m.defines.USE_UV = ''; return patch(m, 'car-coarse', { uDecal: { value: decal }, uCol: { value: inks }, uLamp: { value: lamp } }, [], [['common', 'uniform sampler2D uDecal; uniform vec3 uCol[3], uLamp; float vMet = 0.;'],
-  ['color_fragment', '{ vec3 k = texture2D(uDecal, vUv).rgb; diffuseColor = vec4(mix(mix(mix(vColor.rgb, uCol[0], k.r), uCol[1], k.g), uCol[2], k.b), opacity); vMet = vColor.a * (1. - max(k.r, max(k.g, k.b))); }'],
+const coarseMaterial = (base, decal, inks, lamp) => { const m = new THREE.MeshStandardMaterial({ ...base, vertexColors: true, metalness: 1, roughness: 1 }); m.defines.USE_UV = ''; return patch(m, 'car-coarse', { uDecal: { value: decal }, uCol: { value: inks }, uLamp: { value: lamp } }, [], [['common', 'uniform sampler2D uDecal; uniform vec4 uCol[3]; uniform vec3 uLamp; float vMet = 0.;'],
+  ['color_fragment', '{ vec3 k = texture2D(uDecal, vUv).rgb; vec4 c = mix(mix(mix(vColor, uCol[0], k.r), uCol[1], k.g), uCol[2], k.b); diffuseColor = vec4(c.rgb, opacity); vMet = c.a; }'],
   ['roughnessmap_fragment', 'roughnessFactor = vAoMapUv.y;'], ['metalnessmap_fragment', 'metalnessFactor = vMet;'], ['emissivemap_fragment', 'if (vAoMapUv.y > .99) totalEmissiveRadiance += uLamp;']]); };
 /** Steering wheel display. uv y 0..0.75 = LCD, 0.8..1 = shift lights; digits are picked from the glyph row, so nothing is uploaded per frame. */
 const screenMaterial = (tex, u) => { const m = new THREE.MeshStandardMaterial({ color: 0x050607, roughness: .25 }); m.defines.USE_UV = ''; return patch(m, 'car-screen', { uScr: { value: tex }, ...u }, [], [['common', `uniform sampler2D uScr; uniform vec4 uDig; uniform float uShift;
@@ -65,22 +66,24 @@ const screenMaterial = (tex, u) => { const m = new THREE.MeshStandardMaterial({ 
 const pool = new Map(), take = (k, make) => { let e = pool.get(k); if (!e) pool.set(k, e = { v: make(), n: 0 }); e.n++; return e.v; };
 const release = k => { const e = pool.get(k); if (--e.n) return; pool.delete(k); (e.v.isTexture ? [e.v] : Object.values(e.v)).forEach(t => t.isTexture && t.dispose()); };
 
-export async function createCar({ lod = 0 } = {}) {
+/** livery: id from js/car/liveries.js. setLivery(id) on the result repaints the car at once. */
+export async function createCar({ lod = 0, livery } = {}) {
   const info = await loadPack(new URL(`../../assets/car/car${lod}.bin`, import.meta.url)), group = new THREE.Group(); group.name = 'car';
-  const lin = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; }, pal = info.palette.map((h, i) => [...lin(h), info.metal[i]]), geo = n => toGeometry(info, n, pal), trash = [];
+  const lin = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; }, trash = []; let liv = liveryById(livery);
+  const palette = l => info.palette.map((h, i) => { const c = l.paint[info.slots[i]]; return c ? [...lin(c[0]), c[1]] : [...lin(h), info.metal[i]]; }), pal = palette(liv), geo = n => toGeometry(info, n, pal);
   const used = [], tex = (k, make) => { used.push(k); return take(k, make); }, ao = tex('ao', TX.aoRamp), base = { aoMap: ao, aoMapIntensity: 1 };
   // ---- skeleton in the car frame: matrices are written by update(), never multiplied with world matrices (keeps precision far from the origin)
   const skel = new THREE.Skeleton(Array.from({ length: NB }, () => new THREE.Bone())), bones = skel.boneMatrices; skel.computeBoneTexture(); const mats = skel.boneMatrices; skel.update = () => { };
-  const mesh = (name, mat, skinned, cast) => { const g = geo(name); let o; if (skinned) { o = new THREE.SkinnedMesh(g, mat); o.bindMode = 'detached'; o.bind(skel, new THREE.Matrix4()); o.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .45, 0), 2.7); o.boundingBox = new THREE.Box3(new THREE.Vector3(-1, -.1, -2.6), new THREE.Vector3(1, 1.1, 2.2)); } else o = new THREE.Mesh(g, mat); o.name = name; o.castShadow = cast; o.receiveShadow = true; group.add(o); trash.push(g, mat); };
-  const glow = Array.from({ length: 6 }, () => new THREE.Vector3()), blurW = new Float32Array(4), uScreen = { uDig: { value: new THREE.Vector4(10, 11, 11, 0) }, uShift: { value: 0 } }, inks = info.inks.map(h => new THREE.Vector3(...lin(h)));
-  const weave = () => { const t = TX.carbon(); for (const k of [t.map, t.normalMap]) k.repeat.set(1 / .012, 1 / .012); return t; }, fabric = () => { const t = TX.cloth(); t.repeat.set(1 / .0036, 1 / .0036); return t; }, sheet = () => tex('trim', () => TX.trimSheet(info.trim)), decals = () => tex('decals', () => TX.decals(info.decals));
+  const mesh = (name, mat, skinned, cast) => { const g = geo(name); let o; if (skinned) { o = new THREE.SkinnedMesh(g, mat); o.bindMode = 'detached'; o.bind(skel, new THREE.Matrix4()); o.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .45, 0), 2.7); o.boundingBox = new THREE.Box3(new THREE.Vector3(-1, -.1, -2.6), new THREE.Vector3(1, 1.15, 2.2)); } else o = new THREE.Mesh(g, mat); o.name = name; o.castShadow = cast; o.receiveShadow = true; group.add(o); trash.push(g, mat); };
+  const glow = Array.from({ length: 6 }, () => new THREE.Vector3()), blurW = new Float32Array(4), uScreen = { uDig: { value: new THREE.Vector4(10, 11, 11, 0) }, uShift: { value: 0 } }, inks = liv.inks.map(([h, k]) => new THREE.Vector4(...lin(h), k));
+  const weave = () => { const t = TX.carbon(); for (const k of [t.map, t.normalMap]) k.repeat.set(1 / .012, 1 / .012); return t; }, fabric = () => { const t = TX.cloth(); t.repeat.set(1 / .0036, 1 / .0036); return t; }, sheet = () => tex('trim', () => TX.trimSheet(info.trim)), decals = () => tex('decals-' + liv.id, () => TX.decals(info.decals, liv));
   const make = { // material, skinned, casts a shadow
     paint: () => [paintMaterial(base, decals(), inks), false, true], carbon: () => { const t = tex('carbon', weave); return [patch(new THREE.MeshPhysicalMaterial({ ...base, map: t.map, normalMap: t.normalMap, normalScale: new THREE.Vector2(.55, .55), metalness: 0, roughness: .42, clearcoat: .55, clearcoatRoughness: .22 }), 'car-carbon'), true, true]; },
     trim: () => [trimMaterial(base, sheet(), glow), true, true], tyre: () => [tyreMaterial(base, tex('tyre', TX.tyre), blurW), true, true], cloth: () => [patch(new THREE.MeshStandardMaterial({ ...base, vertexColors: true, normalMap: tex('cloth', fabric), normalScale: new THREE.Vector2(.42, .42), roughness: .88 }), 'car-cloth'), true, true],
     helmet: () => [helmetMaterial(base, tex('visor', TX.visorMap)), true, true], screen: () => [screenMaterial(tex('screen', TX.screen), uScreen), true, false], blur: () => [blurMaterial(sheet(), ao, blurW), true, false], car: () => [coarseMaterial(base, decals(), inks, glow[5]), true, true] };
   for (const m of info.meshes) mesh(m.name, ...make[m.name]()); const blur = group.getObjectByName('blur'); if (blur) blur.visible = false;
 
-  const V = (x, y, z) => new THREE.Vector3(x, y, z), dims = { wheelbase: WB, trackF: TF, trackR: TR, radiusF: R, radiusR: R, widthF: .33, widthR: .38, exhaust: [V(-.2035, .4931, 1.1757), V(.2035, .4931, 1.1757)], exhaustDir: [V(-.03, .20, 1).normalize(), V(.03, .20, 1).normalize()], eye: V(0, .728, -.105), tcam: V(0, .985, .205), nose: V(0, .27, -2.41), rearLight: V(0, .362, 2.052), frontWingTips: [V(-.70, .2, -2.2), V(.70, .2, -2.2)], rearWingTips: [V(-.50, .87, 2.08), V(.50, .87, 2.08)], plank: [V(0, .03, -1), V(0, .07, 1.5)] };
+  const V = (x, y, z) => new THREE.Vector3(x, y, z), dims = { wheelbase: WB, trackF: TF, trackR: TR, radiusF: R, radiusR: R, widthF: .33, widthR: .38, exhaust: [V(-.2035, .4931, 1.1757), V(.2035, .4931, 1.1757)], exhaustDir: [V(-.03, .20, 1).normalize(), V(.03, .20, 1).normalize()], eye: V(0, .728, -.105), tcam: V(0, 1.095, .270), nose: V(0, .27, -2.41), rearLight: V(0, .362, 2.052), frontWingTips: [V(-.70, .25, -2.25), V(.70, .25, -2.25)], rearWingTips: [V(-.50, .87, 2.03), V(.50, .87, 2.03)], plank: [V(0, .03, -1), V(0, .07, 1.5)] };
 
   const put = (b, m) => mats.set(m, b * 16), shift = (b, x, y, z) => { const i = b * 16; mats.fill(0, i, i + 16); mats[i] = mats[i + 5] = mats[i + 10] = mats[i + 15] = 1; mats[i + 12] = x; mats[i + 13] = y; mats[i + 14] = z; };
   const wheelAt = (bU, bW, sx, rear, travel, steer, spin) => { // upright = T(travel) K(steer) T(centre) Rz(camber); wheel = upright Rx(-spin)
@@ -109,7 +112,11 @@ export async function createCar({ lod = 0 } = {}) {
     if (s.hideHead) mats.fill(0, B.head * 16, B.head * 16 + 16); else { axis(m0, 0, 1, 0, -(s.headYaw || 0)); axis(m1, 0, 0, 1, -(s.headRoll || 0)); mul(mats, B.head * 16, m1, 0, m0, 0); mats[B.head * 16 + 12] = HEAD[0]; mats[B.head * 16 + 13] = HEAD[1]; mats[B.head * 16 + 14] = HEAD[2]; }
     skel.boneTexture.needsUpdate = true;
   }
+  function setLivery(id) {
+    const l = liveryById(id); if (l === liv) return; const old = 'decals-' + liv.id; liv = l; palette(l).forEach((c, i) => { pal[i] = c; }); l.inks.forEach(([h, k], i) => inks[i].set(...lin(h), k)); const t = decals(); used.splice(used.indexOf(old), 1);
+    for (const o of group.children) { const g = o.geometry, u = o.material.userData.uniforms; if (g.userData.ci) recolour(g, pal); if (u?.uDecal) u.uDecal.value = t; } release(old);
+  }
   /** Extra set of meshes (same geometry and pose) for a separate shadow or height pass. */
   const proxy = mat => { const p = new THREE.Group(); for (const o of group.children) if (o.castShadow) { let k; if (o.isSkinnedMesh) { k = new THREE.SkinnedMesh(o.geometry, mat); k.bindMode = 'detached'; k.bind(skel, new THREE.Matrix4()); k.boundingSphere = o.boundingSphere; } else k = new THREE.Mesh(o.geometry, mat); p.add(k); } return p; };
-  update(); return { group, dims, update, proxy, dispose() { trash.splice(0).forEach(x => x.dispose()); used.splice(0).forEach(release); skel.dispose(); group.removeFromParent(); } };
+  update(); return { group, dims, update, setLivery, proxy, dispose() { trash.splice(0).forEach(x => x.dispose()); used.splice(0).forEach(release); skel.dispose(); group.removeFromParent(); } };
 }

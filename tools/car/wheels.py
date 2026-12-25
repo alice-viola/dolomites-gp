@@ -7,7 +7,7 @@ from scipy.spatial import cKDTree
 from geo import *
 from trim import sw, region
 
-WB, TF, TR, RAD = 3.08, 1.47, 1.42, .330
+WB, TF, TR, RAD = 3.10, 1.47, 1.42, .330
 CF, CR = np.array([TF / 2, RAD, -WB / 2]), np.array([TR / 2, RAD, WB / 2])
 CAMBER_F, CAMBER_R = math.radians(-2.6), math.radians(-1.0)
 # half widths: tread, overall
@@ -30,17 +30,18 @@ def tyre(half, seg=72, lod=0):
     # the shoulder vertex exists twice: tread side and sidewall side
     f = m.f; t = on[f].all(1); k = np.unique(f[~t][on[f[~t]]]); new = np.arange(len(m.v)); new[k] = len(m.v) + np.arange(len(k)); return Mesh(np.r_[m.v, m.v[k]], np.r_[f[t], new[f[~t]]], np.r_[m.n, m.n[k]], uv=np.r_[m.at['uv'], np.stack([m.at['uv'][k, 0], np.zeros(len(k))], 1)]).trim()
 
-# ------------------------------------------------------------------ rim face (Y spokes), hub and nut
+NS = 7
+# ------------------------------------------------------------------ rim face (seven double spokes), hub and nut
 @njit
 def _rim(x, y, z, T):
     N, xr, xh, dr, dh = T[0], T[1], T[2], T[3], T[4]; r = math.sqrt(y * y + z * z) + 1e-9; a = math.atan2(z, y); s = 6.283185307179586 / N; a = a - s * math.floor(a / s + .5); t = abs(math.sin(a)) * r
-    u = clamp((r - .045) / .120, 0., 1.); xf = xh + (xr - xh) * (.35 * u + .65 * u * u); dp = dh + (dr - dh) * u; sp = .0165 * sst(.088, .172, r); w = .0062 - .0022 * u
+    u = clamp((r - .045) / .120, 0., 1.); xf = xh + (xr - xh) * (.35 * u + .65 * u * u); dp = dh + (dr - dh) * u; sp = .0080 + .0110 * sst(.060, .172, r); w = .0064 - .0014 * u
     q1 = abs(t - sp) - w; q2 = abs(x - xf + dp / 2) - dp / 2; d = smax(q1, q2, .006); d = smax(d, r - .172, .002); d = smax(d, .03 - r, .002)
     hub = smax(r - .050, abs(x - xh + .011) - .017, .010); d = smin(d, hub, .014)
     ring = smax(abs(r - .1705) - .0045, abs(x - xr + .012) - .017, .005); d = smin(d, ring, .010)
     d = smax(d, .031 - r, .004)
     # pocket milled into the hub face between the spokes
-    pk = math.sqrt((r - .0635) ** 2 + (r * math.sin(abs(a) - s / 2)) ** 2) - .0052; return smax(d, -pk, .003)
+    pk = math.sqrt(((r - .0660) * .7) ** 2 + (r * math.sin(abs(a) - s / 2)) ** 2) - .0062; return smax(d, -pk, .003)
 RIM = vec(_rim)
 
 @njit
@@ -52,18 +53,17 @@ NUT = vec(_nut)
 
 def rim(rear, seg=48):
     """Returns the spokes (hidden at speed, replaced by blur_disc) and barrel + lip + nut."""
-    half = WR if rear else WF; xo = half[1] - .021; T = np.array([10., xo - .012, .062 if rear else .092, .013, .022])
+    half = WR if rear else WF; xo = half[1] - .021; T = np.array([float(NS), xo - .012, .062 if rear else .092, .013, .022])
     f = sdf_mesh(RIM, T, (T[2] - .045, -.18, -.18), (xo + .01, .18, .18), .0019, err=6.2e-4, maxlen=.07); f.set('uv', sw('magnesium'))
     # barrel and outer lip
     b = lathe([(.1765, -.120), (.1700, -.112), (.1660, -.100), (.1655, xo - .040), (.1700, xo - .020), (.1712, xo - .006), (.1735, xo - .0005), (.1770, xo + .0025), (.1810, xo + .0015), (.1828, xo - .003), (.1828, xo - .010)][::-1], seg); b.set('uv', sw('magnesium'))
-    acc = lathe([(.1722, xo - .0028), (.1737, xo + .0002), (.1772, xo + .0031), (.1800, xo + .0025)][::-1], seg); acc.set('uv', sw('yellow'))
     n = sdf_mesh(NUT, T, (-.015, -.04, -.04), (.032, .04, .04), .0011, err=3.2e-4, maxlen=.03).xf(T4((T[2] + .006, 0, 0))); n.set('uv', sw('nut'))
-    return f, join([b, acc, n])
+    return f, join([b, n])
 
 def blur_disc(rear, seg=30):
     """Radially shaded stand-in for the spokes at speed. alpha = angular coverage of the spokes, stored in `ao`."""
     half = WR if rear else WF; xo = half[1] - .021; xh, xr = (.062 if rear else .092), xo - .012; rr = np.array([.034, .053, .0545, .075, .098, .1, .130, .168]); u = np.clip((rr - .045) / .120, 0, 1); xf = xh + (xr - xh) * (.35 * u + .65 * u * u)
-    cov = np.minimum(1, 10 * 2 * (np.where(rr < .1, 1., 2.) * (.0062 - .0022 * u)) / (2 * math.pi * rr)); cov[rr < .054] = 1.; m = lathe(np.stack([rr, xf], 1)[::-1], seg); r = np.hypot(m.v[:, 1], m.v[:, 2]); m.at['cov'] = np.interp(r, rr, cov)[:, None]; m.set('uv', sw('magnesium')); return m
+    cov = np.minimum(1, NS * 2 * 2 * (.0064 - .0014 * u) / (2 * math.pi * rr)); cov[rr < .054] = 1.; m = lathe(np.stack([rr, xf], 1)[::-1], seg); r = np.hypot(m.v[:, 1], m.v[:, 2]); m.at['cov'] = np.interp(r, rr, cov)[:, None]; m.set('uv', sw('magnesium')); return m
 
 def brake(rear):
     """Non spinning parts: carbon drum and scoop, caliper; spinning disc is returned separately."""
@@ -90,7 +90,7 @@ def _upright(x, y, z, T):
     return d
 UPR = vec(_upright)
 def upright(rear):
-    P = [[-.155, .132, -.010], [-.150, -.148, .008], [-.155, .0, .115]] if rear else [[-.135, .122, .008], [-.123, -.125, -.008], [-.150, .070, -.112]]
+    P = [[-.155, .132, -.010], [-.150, -.148, .008], [-.155, .0, .115]] if rear else [[-.135, .122, .008], [-.123, -.125, -.008], [-.150, .115, -.112]]
     m = sdf_mesh(UPR, np.r_[np.ravel(P), -.012 if rear else .012], (-.19, -.20, -.15), (0., .17, .15), .0034, err=1.3e-3, maxlen=.08); m.set('uv', sw('darkmetal')); return m
 
 # ------------------------------------------------------------------ suspension
@@ -113,19 +113,19 @@ def suspension(lod=0):
         return p0 + d * s
     out = []
     link = lambda a, b, c, t, k, f=0.: out.append((blade(root(a, b), b, c, t, n=2, m=6) if lod else blade(root(a, b), b, c, t, m=12, flare=f), k)); F = lambda a, b, c, t: link(a, b, c, t, 'c', 1.)
-    # ---- front: raised inboard ends, V-shaped wishbones
-    ub, lb = np.array([.600, .452, -1.532]), np.array([.612, .205, -1.548])
-    F([.120, .452, -1.700], ub + [0, 0, -.006], .056, .0150); F([.170, .505, -1.262], ub + [0, 0, .008], .056, .0150)
-    F([.095, .326, -1.735], lb + [0, 0, -.006], .060, .0165); F([.115, .296, -1.180], lb + [0, 0, .008], .060, .0165)
-    F([.140, .470, -1.500], lb + [-.045, .022, .004], .040, .0170)                      # push rod
-    link([.118, .432, -1.742], [.585, .400, -1.652], .042, .0130, 't', 1.)          # track rod
+    # ---- front: upper arm and track rod on one level, lower arms on the twin keel
+    ub, lb = np.array([.600, .452, -1.542]), np.array([.612, .205, -1.558])
+    F([.082, .398, -1.690], ub + [0, 0, -.006], .056, .0150); F([.130, .456, -1.262], ub + [0, 0, .008], .056, .0150)
+    F([.232, .254, -1.742], lb + [0, 0, -.006], .060, .0165); F([.232, .254, -1.215], lb + [0, 0, .008], .060, .0165)
+    F([.096, .440, -1.430], lb + [-.045, .022, .004], .040, .0170)                      # push rod
+    link([.080, .388, -1.745], [.585, .445, -1.662], .042, .0130, 't', 1.)          # track rod
     # ---- rear
-    ub, lb = np.array([.555, .462, 1.530]), np.array([.560, .182, 1.548])
+    ub, lb = np.array([.555, .462, 1.540]), np.array([.560, .182, 1.558])
     R = lambda a, b, c, t: link(a, b, c, t, 'r')
     R([.098, .402, 1.255], ub + [0, 0, -.006], .058, .0150); R([.080, .385, 1.625], ub + [0, 0, .008], .054, .0150)
     R([.110, .225, 1.190], lb + [0, 0, -.006], .064, .0170); R([.078, .225, 1.665], lb + [0, 0, .008], .060, .0170)
-    R([.100, .432, 1.330], lb + [-.055, .030, -.010], .040, .0165); R([.090, .300, 1.700], [.555, .330, 1.655], .040, .0130)
+    R([.100, .432, 1.330], lb + [-.055, .030, -.010], .040, .0165); R([.090, .300, 1.700], [.555, .330, 1.665], .040, .0130)
     # drive shaft with boots
-    p0, p1 = np.array([.085, .318, 1.520]), np.array([.560, .330, 1.540]); d = (p1 - p0) / np.linalg.norm(p1 - p0); L = np.linalg.norm(p1 - p0)
+    p0, p1 = np.array([.085, .318, 1.520]), np.array([.560, .330, 1.550]); d = (p1 - p0) / np.linalg.norm(p1 - p0); L = np.linalg.norm(p1 - p0)
     s = lathe([(.0185, 0), (.0185, L)], 6) if lod else lathe([(.020, -.01), (.046, .0), (.050, .012), (.044, .022), (.047, .032), (.039, .042), (.042, .052), (.033, .062), (.030, .070), (.0195, .078), (.0185, .09), (.0185, L - .09), (.0195, L - .078), (.030, L - .070), (.033, L - .062), (.042, L - .052), (.039, L - .042), (.047, L - .032), (.050, L - .02), (.05, L)], 16); s = s.xf(frame(p0, x=d, y=(0, 1, 0))); q = np.clip(((s.v - p0) @ d) / L, 0, 1); s.at['w'] = q[:, None]; s.set('uv', sw('rubber')); s.at['trim'] = np.ones((len(s.v), 1)); mid = (q > .17) & (q < .83); s.at['uv'][mid] = sw('steel'); out.append((s, 'd'))
     return out

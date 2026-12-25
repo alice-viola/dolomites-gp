@@ -42,7 +42,8 @@ def both(group, m, bones=(0, 0), raw=True, **at):
 
 # ------------------------------------------------------------------ bodywork and painted parts
 skin, inner, studs = cached('body' + ('F' if FAST else ''), ['body', 'livery'], lambda: livery.body_paint(.0036 if FAST else .0026, 4.5e-4))
-c = inner.v[inner.f].mean(1); tub = (np.abs(c[:, 0]) < .30) & (c[:, 1] > .15) & (c[:, 2] < .40); ducts = inner.pick(~tub).set('uv', sw('interior')); both('paint', skin, raw=False); both('carbon', inner.pick(tub), dec=0, raw=False); both('trim', ducts, dec=0, raw=False); both('trim', studs)
+# cockpit walls look inwards, inlet walls outwards
+c = inner.v[inner.f].mean(1); nx = inner.n[inner.f].mean(1)[:, 0]; tub = (np.abs(c[:, 0]) < .30) & (c[:, 1] > .15) & (c[:, 2] < .40) & ~((c[:, 0] > .20) & (nx > -.2) & (c[:, 2] > -.60)); ducts = inner.pick(~tub).set('uv', sw('interior')); both('paint', skin, raw=False); both('carbon', inner.pick(tub), dec=0, raw=False); both('trim', ducts, dec=0, raw=False); both('trim', studs)
 def painted(ms):
     out = []
     for m in ms: k = [n for n, i in livery.PART.items() if i == int(m.at['part'][0, 0])][0]; out.append(livery.part_paint(m, k))
@@ -107,14 +108,14 @@ def occlude(M, rays):
 def save(name, M, keep, **head):
     ms = []
     for k, m in M.items(): m.at = {a: m.at[a] for a in keep[k] if a in m.at}; ms.append((k, weld(m)))
-    raw, z = pack.write(os.path.join(OUT, name), ms, dict(head, decals=livery.ATLAS, inks=[livery.HEX[k] for k in ('white', 'yellow', 'ink')])); say(name, raw, z, {k: (m.tris, len(m.v)) for k, m in ms}, 'total', sum(m.tris for _, m in ms))
+    raw, z = pack.write(os.path.join(OUT, name), ms, dict(head, decals=livery.ATLAS, inks=['#eceef0', '#d3121a', '#0b0d12'])); say(name, raw, z, {k: (m.tris, len(m.v)) for k, m in ms}, 'total', sum(m.tris for _, m in ms))
 occ = [solid(M[k]) for k in M if k not in ('blur', 'screen')]
 for k, t in (('paint', .13), ('carbon', .11)): n0 = M[k].tris; M[k] = ao_refine(M[k], occ, t); say('ao refine', k, n0, '->', M[k].tris)
 occlude(M, 64 if FAST else 256); M['blur'].at['ao'] = M['blur'].at.pop('cov'); M['trim'].at['pl'] = M['trim'].at['glow'] / 255; say('ao')
 save('car0.bin', M, dict(paint=('uv', 'ao', 'pl', 'ci'), carbon=('uv', 'ao', 'bone'), trim=('uv', 'ao', 'pl', 'bone'), tyre=('uv', 'ao', 'bone'), cloth=('uv', 'ao', 'ci', 'bone'), helmet=('uv', 'ao', 'pl', 'ci', 'bone'), screen=('uv', 'bone'), blur=('uv', 'ao', 'bone')),
-     trim=dict(size=trim.SIZE, per=trim.PER, cell=trim.CELL, sw=trim.SW, reg=trim.REG, stk=trim.STK), palette=livery.PALETTE, metal=livery.METAL)
+     trim=dict(size=trim.SIZE, per=trim.PER, cell=trim.CELL, sw=trim.SW, reg=trim.REG, stk=trim.STK), palette=livery.PALETTE, metal=livery.METAL, slots=list(livery.SLOT))
 
 c = coarse.build([r for r in RAW if 'thin' not in r[3]], skin, inner); ty = []
 for rear in (0, 1): t = wheels.tyre(wheels.WR if rear else wheels.WF, 28, 1); l = t.mirror(); l.at['uv'][:, 0] = 1 - l.at['uv'][:, 0]; ty += [bone(t, 10 if rear else 8), bone(l, 9 if rear else 7)]
 M = dict(car=c, tyre=join(ty)); M['car'].fa = {}; c.at['pl'] = np.array([m[1] for m in coarse.MATS])[c.at['ci'][:, 0].astype(int)][:, None]; occlude(M, 64 if FAST else 256)
-save('car1.bin', M, dict(car=('uv', 'ao', 'pl', 'ci', 'bone'), tyre=('uv', 'ao', 'bone')), palette=[m[0] for m in coarse.MATS], metal=[m[2] for m in coarse.MATS])
+save('car1.bin', M, dict(car=('uv', 'ao', 'pl', 'ci', 'bone'), tyre=('uv', 'ao', 'bone')), palette=[m[0] for m in coarse.MATS], metal=[m[2] for m in coarse.MATS], slots=[m[3] if len(m) > 3 else None for m in coarse.MATS])

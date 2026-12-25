@@ -8,7 +8,7 @@ import body as BD
 import livery
 from wheels import blade
 
-HEAD = np.array([0, .605, .020])                     # neck pivot in car space
+HEAD = np.array([0, .584, .020])                     # neck pivot in car space
 SWC, SWT = np.array([0, .560, -.470]), math.radians(-24)   # steering wheel centre, tilt (top leans to the front)
 SHOULDER = np.array([.172, .575, .035]); L1, L2 = .285, .255    # right arm
 WRIST = np.array([.146, -.030, .062])                # right wrist in the steering wheel frame
@@ -39,12 +39,12 @@ HELM = vec(_helmet)
 def paint_helmet(m, visor=False):
     """Yellow shell, blue flames sweeping back from the visor, blue crown and chin, white separations."""
     from scipy.interpolate import PchipInterpolator
-    arc = lambda P: np.arctan2(np.abs(P[:, 0]), -P[:, 2]) * .132; L = livery; m = L.start(m, 'hyellow')
+    arc = lambda P: np.arctan2(np.abs(P[:, 0]), -P[:, 2]) * .132; L = livery; m = L.start(m, 'helm')
     f1 = lambda P: L.feather(arc(P), P[:, 1], [(.205, -.052, .004), (.245, -.040, .017), (.300, -.008, .024), (.355, .030, .021), (.410, .062, .012)])
     f2 = lambda P: L.feather(arc(P), P[:, 1], [(.235, -.080, .003), (.290, -.062, .012), (.350, -.034, .013), (.415, .002, .010)])
     w = PchipInterpolator([-.150, -.112, -.075, -.02, .05, .10, .150], [-.01, .010, .030, .043, .036, .020, -.01]); crown = lambda P: np.where(P[:, 1] > .02, w(np.clip(P[:, 2], -.15, .15)) - np.abs(P[:, 0]), -.05)
-    chin = lambda P: np.minimum(-.088 - P[:, 1] + .30 * np.maximum(0, .02 + P[:, 2]), .1); m = L.zone(m, lambda P: np.maximum(np.maximum(f1(P), f2(P)), np.maximum(crown(P), chin(P))), 'blue', .0036)
-    w2 = PchipInterpolator([-.150, -.10, -.06, .0, .08, .150], [-.01, -.002, .006, .010, .005, -.01]); m = L.zone(m, lambda P: np.where(P[:, 1] > .02, w2(np.clip(P[:, 2], -.15, .15)) - np.abs(P[:, 0]), -.05), 'hyellow', .0028); vent = lambda P: np.maximum(np.maximum(np.abs(np.abs(P[:, 0]) - .021) - .0135, np.abs(P[:, 1] + .083) - .0050), P[:, 2] + .06); m = L.zone(m, lambda P: .0004 - vent(P), 'black', 0)
+    chin = lambda P: np.minimum(-.088 - P[:, 1] + .30 * np.maximum(0, .02 + P[:, 2]), .1); m = L.zone(m, lambda P: np.maximum(np.maximum(f1(P), f2(P)), np.maximum(crown(P), chin(P))), 'helm2', .0036)
+    w2 = PchipInterpolator([-.150, -.10, -.06, .0, .08, .150], [-.01, -.002, .006, .010, .005, -.01]); m = L.zone(m, lambda P: np.where(P[:, 1] > .02, w2(np.clip(P[:, 2], -.15, .15)) - np.abs(P[:, 0]), -.05), 'helm', .0028); vent = lambda P: np.maximum(np.maximum(np.abs(np.abs(P[:, 0]) - .021) - .0135, np.abs(P[:, 1] + .083) - .0050), P[:, 2] + .06); m = L.zone(m, lambda P: .0004 - vent(P), 'black', 0)
     if visor: m = L.zone(m, lambda P: np.array([-_visor(*p) for p in P]), 'visor', 0)
     return L.finish(m, (), 4.0e-4, .06, bw=14.)
 
@@ -136,8 +136,8 @@ ARM = vec(_arm)
 
 def driver():
     t = sdf_mesh(TORSO, np.zeros(1), (-.26, .28, -.76), (.26, .70, .16), .006, err=1.8e-3, maxlen=.09); u = sdf_mesh(ARM, np.array([L1, .056, .046, 1.]), (-.075, -.07, -.075), (.075, L1 + .06, .075), .004, err=9e-4, maxlen=.05); f = sdf_mesh(ARM, np.array([L2, .0445, .0270, 0.]), (-.06, -.06, -.06), (.06, L2 + .02, .06), .004, err=9e-4, maxlen=.05)
-    def stripes(m, side):   # blue band with yellow edges along the outside of the sleeve
-        L = livery; m = L.start(m, 'suit'); d = lambda w: (lambda P: np.minimum(w - np.abs(P[:, 0]), side * P[:, 2])); m = L.zone(L.zone(m, d(.0185), 'yellow', 0, .02), d(.0140), 'belt', 0, .02); return L.finish(m, (), 9e-4, .06, bw=15.)
+    def stripes(m, side):   # two-coloured band along the outside of the sleeve
+        L = livery; m = L.start(m, 'suit'); d = lambda w: (lambda P: np.minimum(w - np.abs(P[:, 0]), side * P[:, 2])); m = L.zone(L.zone(m, d(.0185), 'suit1', 0, .02), d(.0120), 'suit2', 0, .02); return L.finish(m, (), 9e-4, .06, bw=15.)
     u, f = stripes(u, -1), stripes(f, 1)
     for m in (t, u, f): m.at['uv'] = np.stack([m.v[:, 1], m.v[:, 0] + m.v[:, 2]], 1); m.at.pop('pl', 0)
     belts = []
@@ -160,7 +160,7 @@ HANS = vec(_hans)
 def hans(): m = sdf_mesh(HANS, np.zeros(1), (-.15, .52, -.15), (.15, .70, .15), .004, err=9e-4, maxlen=.05); m.set('uv', sw('carbonblack')); return m
 
 # ------------------------------------------------------------------ mirrors
-MC = np.array([.450, .694, -.655])
+MC = np.array([.362, .694, -.655])
 def _mirror(z, inset=0., n=46):
     """Housing outline at depth z, points gathered at the corners."""
     st = lambda a, b: float(sst(a, b, z)); q = min(max((z + .070) / .070, 0.), 1.); k = max(1 - (1 - q) ** 2.5, 1e-9) ** .4; a = .088 * (1 - .10 * st(0., -.06)) * k - inset; b = .037 * (1 - .22 * st(0., -.07)) * k - inset
@@ -171,4 +171,4 @@ def mirror():
     M = T4(MC, ry=math.radians(-9), rx=math.radians(4)); R = [(z, 0.) for z in (-.070, -.0697, -.0688, -.0670, -.0635, -.0570, -.0460, -.0300, -.0110)] + [(.0010, .0002), (.0034, .0013), (.0042, .0033), (.0034, .0053), (.0010, .0064), (-.0050, .0067)]
     h = grid(np.stack([_mirror(*r) for r in R]), cv=True); c = h.v[h.f].mean(1); n = np.cross(h.v[h.f[:, 1]] - h.v[h.f[:, 0]], h.v[h.f[:, 2]] - h.v[h.f[:, 0]]); h = h.flip() if n[c[:, 2] < -.02, 2].sum() > 0 else h; h.at['uv'] = h.v[:, :2]; h = h.xf(M)
     P, f = fill(_mirror(-.0025, .0060)[:, :2], .04); g = Mesh(np.c_[P, np.full(len(P), -.0025)], f, np.tile([0, 0, 1.], (len(P), 1))).xf(M); g.set('uv', sw('mirror'))
-    s = blade([.232, .612, -.665], MC + [-.055, -.022, -.042], .050, .0085, n=8, taper=(1.15, .75), bend=.012); s.at.pop('w'); s2 = blade([.236, .556, -.655], MC + [-.020, -.023, -.038], .034, .0065, n=8, taper=(1.1, .7), bend=-.010); s2.at.pop('w'); return h, g, join([s, s2])
+    s = blade([.300, .560, -.560], MC + [-.012, -.022, -.034], .034, .0085, n=8, taper=(1.2, .8), bend=.010); s.at.pop('w'); return h, g, s

@@ -32,47 +32,56 @@ def both(m): return [m, m.mirror()]
 def tag(m, k): return m.set('part', PART[k])
 
 # ------------------------------------------------------------------ front wing
-FW_X = .676
+FW_X = .672
+def fw_plate(z, y):
+    """Inner face of the front end plate: S-shaped seen from the front, turning outwards ahead of the tyre."""
+    k = np.clip((z + 2.26) / .28, 0, 1); u = np.clip((y - .215) / .125, 0, 1); return FW_X - .046 * u * u * (3 - 2 * u) + .016 * k * k * (3 - 2 * k)
 def front_wing():
     A = lambda f: (lambda x: f(abs(x)))
-    zl = A(tab((0, -2.492), (.1, -2.492), (.25, -2.482), (.45, -2.458), (.68, -2.425))); yl = A(tab((0, .080), (.09, .081), (.2, .104), (.30, .128), (.45, .134), (.68, .131))); ch = A(tab((0, .315), (.12, .305), (.3, .262), (.45, .238), (.68, .222))); an = A(tab((0, rad(3)), (.2, rad(5)), (.4, rad(8)), (.68, rad(8))))
-    out = dict(paint=[], carbon=[], trim=[]); xs = np.r_[-span(0, FW_X, 27)[::-1], span(0, FW_X, 27)[1:]]
-    main = wing(xs, zl, yl, ch, an, .085, .070, n=20); out['paint'].append(tag(main, 'fwmain'))
-    z1 = tab((.112, -2.225), (.2, -2.243), (.38, -2.252), (.68, -2.238)); y1 = tab((.112, .105), (.2, .140), (.36, .181), (.68, .184)); c1 = tab((.112, .080), (.2, .112), (.38, .138), (.68, .138)); a1 = tab((.112, rad(12)), (.2, rad(20)), (.4, rad(27)), (.68, rad(27)))
-    z2 = lambda x: z1(x) + c1(x) * np.cos(a1(x)) - .009; y2 = lambda x: y1(x) + c1(x) * np.sin(a1(x)) + .0085; c2 = tab((.150, .062), (.25, .092), (.42, .116), (.68, .116)); a2 = tab((.150, rad(20)), (.25, rad(33)), (.42, rad(42)), (.68, rad(42)))
-    f1 = wing(span(.112, FW_X, 20, 1.5), z1, y1, c1, a1, .095, .095, n=15); f2 = wing(span(.150, FW_X, 20, 1.5), z2, y2, c2, a2, .095, .095, n=15); out['paint'] += both(tag(f1, 'fwflap')); out['carbon'] += both(f2)
+    zl = A(tab((0, -2.530), (.1, -2.530), (.25, -2.522), (.45, -2.502), (.68, -2.478))); yl = A(tab((0, .154), (.1, .150), (.2, .140), (.30, .135), (.40, .143), (.5, .170), (.6, .201), (.68, .213))); ch = A(tab((0, .318), (.12, .308), (.3, .276), (.45, .256), (.68, .236))); an = A(tab((0, rad(2)), (.2, rad(4)), (.4, rad(8)), (.55, rad(8)), (.68, rad(6))))
+    out = dict(paint=[], carbon=[], trim=[]); xs = np.r_[-span(0, FW_X, 29)[::-1], span(0, FW_X, 29)[1:]]
+    out['paint'].append(tag(wing(xs, zl, yl, ch, an, .105, .060, n=21), 'fwmain'))
+    # two flaps from the flank of the nose to the end plate; their trailing edge follows the measured height
+    ty = tab((.06, .258), (.10, .264), (.15, .272), (.25, .300), (.35, .324), (.45, .331), (.52, .328), (.60, .316), (.68, .304)); c1, c2 = tab((.06, .100), (.2, .125), (.4, .134), (.68, .126)), tab((.06, .088), (.2, .112), (.4, .120), (.68, .112))
+    z1 = lambda x: zl(x) + ch(x) * np.cos(an(x)) - .030; y1 = lambda x: yl(x) + ch(x) * np.sin(an(x)) + .0145; md = lambda x: np.arcsin(np.clip((ty(x) - y1(x) - .0085) / (c1(x) + c2(x)), .02, .9)); a1, a2 = (lambda x: md(x) * .70), (lambda x: md(x) * 1.32)
+    z2 = lambda x: z1(x) + c1(x) * np.cos(a1(x)) - .009; y2 = lambda x: y1(x) + c1(x) * np.sin(a1(x)) + .0085; sp = np.r_[np.linspace(.060, .115, 4)[:-1], span(.115, FW_X - .012, 19, 1.4)]
+    f1 = wing(sp, z1, y1, c1, a1, .095, .095, n=15); f2 = wing(sp, z2, y2, c2, a2, .095, .100, n=15); out['paint'] += both(tag(f1, 'fwflap')) + both(tag(f2, 'fwflap'))
     # gurney strip on the last flap
     g = []
-    for x in np.linspace(.19, FW_X - .004, 26):
-        a = float(a2(x)); c = float(c2(x)); g.append([x, float(y2(x)) + c * math.sin(a) + .004, float(z2(x)) + c * math.cos(a) + .0005])
+    for x in np.linspace(.100, FW_X - .030, 28): a = float(a2(x)); c = float(c2(x)); g.append([x, float(y2(x)) + c * math.sin(a) + .004, float(z2(x)) + c * math.cos(a) + .0005])
     out['carbon'] += both(sweep(g, superring(.0011, .0055, 8, 5), up=(0, .8, -.6)))
-    # end plate with foot plate and outer vane
-    xf = lambda z, y: FW_X + .017 * np.clip((z + 2.24) / .26, 0, 1) ** 2 * (3 - 2 * np.clip((z + 2.24) / .26, 0, 1)) - .010 * np.clip((.13 - y) / .08, 0, 1) ** 2
-    o = outline([(-2.500, .050, .010), (-2.498, .128, .03), (-2.42, .205, .10), (-2.26, .292, .16), (-2.09, .352, .05), (-1.992, .352, .022), (-1.965, .285, .05), (-1.984, .19, .06), (-1.962, .100, .04), (-1.968, .050, .010)], step=.016); out['paint'] += both(tag(plate(o, .0085, sidep(xf), step=.024), 'fwplate'))
-    o = outline([(.585, -2.465, .02), (.655, -2.492, .02), (.699, -2.40, .05), (.699, -2.02, .03), (.675, -1.968, .02), (.640, -1.968, .02), (.600, -2.08, .06)], step=.016); out['carbon'] += both(plate(o, .0045, topp(lambda x, z: .0645 + .003 * np.clip((x - .672) / .027, 0, 1.2) ** 2 + .012 * np.clip((.62 - x) / .035, 0, 1.2) ** 2 * np.clip((z + 2.3) / .2, 0, 1)), step=.022))
-    o = outline([(-2.33, .150, .02), (-2.20, .200, .05), (-2.03, .262, .02), (-2.02, .240, .01), (-2.18, .170, .05), (-2.32, .138, .01)], step=.014); out['carbon'] += both(plate(o, .0035, lambda P: np.stack([.684 + .010 * np.clip((P[:, 0] + 2.33) / .3, 0, 1) + (P[:, 1] - .15) * .06, P[:, 1], P[:, 0]], 1), step=.02))
+    # end plate with a bright rolled front edge, foot plate and outer fin
+    fe = [(-2.572, .146), (-2.574, .190), (-2.566, .240), (-2.542, .292), (-2.497, .333), (-2.43, .350)]
+    o = outline([(-2.572, .144, .008), (-2.574, .20, .05), (-2.555, .27, .06), (-2.500, .335, .05), (-2.36, .356, .08), (-2.02, .366, .020), (-1.966, .345, .030), (-1.985, .27, .06), (-1.962, .20, .05), (-1.966, .144, .010)], step=.016); out['paint'] += both(tag(plate(o, .0085, sidep(lambda z, y: fw_plate(z, y) + .004), step=.024), 'fwplate'))
+    P = smooth_path([[float(fw_plate(z, y)) + .004, y, z] for z, y in fe], 26); e = sweep(P, superring(.0062, .0068, 10, 2.2), up=(1, 0, 0), scale=np.r_[.8, np.ones(22), .85, .6, .35]); e.set('uv', sw('alu')); out['trim'] += both(e)
+    o = outline([(.612, -2.520, .02), (.655, -2.572, .02), (.716, -2.545, .03), (.722, -2.40, .05), (.712, -2.02, .03), (.690, -1.972, .02), (.655, -1.972, .02), (.622, -2.08, .06)], step=.016); out['carbon'] += both(plate(o, .0050, topp(lambda x, z: .1455 + .004 * np.clip((x - .69) / .03, 0, 1.2) ** 2 + .012 * np.clip((.640 - x) / .035, 0, 1.2) ** 2 * np.clip((z + 2.3) / .2, 0, 1)), step=.022))
+    o = outline([(.632, -2.400, .01), (.700, -2.330, .03), (.716, -2.060, .015), (.640, -2.010, .01)], step=.014); out['carbon'] += both(plate(o, .0035, topp(lambda x, z: .300 + .10 * np.clip((z + 2.40) / .39, 0, 1) ** 2 * .38 + (x - .63) * .05), step=.022))
     # flap hangers, adjusters
-    for x in (.30, .505):
-        o = outline([(-2.262, .150), (-2.262, .195), (-2.168, .262), (-2.120, .285), (-2.095, .275), (-2.13, .225), (-2.20, .165)], r=.012, step=.012); out['carbon'] += both(plate(o, .003, sidep(lambda z, y: x), step=.02))
-    for x in (.655,): b = box(.016, .012, .030, .003).xf(T4((x, .305, -2.075), rx=-.6)); b.set('uv', sw('alu')); out['trim'] += both(b)
+    for x in (.262, .468):
+        q0, q1, q2 = (float(z1(x)) - .045, float(y1(x)) + .004), (float(z2(x)) - .01, float(y2(x)) + .024), (float(z2(x)) + float(c2(x)) * .80, float(y2(x)) + float(c2(x)) * math.sin(float(a2(x))) * .80 + .012)
+        o = outline([q0, (q0[0] + .03, q0[1] + .022), q1, q2, (q2[0] + .004, q2[1] - .022), (q1[0], q1[1] - .036), (q0[0] + .02, q0[1] - .012)], r=.010, step=.012); out['carbon'] += both(plate(o, .003, sidep(lambda z, y: x), step=.02))
+    x = .588; z0, y0 = float(z2(x)), float(y2(x)); o = outline([(z0 - .075, y0 - .012, .01), (z0 - .03, y0 + .030, .02), (z0 + .085, y0 + .052, .012), (z0 + .108, y0 + .050, .010), (z0 + .110, y0 + .006, .01), (z0 + .02, y0 - .012, .02)], step=.012); out['carbon'] += both(plate(o, .0045, sidep(lambda z, y: x), step=.02))
     return out
 
 # ------------------------------------------------------------------ rear wing
 RW_X = .4925
 def end_plate(louvres=True):
-    o = outline([(1.612, .70, .06), (1.628, .885, .022), (2.100, .885, .016), (2.100, .455, .05), (2.062, .285, .05), (1.905, .262, .05), (1.790, .330, .08), (1.715, .455, .10), (1.640, .570, .10)], step=.022)
-    hol = [outline([(1.668 + i * .004, .853 - i * .026, .004), (1.668 + i * .004 + .110, .853 - i * .026 + .010, .004), (1.668 + i * .004 + .110, .853 - i * .026 + .001, .004), (1.668 + i * .004, .853 - i * .026 - .009, .004)], step=.014) for i in range(4 if louvres else 0)]
-    return tag(plate(o, .009, sidep(lambda z, y: RW_X + .0045 - .016 * np.clip((.46 - y) / .2, 0, 1) ** 2), step=.030, holes=hol, edge=4), 'rwplate')
+    o = outline([(1.612, .70, .06), (1.622, .890, .022), (2.050, .890, .016), (2.050, .47, .05), (2.030, .375, .05), (1.905, .350, .05), (1.790, .385, .08), (1.715, .490, .10), (1.640, .590, .10)], step=.022)
+    hol = [outline([(1.662 + i * .004, .858 - i * .026, .004), (1.662 + i * .004 + .110, .858 - i * .026 + .010, .004), (1.662 + i * .004 + .110, .858 - i * .026 + .001, .004), (1.662 + i * .004, .858 - i * .026 - .009, .004)], step=.014) for i in range(4 if louvres else 0)]
+    return tag(plate(o, .009, sidep(lambda z, y: RW_X + .0045 - .010 * np.clip((.46 - y) / .12, 0, 1) ** 2), step=.030, holes=hol, edge=4), 'rwplate')
+def rw_dip(x): return .034 * (.5 + .5 * np.cos(math.pi * np.clip(np.asarray(x) / .43, -1, 1)))       # the main plane hangs lower in the middle
 def rear_wing():
-    out = dict(paint=[], carbon=[], trim=[]); xs = np.linspace(-RW_X, RW_X, 25); k = lambda v: (lambda x: v)
-    out['paint'].append(tag(wing(xs, k(1.655), lambda x: .742 - .010 * (1 - (x / .49) ** 2), k(.262), k(rad(8)), .095, .115, n=21), 'rwmain'))
-    out['paint'].append(tag(wing(xs, k(1.888), k(.788), k(.198), k(rad(30)), .085, .105, n=19), 'rwflap'))
-    a = rad(30); y, z = .788 + .198 * math.sin(a), 1.888 + .198 * math.cos(a); g = sweep([[x, y + .005, z + .002] for x in (-RW_X, 0, RW_X)], superring(.0012, .0085, 8, 5), up=(0, 1, -.35)); out['carbon'].append(g)
+    out = dict(paint=[], carbon=[], trim=[]); xs = np.linspace(-RW_X, RW_X, 29); k = lambda v: (lambda x: v)
+    out['paint'].append(tag(wing(xs, k(1.638), lambda x: .738 - rw_dip(x), k(.262), lambda x: rad(8) + rw_dip(x) * 3.2, .100, .115, n=21), 'rwmain'))
+    out['paint'].append(tag(wing(xs, k(1.866), k(.796), k(.194), k(rad(29)), .085, .105, n=19), 'rwflap'))
+    a = rad(29); y, z = .796 + .194 * math.sin(a), 1.866 + .194 * math.cos(a); g = sweep([[x, y + .005, z + .002] for x in (-RW_X, 0, RW_X)], superring(.0012, .0085, 8, 5), up=(0, 1, -.35)); out['carbon'].append(g)
     out['paint'] += both(end_plate())
     for i in range(4):  # louvre lips
-        z0, y0 = 1.668 + i * .004, .853 - i * .026; q = [[RW_X + .0105, y0 + .001 + .010 * t, z0 + .110 * t] for t in np.linspace(0, 1, 5)]; out['carbon'] += both(sweep(q, superring(.0045, .0014, 8, 4), up=(.35, 1, 0)))
-    # lower beam wing and saddle on the crash structure
-    out['carbon'].append(wing(xs, k(1.752), lambda x: .402 + .018 * math.exp(-(x / .11) ** 2), k(.232), k(rad(13)), .10, .12, n=17))
+        z0, y0 = 1.662 + i * .004, .858 - i * .026; q = [[RW_X + .0105, y0 + .001 + .010 * t, z0 + .110 * t] for t in np.linspace(0, 1, 5)]; out['carbon'] += both(sweep(q, superring(.0045, .0014, 8, 4), up=(.35, 1, 0)))
+    # two lower wings, the first one sits on the crash structure; small pillars tie them together
+    lw = lambda x: .018 * np.exp(-(np.asarray(x) / .11) ** 2)
+    out['paint'].append(tag(wing(xs, k(1.745), lambda x: .404 + float(lw(x)), k(.170), k(rad(11)), .10, .12, n=17), 'rwbeam')); out['paint'].append(tag(wing(xs, k(1.850), lambda x: .468 + float(lw(x)), k(.170), k(rad(17)), .10, .12, n=17), 'rwbeam'))
+    for x in (.115,): out['carbon'] += both(plate(outline([(1.79, .418, .01), (1.84, .505, .03), (1.955, .520, .01), (1.985, .505, .01), (1.93, .440, .03)], step=.014), .0045, sidep(lambda z, y: x), step=.03))
     return out
 
 # ------------------------------------------------------------------ floor, plank, diffuser
@@ -106,26 +115,36 @@ def path_plate(path, prof, t=.005, lean=None, step=.028):
     return plate(o, t, surf, step=step)
 
 def boards():
+    import body as BD
     out = dict(carbon=[], paint=[], trim=[])
-    pa = [(.262, -1.205), (.292, -1.05), (.352, -.86), (.452, -.690), (.575, -.565), (.660, -.490)]
-    b = path_plate(pa, [(.00, .165, .02), (.045, .335, .06), (.150, .408, .09), (.300, .392, .14), (.480, .300, .16), (.700, .226, .14), (.985, .205, .02), (1.0, .088, .02), (.70, .074, .05), (.30, .086, .10), (.09, .118, .06)], .0046, lambda s, y: .034 * np.clip((y - .25) / .2, -1, 1) * (1 - s) + .020 * np.clip((.14 - y) / .07, 0, 1) ** 2); out['paint'] += both(tag(b, 'board'))
-    b = path_plate([(.300, -1.115), (.352, -.98), (.440, -.83), (.545, -.72)], [(.0, .105, .02), (.05, .235, .05), (.30, .262, .10), (.60, .200, .12), (.97, .158, .02), (1., .092, .02), (.5, .080, .08)], .0040, lambda s, y: .02 * np.clip((y - .1) / .1, 0, 1)); out['carbon'] += both(b)
-    # foot plate of the main board, with a small outer strake
-    o = outline([(.30, -1.02, .02), (.37, -.99, .05), (.52, -.76, .1), (.682, -.60, .05), (.690, -.50, .02), (.60, -.52, .03), (.47, -.68, .1), (.35, -.88, .1)], step=.02); out['carbon'] += both(plate(o, .0038, topp(lambda x, z: .078 + .016 * np.clip((x - .55) / .12, 0, 1) ** 2), step=.03))
-    # vane behind the front wheel, hanging from the tub
-    b = path_plate([(.215, -1.46), (.268, -1.36), (.340, -1.27), (.400, -1.22)], [(.0, .118, .02), (.03, .196, .04), (.35, .206, .06), (.97, .188, .03), (1., .104, .02), (.5, .092, .08)], .0042); out['carbon'] += both(b)
+    # main barge board: tall behind the front wheel, falling to the corner of the floor
+    pa = [(.248, -1.190), (.282, -1.05), (.350, -.88), (.452, -.700), (.575, -.540), (.682, -.405)]
+    b = path_plate(pa, [(.00, .180, .02), (.025, .385, .06), (.090, .462, .08), (.220, .492, .14), (.420, .470, .20), (.620, .345, .24), (.790, .205, .18), (.985, .120, .03), (1.0, .082, .01), (.70, .074, .05), (.30, .086, .10), (.09, .125, .06)], .0048, lambda s, y: .040 * np.clip((y - .27) / .22, -1, 1) * (1 - s) + .020 * np.clip((.14 - y) / .07, 0, 1) ** 2); out['paint'] += both(tag(b, 'board'))
+    b = path_plate([(.300, -1.125), (.352, -.99), (.440, -.84), (.545, -.73)], [(.0, .105, .02), (.05, .235, .05), (.30, .262, .10), (.60, .200, .12), (.97, .158, .02), (1., .092, .02), (.5, .080, .08)], .0040, lambda s, y: .02 * np.clip((y - .1) / .1, 0, 1)); out['carbon'] += both(b)
+    # shoulder plate at the foot of the board, running into the floor
+    o = outline([(.285, -1.06, .02), (.36, -1.01, .05), (.52, -.78, .1), (.694, -.56, .05), (.697, -.32, .02), (.60, -.36, .03), (.45, -.62, .1), (.33, -.88, .1)], step=.02); out['carbon'] += both(plate(o, .0040, topp(lambda x, z: .078 + .016 * np.clip((x - .58) / .11, 0, 1) ** 2), step=.03))
+    # vane behind the front wheel, hanging from the keel
+    b = path_plate([(.222, -1.47), (.272, -1.37), (.342, -1.28), (.402, -1.23)], [(.0, .118, .02), (.03, .222, .04), (.35, .226, .06), (.97, .196, .03), (1., .104, .02), (.5, .092, .08)], .0042); out['carbon'] += both(b)
     # stays
-    for a, c in (([.093, .328, -1.435], [.228, .185, -1.432]), ([.141, .300, -1.06], [.3026, .340, -1.06]), ([.155, .285, -.97], [.3056, .155, -.955]), ([.202, .325, -.76], [.403, .250, -.76])): out['carbon'] += both(sweep([a, c], superring(.011, .0032, 10, 2.2), up=(0, 1, 0)))
-    # flip-up ahead of the rear wheel
-    yf = lambda x, z: .272 + .235 * np.clip((z - .60) / .56, 0, 1.05) ** 2.1 + .016 * np.clip((x - .55) / .14, 0, 1) ** 2
-    o = outline([(.40, .62, .02), (.560, .60, .05), (.688, .72, .10), (.688, 1.150, .012), (.30, 1.150, .012), (.30, .90, .05)], step=.022); out['paint'] += both(tag(plate(o, .0060, topp(yf), step=.028), 'flip'))
-    o = outline([(.800, .118, .02), (.880, .205, .10), (.985, .372, .12), (1.075, .520, .035), (1.172, .528, .014), (1.176, .400, .06), (1.120, .245, .10), (1.060, .118, .03)], step=.02); out['paint'] += both(tag(plate(o, .0052, sidep(lambda z, y: .6900 + .004 * np.clip((z - 1.05) / .1, 0, 1)), step=.03), 'flipplate'))
-    # gurney on the flip-up
-    out['carbon'] += both(sweep([[x, float(yf(x, 1.150)) + .007, 1.1515] for x in np.linspace(.305, .686, 9)], superring(.0010, .0070, 8, 5), up=(0, 1, -.5)))
-    # winglet on the chimney, its root ends inside the duct wall
-    w = wing(np.linspace(.5145, .656, 7), lambda x: .344 + .06 * (x - .5145), lambda x: .600 + .02 * (x - .48), tab((.51, .102), (.66, .086)), lambda x: rad(12), .09, .06, n=11); out['paint'] += both(tag(w, 'winglet'))
-    o = outline([(.342, .580, .010), (.354, .622, .02), (.444, .640, .010), (.450, .600, .012), (.40, .570, .02)], step=.012); out['paint'] += both(tag(plate(o, .0040, sidep(lambda z, y: .658), step=.02), 'wingletplate'))
+    for a, c in (([.120, .330, -1.070], [.300, .400, -1.040]), ([.120, .275, -.98], [.312, .160, -.965]), ([.170, .345, -.80], [.402, .300, -.780])): out['carbon'] += both(sweep([a, c], superring(.011, .0032, 10, 2.2), up=(0, 1, 0)))
+    # the rear of the side pod sweeps up ahead of the tyre
+    yf = lambda x, z: .285 + .245 * np.clip((z - .62) / .55, 0, 1.05) ** 2.0 + .016 * np.clip((x - .55) / .14, 0, 1) ** 2
+    o = outline([(.40, .62, .02), (.555, .60, .05), (.688, .72, .10), (.688, 1.158, .012), (.30, 1.158, .012), (.30, .90, .05)], step=.022); out['paint'] += both(tag(plate(o, .0060, topp(yf), step=.028), 'flip'))
+    o = outline([(.800, .118, .02), (.870, .215, .10), (.960, .400, .12), (1.030, .585, .05), (1.085, .690, .03), (1.178, .700, .014), (1.186, .560, .06), (1.160, .380, .10), (1.112, .230, .10), (1.060, .118, .03)], step=.02); out['paint'] += both(tag(plate(o, .0052, sidep(lambda z, y: .6900 + .004 * np.clip((z - 1.05) / .1, 0, 1) + .012 * np.clip((y - .5) / .2, 0, 1) ** 2), step=.03), 'flipplate'))
+    out['carbon'] += both(sweep([[x, float(yf(x, 1.158)) + .007, 1.1595] for x in np.linspace(.305, .686, 9)], superring(.0010, .0070, 8, 5), up=(0, 1, -.5)))
+    # winglet ahead of the rear tyre between two fins; the inner fin stands on the deck
+    w = wing(np.linspace(.449, .694, 9), k_(1.028), lambda x: .632 + .008 * (x - .45), k_(.128), k_(rad(16)), .085, .10, n=11); out['paint'] += both(tag(w, 'winglet'))
+    o = outline([(.905, .335, .02), (.965, .455, .10), (1.010, .590, .06), (1.050, .690, .03), (1.172, .702, .012), (1.176, .600, .06), (1.140, .450, .10), (1.090, .335, .02)], step=.016); out['paint'] += both(tag(plate(o, .0046, sidep(lambda z, y: .446 - .030 * np.clip((.52 - y) / .18, 0, 1) ** 1.5), step=.026), 'wingletplate'))
+    # small wing on a stalk on the shoulder of the side pod
+    x0, z0 = .470, .560; dk = _deck(x0, z0); w = wing(np.linspace(.352, .600, 9), lambda x: z0 - .045 + .10 * (x - .47), lambda x: dk + .112 - .06 * (x - .47), lambda x: .092, k_(rad(9)), .10, .07, n=11); out['paint'] += both(tag(w, 'winglet'))
+    out['paint'] += both(tag(plate(outline([(z0 - .040, dk + .066, .010), (z0 - .036, dk + .122, .015), (z0 + .064, dk + .134, .010), (z0 + .070, dk + .080, .012), (z0 + .02, dk + .056, .02)], step=.012), .0040, sidep(lambda z, y: .602), step=.02), 'wingletplate'))
+    st = blade_([x0 - .012, dk - .025, z0 - .004], [x0, dk + .114, z0 + .004], .052, .011); out['carbon'] += both(st)
     return out
+def k_(v): return lambda x: v
+def _deck(x, z):
+    """Height of the bodywork's upper surface at (x, z)."""
+    import body as BD
+    y = np.linspace(.30, .75, 200); d = BD.OUT.pts(np.stack([np.full(200, x), y, np.full(200, z)], 1), BD.TAB); return float(y[np.nonzero(d < 0)[0][-1]])
 
 # ------------------------------------------------------------------ rolled lips around thin openings, frames of the cooling gills
 def hoop(P, sec, up):
@@ -134,10 +153,8 @@ def hoop(P, sec, up):
     c = m.v[m.f].mean(1); n = np.cross(m.v[m.f[:, 1]] - m.v[m.f[:, 0]], m.v[m.f[:, 2]] - m.v[m.f[:, 0]]); return m if ((c - P[np.linalg.norm(c[:, None] - P[None], axis=2).argmin(1)]) * n).sum() > 0 else m.flip()
 def edges():
     import body as BD
-    f = np.linspace(0, 2 * math.pi, 200, endpoint=False); y = np.full(200, .645); a, b = .040 - .00375, .098 - .00375
-    for _ in range(20): z = .33 + .42 * (y - .46) + b * np.sin(f); y = .640 + .12 * (z - .35) - .0036
-    c = smooth_path(np.stack([.505 - .16 * (y - .46) + a * np.cos(f), y, z], 1), 40, True); X = frame(BD.EXP, z=BD.EXD, y=(0, 1, 0)); g = np.linspace(0, 2 * math.pi, 36, endpoint=False); e = np.stack([.04925 * np.cos(g), .04925 * np.sin(g), np.full(36, .0712)], 1) @ X[:3, :3].T + X[:3, 3]
-    out = dict(paint=both(tag(hoop(c, ring(.0042, 8), (0, 1., 0)), 'bead')) + both(tag(hoop(e, ring(.0042, 8), BD.EXD), 'bead')), carbon=[], trim=[])
+    X = frame(BD.EXP, z=BD.EXD, y=(0, 1, 0)); g = np.linspace(0, 2 * math.pi, 36, endpoint=False); e = np.stack([.04925 * np.cos(g), .04925 * np.sin(g), np.full(36, .0712)], 1) @ X[:3, :3].T + X[:3, 3]
+    out = dict(paint=both(tag(hoop(e, ring(.0042, 8), BD.EXD), 'bead')), carbon=[], trim=[])
     for k in range(5):   # same slots as in body(): stadium outline dropped onto the deck
         L, r = .062 - .006 * k, .0080; q = np.r_[[[L * (1 - i / 3.5), r] for i in range(8)], [[-L - r * math.sin(t), r * math.cos(t)] for t in np.linspace(0, math.pi, 7)[1:-1]], [[-L * (1 - i / 3.5), -r] for i in range(8)], [[L + r * math.sin(t), -r * math.cos(t)] for t in np.linspace(0, math.pi, 7)[1:-1]]]
         cx, zz = .480 - .030 * k, .515 + .060 * k; lo, hi = np.full(len(q), .34), np.full(len(q), .62); at = lambda y: np.stack([cx + q[:, 0], y, zz + .22 * q[:, 0] - .55 * (y - .45) + q[:, 1]], 1)
@@ -148,22 +165,15 @@ def edges():
 # ------------------------------------------------------------------ small pods
 def pods():
     out = dict(paint=[], carbon=[], trim=[])
-    S = []  # T-shaped camera housing on the airbox
-    xs = np.r_[-.110, -.1075, -.100, -.084, -.058, -.025, 0, .025, .058, .084, .100, .1075, .110]; q = [.25, .62, .88, 1, 1, 1, 1, 1, 1, 1, .88, .62, .25]
-    f = foil(15, .44, 0., .4, .02)
-    for x, k in zip(xs, q): S.append(np.stack([np.full(len(f), x), .9615 + f[:, 1] * .080 * k, .232 + .046 + (f[:, 0] - .5) * .092 * (.55 + .45 * k)], 1))
-    c = loft(S, capbulge=.4); c.set('uv', sw('yellow')); out['trim'].append(c)
-    s = blade_([0, .925, .285], [0, .957, .285], .085, .022); s.set('uv', sw('black')); out['trim'].append(s)
-    for x in (-.068, .068):
-        for k, r in (('hole', [(0, .0010), (.006, .0004), (.0108, -.0012)]), ('black', [(.0108, -.0012), (.0116, .0030), (.0116, .0030), (.0138, .0030), (.0150, .0018), (.0150, .0018), (.0150, -.022)])):
-            l = lathe(r, 24, 'z').xf(T4((x, .9615, .2305), ry=math.pi)); l.set('uv', sw(k)); out['trim'].append(l)
-    # nose cameras
-    S = []
-    for x, k in ((.085, 1), (.12, 1), (.150, 1), (.163, .85), (.169, .5), (.1705, .15)): S.append(np.stack([np.full(len(f), x), .352 + f[:, 1] * .080 * k, -2.055 + (f[:, 0] - .5) * .105 * (.6 + .4 * k)], 1))
-    c = loft(S, caps=(False, True), capbulge=.3); out['paint'] += both(tag(c, 'nosecam'))
+    f = foil(15, .44, 0., .4, .02); cy, cz = 1.078, .315      # camera bar: a round bar with a thicker middle, on a slim stalk
+    bar = lathe([(0, -.131), (.018, -.1305), (.0205, -.128), (.0212, -.124), (.0212, -.052), (.0212, -.052), (.0236, -.0505), (.0242, -.048), (.0242, .048), (.0236, .0505), (.0212, .052), (.0212, .052), (.0212, .124), (.0205, .128), (.018, .1305), (0, .131)], 26, 'x').xf(T4((0, cy, cz))); bar.set('uv', sw('tcam')); out['trim'].append(bar)
+    s = blade_([0, .955, cz + .010], [0, cy - .008, cz + .002], .088, .034); s.set('uv', sw('tcam')); out['trim'].append(s)
+    for x in (-.090, .090):
+        for k, r in (('hole', [(0, .0010), (.006, .0004), (.0098, -.0012)]), ('black', [(.0098, -.0012), (.0106, .0030), (.0106, .0030), (.0124, .0030), (.0132, .0018), (.0132, .0018), (.0132, -.012)])):
+            l = lathe(r, 20, 'z').xf(T4((x, cy, cz - .0200), ry=math.pi)); l.set('uv', sw(k)); out['trim'].append(l)
     # pitot tube and antennas
-    p = sweep(smooth_path([[0, .535, -1.420], [0, .590, -1.420], [0, .612, -1.430], [0, .618, -1.455], [0, .618, -1.520]], 14), ring(.0032, 10), up=(1, 0, 0), scale=np.r_[np.linspace(1.6, 1, 5), np.ones(6), .9, .8, .6]); p.set('uv', sw('steel')); out['trim'].append(p)
-    for z, h, y in ((-1.215, .055, .575), (-1.155, .040, .584)):
+    p = sweep(smooth_path([[0, .490, -1.420], [0, .550, -1.420], [0, .572, -1.430], [0, .578, -1.455], [0, .578, -1.520]], 14), ring(.0032, 10), up=(1, 0, 0), scale=np.r_[np.linspace(1.6, 1, 5), np.ones(6), .9, .8, .6]); p.set('uv', sw('steel')); out['trim'].append(p)
+    for z, h, y in ((-1.215, .050, .540), (-1.150, .036, .553)):
         a = plate(outline([(z - .018, y - .01), (z + .004, y + h), (z + .014, y + h), (z + .018, y - .01)], r=.005, step=.01), .0035, sidep(lambda z, y: 0 * z), step=.02, edge=2); a.set('uv', sw('black')); out['trim'].append(a)
     return out
 
@@ -190,7 +200,7 @@ def gearbox():
     cr = m.v[m.f].mean(1)[:, 2] > 1.70; a = m.pick(~cr); a.set('uv', sw('darkmetal')); b = m.pick(cr); b.at['uv'] = np.stack([b.v[:, 0] + b.v[:, 1], b.v[:, 2]], 1); out['trim'].append(a); out['carbon'].append(b)
     f = box(.098, .074, .022, .006, 3).xf(T4((0, .362, 2.036))); f.set('uv', sw('black')); out['trim'].append(f); l = box(.084, .060, .010, .004, 3).xf(T4((0, .362, 2.0465))); l.at['uv'] = region('gear', np.stack([(l.v[:, 0] + .042) / .084, (l.v[:, 1] - .332) / .060], 1)); l.set('glow', 5); out['trim'].append(l)
     # radiator cores deep inside the side pods
-    P, f = fill(outline([(.350, .200, .001), (.612, .205, .03), (.646, .30, .06), (.655, .47, .06), (.600, .520, .05), (.350, .515, .001)], step=.04), .08); m = Mesh(np.c_[P, -.100 - .10 * (P[:, 1] - .35)], f, np.tile([0, 0, -1.], (len(P), 1))); e = np.cross(m.v[m.f[0, 1]] - m.v[m.f[0, 0]], m.v[m.f[0, 2]] - m.v[m.f[0, 0]]); m.f = m.f if e[2] < 0 else m.f[:, ::-1]; m.at['uv'] = region('rad', np.stack([(P[:, 0] - .35) / .31, (P[:, 1] - .20) / .325], 1)); out['trim'] += both(m)
+    P, f = fill(outline([(.285, .230, .001), (.470, .232, .03), (.545, .34, .06), (.600, .47, .06), (.575, .545, .05), (.285, .545, .001)], step=.04), .08); m = Mesh(np.c_[P, -.100 - .10 * (P[:, 1] - .35)], f, np.tile([0, 0, -1.], (len(P), 1))); e = np.cross(m.v[m.f[0, 1]] - m.v[m.f[0, 0]], m.v[m.f[0, 2]] - m.v[m.f[0, 0]]); m.f = m.f if e[2] < 0 else m.f[:, ::-1]; m.at['uv'] = region('rad', np.stack([(P[:, 0] - .28) / .33, (P[:, 1] - .22) / .33], 1)); out['trim'] += both(m)
     # starter hole and jack hook
     s = lathe([(.023, -.004), (.021, .002), (.012, .002)], 20, 'z').xf(T4((0, .205, 1.748))); s.set('uv', sw('alu')); out['trim'].append(s); s = lathe([(0, .001), (.0125, .001)], 16, 'z').xf(T4((0, .205, 1.748))); s.set('uv', sw('hole')); out['trim'].append(s)
     return out

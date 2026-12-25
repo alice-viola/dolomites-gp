@@ -175,9 +175,9 @@ def decals(m, fine=True):
     m.at['uv'] = np.tile([.9999, .0001], (len(m.v), 1)); s, c = math.sin(math.radians(29)), math.cos(math.radians(29))
     m = sides(m, 'flank', (.66, .404, -.085), .62, .20, part='body')                                   # side pod flanks
     m = sides(m, 'cover', (.10, .715, .660), .60, .115, dir_=(0, .36, -1), part='body')               # engine cover
-    m = decal(m, 'num', (0, .57, -.990), (-1, 0, 0), (0, .22, 1), .140, .12, part='body')            # nose, read from the front: number, two words, emblem
-    m = decal(m, 'nose1', (0, .45, -1.580), (-1, 0, 0), (0, .25, 1), .170, .12, h=.056, part='body')
-    m = decal(m, 'emblem', (0, .33, -2.030), (-1, 0, 0), (0, .30, 1), .085, .12, part='body')
+    m = decal(m, 'num', (0, .57, -1.005), (-1, 0, 0), (0, .22, 1), .145, .12, h=.215, part='body')            # nose, read from the front and stretched for that flat angle: number, two words, emblem
+    m = decal(m, 'nose1', (0, .45, -1.580), (-1, 0, 0), (0, .25, 1), .165, .12, h=.108, part='body')
+    m = decal(m, 'emblem', (0, .33, -2.030), (-1, 0, 0), (0, .30, 1), .085, .12, h=.130, part='body')
     y0, z0 = .796 + .097 * s, 1.866 + .097 * c
     m = decal(m, 'big', (0, y0 - .012, z0 + .004), (1, 0, 0), (0, s, c), .97, .05, h=.187, part='rwflap'); m = decal(m, 'big', (0, y0 + .012, z0 - .004), (-1, 0, 0), (0, s, c), .97, .05, h=.187, part='rwflap')
     m = decal(m, 'fade', (0, .735, 1.765), (1, 0, 0), (0, .30, 1), .97, .075, face=.02, h=.262, part='rwmain'); m = decal(m, 'fade', (0, .745, 1.765), (-1, 0, 0), (0, .16, 1), .97, .075, face=.02, h=.262, part='rwmain')
@@ -185,7 +185,7 @@ def decals(m, fine=True):
     m = sides(m, 'flap', (.372, .285, -2.125), .340, .07, dir_=(-1, 0, 0), up=(0, .50, 1), face=.2, part='fwflap')
     m = sides(m, 'fplate', (.676, .252, -2.235), .400, .06, part='fwplate')
     if not fine: return m
-    m = decal(m, 'nose2', (0, .40, -1.830), (-1, 0, 0), (0, .25, 1), .135, .12, h=.045, part='body')
+    m = decal(m, 'nose2', (0, .40, -1.830), (-1, 0, 0), (0, .25, 1), .135, .12, h=.092, part='body')
     m = sides(m, 'deck', (.470, .56, -.130), .250, .12, dir_=(-1, 0, 0), up=(0, .12, 1), face=.5, part='body')
     m = sides(m, 'board', (.340, .400, -.870), .190, .08, dir_=(-.50, .0, -1), face=.3, part='board')
     m = sides(m, 'mirror', (.362, .698, -.720), .118, .05, dir_=(-1, 0, .16), up=(0, 1, 0), face=.4, part='mirror')

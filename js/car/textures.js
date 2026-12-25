@@ -50,14 +50,14 @@ export function trimSheet(L) {
 /** Tyre: u runs half way round (repeat 2), v 0..0.46 = sidewall from shoulder to bead, 0.5..1 = tread.
  *  Returns map, data (R height, G roughness) and blur = the map averaged around the wheel, used at speed. */
 export function tyre() {
-  const W = 2048, H = 1024, c = canvas(W, H), g = c.getContext('2d'), d = canvas(W, H), h = d.getContext('2d'), r = rng(11), Y = v => H * (1 - v), dat = (a, b) => `rgb(${a},${b},0)`; g.fillStyle = '#262627'; g.fillRect(0, 0, W, H); h.fillStyle = dat(110, 178); h.fillRect(0, 0, W, H);
+  const W = 2048, H = 1024, c = canvas(W, H), g = c.getContext('2d'), d = canvas(W, H), h = d.getContext('2d'), r = rng(11), Y = v => H * (1 - v), dat = (a, b) => `rgb(${a},${b},0)`; g.fillStyle = '#1c1c1d'; g.fillRect(0, 0, W, H); h.fillStyle = dat(110, 196); h.fillRect(0, 0, W, H);
   // tread: scrubbed rubber, lighter in the running band, marbles and drag streaks along the rolling direction
-  { const t = g.createLinearGradient(0, 0, 0, H / 2); [[0, '#252526'], [.10, '#302f2f'], [.5, '#353433'], [.90, '#302f2f'], [1, '#252526']].forEach(([p, k]) => t.addColorStop(p, k)); g.fillStyle = t; g.fillRect(0, 0, W, H / 2); h.fillStyle = dat(110, 226); h.fillRect(0, 0, W, H / 2);
-    for (let i = 0; i < 5200; i++) { const k = 26 + r() * 48 | 0, x = r() * W, y = r() * H / 2, l = 20 + r() * r() * 260, w = 1 + r() * 2; g.fillStyle = `rgba(${k},${k},${k - 1},${.10 + r() * .22})`; g.fillRect(x, y, l, w); if (x + l > W) g.fillRect(x - W, y, l, w); }
-    for (let i = 0; i < 2600; i++) { const x = r() * W, y = r() * H / 2, q = 1 + r() * 2.2; g.fillStyle = r() < .6 ? 'rgba(16,16,16,.55)' : 'rgba(84,82,78,.35)'; g.fillRect(x, y, q * 1.6, q); h.fillStyle = dat(r() < .5 ? 60 : 160, 235); h.fillRect(x, y, q * 1.6, q); } }
+  { const t = g.createLinearGradient(0, 0, 0, H / 2); [[0, '#131314'], [.10, '#191919'], [.5, '#1c1b1b'], [.90, '#191919'], [1, '#131314']].forEach(([p, k]) => t.addColorStop(p, k)); g.fillStyle = t; g.fillRect(0, 0, W, H / 2); h.fillStyle = dat(110, 242); h.fillRect(0, 0, W, H / 2);
+    for (let i = 0; i < 5200; i++) { const k = 13 + r() * 27 | 0, x = r() * W, y = r() * H / 2, l = 20 + r() * r() * 260, w = 1 + r() * 2; g.fillStyle = `rgba(${k},${k},${k - 1},${.10 + r() * .22})`; g.fillRect(x, y, l, w); if (x + l > W) g.fillRect(x - W, y, l, w); }
+    for (let i = 0; i < 2600; i++) { const x = r() * W, y = r() * H / 2, q = 1 + r() * 2.2; g.fillStyle = r() < .6 ? 'rgba(9,9,9,.55)' : 'rgba(50,48,46,.35)'; g.fillRect(x, y, q * 1.6, q); h.fillStyle = dat(r() < .5 ? 60 : 160, 235); h.fillRect(x, y, q * 1.6, q); } }
   // sidewall: concentric mould ribs, scuffed shoulder, bead protector
-  for (let i = 0; i < 1500; i++) { const k = 28 + r() * 26 | 0; g.fillStyle = `rgba(${k},${k},${k},.16)`; g.fillRect(r() * W, Y(r() * .46), 60 + r() * 300, 1.5); }
-  { const t = g.createLinearGradient(0, Y(0), 0, Y(.09)); t.addColorStop(0, 'rgba(56,55,54,.9)'); t.addColorStop(1, 'rgba(40,40,40,0)'); g.fillStyle = t; g.fillRect(0, Y(.09), W, Y(0) - Y(.09)); }
+  for (let i = 0; i < 1500; i++) { const k = 21 + r() * 20 | 0; g.fillStyle = `rgba(${k},${k},${k},.16)`; g.fillRect(r() * W, Y(r() * .46), 60 + r() * 300, 1.5); }
+  { const t = g.createLinearGradient(0, Y(0), 0, Y(.09)); t.addColorStop(0, 'rgba(30,29,29,.9)'); t.addColorStop(1, 'rgba(24,24,24,0)'); g.fillStyle = t; g.fillRect(0, Y(.09), W, Y(0) - Y(.09)); }
   const rib = (v, w, a, b) => { h.fillStyle = dat(a, b); h.fillRect(0, Y(v) - w / 2, W, w); }; for (const v of [.092, .100, .108]) rib(v, 3, 190, 150); rib(.332, 10, 205, 140); rib(.345, 4, 60, 190); rib(.375, 6, 185, 150); rib(.405, 14, 200, 150); g.fillStyle = 'rgba(12,12,12,.6)'; g.fillRect(0, Y(.345) - 2, W, 4);
   for (let i = 0; i < 128; i++) { h.fillStyle = dat(150, 165); h.fillRect(i * 16, Y(.327), 5, Y(.300) - Y(.327)); }
   // lettering is drawn upside down: letter tops point to the tread

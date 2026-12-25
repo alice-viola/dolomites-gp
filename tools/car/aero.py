@@ -171,9 +171,9 @@ def pods():
     for x in (-.090, .090):
         for k, r in (('hole', [(0, .0010), (.006, .0004), (.0098, -.0012)]), ('black', [(.0098, -.0012), (.0106, .0030), (.0106, .0030), (.0124, .0030), (.0132, .0018), (.0132, .0018), (.0132, -.012)])):
             l = lathe(r, 20, 'z').xf(T4((x, cy, cz - .0200), ry=math.pi)); l.set('uv', sw(k)); out['trim'].append(l)
-    # pitot tube and antennas
-    p = sweep(smooth_path([[0, .490, -1.420], [0, .550, -1.420], [0, .572, -1.430], [0, .578, -1.455], [0, .578, -1.520]], 14), ring(.0032, 10), up=(1, 0, 0), scale=np.r_[np.linspace(1.6, 1, 5), np.ones(6), .9, .8, .6]); p.set('uv', sw('steel')); out['trim'].append(p)
-    for z, h, y in ((-1.215, .050, .540), (-1.150, .036, .553)):
+    # pitot tube and antennas, just in front of the cockpit lip and too low to be seen from inside
+    p = sweep(smooth_path([[.052, .590, -.842], [.052, .626, -.842], [.052, .637, -.850], [.052, .641, -.870], [.052, .641, -.930]], 14), ring(.0032, 10), up=(1, 0, 0), scale=np.r_[np.linspace(1.6, 1, 5), np.ones(6), .9, .8, .6]); p.set('uv', sw('steel')); out['trim'].append(p)
+    for z, h, y in ((-.858, .040, .603), (-.806, .034, .612)):
         a = plate(outline([(z - .018, y - .01), (z + .004, y + h), (z + .014, y + h), (z + .018, y - .01)], r=.005, step=.01), .0035, sidep(lambda z, y: 0 * z), step=.02, edge=2); a.set('uv', sw('black')); out['trim'].append(a)
     return out
 

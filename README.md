@@ -21,6 +21,8 @@ Open http://localhost:8791 in Chrome or Safari and click once (the browser start
 | Free drive | The whole lap without a clock; keys 1–9 jump to nine places |
 | Watch a lap | The autopilot drives, TV cameras follow |
 
+**Car** in the main and pause menu: eight cars of one V10-era shape (4.63 m long, 1.80 m wide, wheelbase 3.10 m), each with its own livery and a slightly different engine (936 to 965 hp, a little more pull at low or at high revs). Over a lap they are within a tenth of a second. The address also accepts `?car=trento`; the names are in `js/car/cars.js`.
+
 **Weather** in the main and pause menu: Rainy (the default), Rainy night (neon signs, light strips on the barriers, holograms), Sunny. At night the road is lit by street lamps; the car has no headlights. Grip is the same in all three, so best laps and the ghost are shared. The address also accepts `?weather=0`, `1` or `2`.
 
 ## Controls
@@ -46,7 +48,7 @@ The car helps with grip, brakes and wheelspin. It never steers for the driver.
 
 - **Real:** the streets, the height of the ground, the outline and height of 7,670 buildings, the position of 39,000 trees, the mountains, the river.
 - **Modelled by hand:** 31 landmarks such as the cathedral, Torre Civica, Neptune fountain, Buonconsiglio castle, Torre Vanga, Santa Maria Maggiore. Many window layouts and façade details are guesses.
-- **Invented:** 124 of the street poles near the lap, ordinary façades, shops, parked cars, spectators, advertising. No real sponsors are used.
+- **Invented:** 124 of the street poles near the lap, ordinary façades, shops, parked cars, spectators, advertising, the eight racing teams. No real sponsors are used.
 - **The lap** follows the requested route, with the normal road between Trento and Povo. That makes it 13.5 km.
 
 ## Tests
@@ -86,6 +88,7 @@ The public page updates one or two minutes after the push. Only the packed files
 | Folder | Content |
 |---|---|
 | `js/game` | Car physics, input, cameras, timing, ghost, display |
+| `js/car` | The car: `model.js`, `cars.js` (names and engines), `liveries.js` (colours, words and numbers of each car; all share one mesh) |
 | `js/audio` | Engine and rain sound, computed live, no recordings: `engine-dsp.js` (cylinders, valves, pipes), `voice-dsp.js` (what an overloaded microphone on the car records of it), `mixer-dsp.js` (views, street, limiter) |
 | `js/gfx` | Light, shadows, sky, reflections, sharpening, surfaces; `rain.js` (falling rain, splashes, glow around lamps), `night.js` (map of all coloured lights) |
 | `js/world` | City, landmarks, trees, people, parked cars; `neon.js` (signs, light strips, holograms, flying traffic) |

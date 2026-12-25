@@ -2,6 +2,7 @@
 // The same code runs in the AudioWorklet and in node (tools/audio/render.mjs).
 import { SINE, clamp, lerp, smooth, db, pole, fade, Rng, Biquad, Modes } from './dsp.js';
 import { V10 } from './engine-dsp.js';
+import { Voice } from './voice-dsp.js';
 import { Street, FlyBy } from './space-dsp.js';
 import { Road, Wind, Ambience, Shots, Rain } from './fx-dsp.js';
 
@@ -17,34 +18,30 @@ export function pack(s, out) {
   out[F.limiter] = +!!s.limiter; out[F.shifting] = +!!s.shifting; out[F.gear] = clamp(s.gear | 0, 0, 7); out[F.surface] = Math.max(0, SURF.indexOf(s.surface)); out[F.dt] = s.dt > 0 && s.dt < 1 ? s.dt : 1 / 60; return out;
 }
 
-// One virtual microphone per view. ex: exhaust level, side: opposite bank, lag: its extra path (ms), skew: listener off the centre line (ms), corner/air/top: treble shelf (Hz, gain) and roll-off, weight: low body below engine order 2.5, inn/inC: intake level and corner,
-// form/pres: the scream. Exhaust and airbox are tuned for about 18,000 rpm, so they ring at fixed 1480 and 2950 Hz (dB at full load) while the orders sweep through.
-// The two banks fire in turn: what both exhausts have in common is order 5, 10, 15 ... (the scream), what differs is order 2.5, 7.5 ... (the hollow half). Seen from the centre line only a little of the second is left; next to the car the exhausts are heard one after the other and it comes out.
-// mech, clat, body: gears, valve train, chassis, drive: overload of the microphone, dense: how hard the waveform is pressed at the same loudness, wide: intake width, lf/hf: wind, wet: share of the street, along: distance to the car, car: tyres and impacts, out/pat: rain around the listener and its patter on helmet and bodywork.
+// One virtual microphone per view, see voice-dsp.js. ex: exhaust, far: level of the far bank (1 = both equal: pure order 5, lower = more of the 2.5 / 7.5 howl), lag: its extra path (ms), width: stereo,
+// corner/air: treble shelf (Hz, amount at full load), top: roll-off, form/pres: resonance of exhaust and airbox at 1480 and 3000 Hz (dB), weight: low shelf below 420 Hz (dB), refl: reflections of the bodywork, inn/inC: intake level and corner,
+// mech, clat, body: gears, valve train, chassis, roar: rumble of the jet, drive: overload of the microphone, off: how much quieter with the throttle closed (dB), gain: dB,
+// lf/hf: wind, wet: share of the street, along: distance to the car, car: tyres and impacts, out/pat: rain around the listener and its patter on helmet and bodywork.
 export const VIEWS = {
-  chase:     { ex: 1,   side: .62, lag: 0.025, skew: 0.04, corner: 3800, air: 4.2, top: 18000, pres: 5, form: 4, weight: 1.1, inn: 0.45, inC: 4200, mech: .16, clat: .30, body: 0.17, drive: 1.0, dense: 45, wide: .5, lf: .11, hf: .20, wet: 1,   along: 6,  car: 1,   out: 1, pat: 0, gain: 0.95 },
-  tcam:      { ex: 1,  side: .70, lag: 0.02, skew: 0.04, corner: 4200, air: 3.6, top: 18000, pres: 6, form: 4, weight: 2.0,  inn: 1.0, inC: 6500, mech: .55, clat: .35, body: 0.36, drive: 1.5, dense: 20, wide: 0.6, lf: .42, hf: .40, wet: .7,  along: 3,  car: .7,  out: 0.8, pat: 0.75, gain: 0.95 },
-  cockpit:   { ex: 0.6, side: .80, lag: .02, skew: 0.04, corner: 2300, air: 1.8, top: 14000,  pres: 5, form: 3,  weight: 2.2, inn: 0.80, inC: 5200, mech: .80, clat: .45, body: 0.72, drive: 1.2, dense: 20, wide: 0.5, lf: .80, hf: .30, wet: .45, along: 3,  car: .8,  out: 0.45, pat: 1, gain: 1.05 },
-  trackside: { ex: 1.1, side: 0.8, lag: 0.02, skew: 0.03, corner: 4600, air: 2.0, top: 16000, pres: 5, form: 4, weight: 1.0, inn: 0.45, inC: 4200, mech: .05, clat: .20, body: .10, drive: 1.0, dense: 3, wide: 0,  lf: .10, hf: .30, wet: .8,  along: 10, car: .8,  out: 1, pat: 0, gain: 0.93 },
-  menu:      { ex: .8,  side: .8,  lag: .05, skew: .06, corner: 1000, air: .10, top: 3500,  pres: 0, form: 0, weight: 1.0, inn: .15, inC: 1200, mech: .03, clat: .20, body: .10, drive: .8, dense: 1,  wide: .2, lf: 0,   hf: 0,   wet: .9,  along: 25, car: .4,  out: 1, pat: 0, gain: 1.25 },
+  chase:     { ex: 1,  far: .26, lag: .10, width: .22, corner: 3400, air: 1.4, top: 17000, form: 1.5, pres: 6, weight: 2, refl: 0.34, inn: 0.2, inC: 4200, mech: 0.05, clat: 0.2, body: 0.1, roar: 0.1, drive: 8, off: 5, gain: 0, lf: .11, hf: .20, wet: 1,  along: 6,  car: 1,  out: 1, pat: 0 },
+  tcam:      { ex: 1,  far: 0.12, lag: .06, width: .20, corner: 3400, air: 1.4, top: 17000, form: 0, pres: 6, weight: 2, refl: 0.45, inn: 0.32,  inC: 6500, mech: 0.12, clat: 0.25, body: 0.14, roar: 0.12, drive: 8, off: 5, gain: .4, lf: .42, hf: .40, wet: .7, along: 3,  car: .7, out: .8, pat: .75 },
+  cockpit:   { ex: 1,  far: 0.15, lag: .05, width: .16, corner: 2300, air: 1.2, top: 12500, form: 0, pres: 5.5, weight: 2, refl: 0.45,  inn: .28,  inC: 5200, mech: 0.25, clat: 0.3, body: 0.18, roar: 0.08, drive: 7, off: 5, gain: -.6, lf: .80, hf: .30, wet: .45, along: 3, car: .8, out: .45, pat: 1 },
+  trackside: { ex: 1,  far: 0.45, lag: .05, width: 0,   corner: 3600, air: 1.6, top: 16000, form: 1, pres: 5, weight: 0, refl: 0.35, inn: 0.15, inC: 4200, mech: .05, clat: .20, body: .10, roar: 0.08, drive: 6, off: 5, gain: 1, lf: .10, hf: .30, wet: .8, along: 10, car: .8, out: 1, pat: 0 },
+  menu:      { ex: .8, far: 0.35,  lag: .10, width: .2,  corner: 1400, air: 0,  top: 4500,  form: 0, pres: 0, weight: 0, refl: 0.5, inn: .15, inC: 1200, mech: .03, clat: .20, body: .10, roar: 0.04, drive: 3, off: 4, gain: -3, lf: 0,  hf: 0,   wet: .9, along: 25, car: .4, out: 1, pat: 0 },
 };
 const VK = Object.keys(VIEWS.chase), V = Object.fromEntries(VK.map((k, i) => [k, i])), table = name => Float64Array.from(VK, k => VIEWS[name][k]), CH = 32, MESH = [15, 15, 17, 19, 21, 23, 24, 25];
 
-// Soft clip x / sqrt(1 + x^2), times 1.818, without false tones: the mean of the curve over two half steps between samples (s1 to m to s2) instead of single points.
-// q[o..o+2]: the last three samples, q[o+3]: sqrt(1 + s1^2)
-const press = (q, o, x) => { const s0 = q[o], s1 = q[o + 1], s2 = q[o + 2], m = .5625 * (s1 + s2) - .0625 * (s0 + x), a = q[o + 3], b = Math.sqrt(1 + m * m), c = Math.sqrt(1 + s2 * s2); q[o] = s1; q[o + 1] = s2; q[o + 2] = x; q[o + 3] = c; return .909 * ((s1 + m) / (a + b) + (m + s2) / (b + c)); };
-
 export class GameSound {
   constructor(sr, seed = 7) {
-    this.sr = sr; this.eng = new V10(sr, { seed }); this.street = new Street(sr); this.fly = new FlyBy(sr); this.road = new Road(sr); this.wind = new Wind(sr); this.amb = new Ambience(sr); this.rain = new Rain(sr); this.shots = new Shots(sr); this.rng = new Rng(seed + 90);
+    this.sr = sr; this.eng = new V10(sr, { seed }); this.street = new Street(sr); this.fly = new FlyBy(sr); this.road = new Road(sr); this.wind = new Wind(sr); this.amb = new Ambience(sr); this.rain = new Rain(sr); this.shots = new Shots(sr); this.rng = new Rng(seed + 90); this.mic = new Voice(sr, seed + 90); this.vp = { ...VIEWS.chase };
     const f = n => new Float64Array(n), b = () => new Float32Array(CH);
     this.cur = f(FIELDS.length); this.tgt = f(FIELDS.length); this.stp = f(FIELDS.length); this.left = 0; this.dt = 1 / 60; this.quiet = 1e9; this.live = 0;
     const idle = pack({ rpm: 0 }, new Float32Array(FIELDS.length)); this.cur.set(idle); this.tgt.set(idle);
     this.v = table('chase'); this.vt = table('chase'); this.view = 'chase'; this.vol = { master: 1, engine: 1, effects: 1, ambience: 1 }; this.vs = { ...this.vol };
-    this.t = 0; this.tick = 3; this.tsD = 60; this.sgn = 1; this.cutTo = 0; this.rpm = 0; this.blip = 0; this.blipT = 0; this.shiftT = 0; this.sinceUp = 9; this.sinceDown = 9; this.lim = 0; this.osc = 0; this.oscP = 0; this.hunt = 0; this.surge = 0; this.jit = 0; this.tcP = 0; this.over = 0; this.pops = 0; this.tcJ_ = 0; this.limJ = 0; this.limD = 0; this.live_ = 0; this.wasShift = false; this.wasCut = 0;
+    this.t = 0; this.tick = 3; this.tsD = 60; this.sgn = 1; this.cutTo = 0; this.rpm = 0; this.blip = 0; this.blipT = 0; this.shiftT = 0; this.sinceUp = 9; this.sinceDown = 9; this.lim = 0; this.osc = 0; this.oscP = 0; this.hunt = 0; this.surge = 0; this.jit = 0; this.bump = 0; this.bumpV = 0; this.tcP = 0; this.over = 0; this.pops = 0; this.tcJ_ = 0; this.limJ = 0; this.limD = 0; this.live_ = 0; this.wasShift = false; this.wasCut = 0;
     this.L = b(); this.R = b(); this.S = b(); this.eL = b(); this.eR = b(); this.fL = b(); this.fR = b(); this.aL = b(); this.aR = b(); this.nil = b(); this.X = b(); for (const k of ['l', 'r', 'il', 'ir', 'cx', 'cb', 'nz']) this[k] = f(CH);
-    this.dl = [new Float32Array(1024), new Float32Array(1024)]; this.asp = 0; this.dw = 0; this.z = f(24); this.agc = 0; this.den = 1; this.lf = 0; this.q = f(8).fill(0); this.q[3] = this.q[7] = 1; this.lvl = 0; this.duck = 0; this.fl1 = f(3).fill(1);
-    this.hp = [new Biquad(sr).hp(38), new Biquad(sr).hp(38)]; this.top = [new Biquad(sr).lp(16500, .6), new Biquad(sr).lp(16500, .6)]; this.pL = new Biquad(sr); this.pR = new Biquad(sr); this.qL = new Biquad(sr); this.qR = new Biquad(sr); this.tin = new Modes(sr, [[1850, 7, 1], [2900, 9, 1], [4150, 9, .9], [5700, 8, .7]]); this.cab = new Modes(sr, [[78, 2.5, 1], [138, 3, .9], [226, 3.5, .8], [352, 4, .6]]);
+    this.asp = 0; this.z = f(24); this.duck = 0;
+    this.hp = [new Biquad(sr).hp(38), new Biquad(sr).hp(38)]; this.top = [new Biquad(sr).lp(16500, .6), new Biquad(sr).lp(16500, .6)];
     this.ce = 0; this.cg = 1; this.m = f(6); this.LA = Math.round(.0016 * sr); this.la = [new Float32Array(512), new Float32Array(512)]; this.lw = 0; this.pk = 0; this.pm = 0; this.lg = 1; this.hold = 0; this.meter = f(4);
   }
   // ---- control side ----
@@ -69,7 +66,7 @@ export class GameSound {
     const { shots: s, amb, eng, rng } = this, r = () => .85 + .3 * rng.uni();
     switch (name) {
       case 'upshift': this.shiftT = .034; this.sinceUp = 0; s.hit('clunk', .7 * g, 0); break;
-      case 'downshift': this.sinceDown = 0; this.blipT = .1; s.hit('clunk', 1 * g, 0); this.pops = 2 + (rng.uni() * 3 | 0); break;
+      case 'downshift': this.sinceDown = 0; this.blipT = .1; s.hit('clunk', 1 * g, 0); this.pops = 3 + (rng.uni() * 4 | 0); break;
       case 'backfire': eng.bang(rng.uni() < .5 ? 0 : 1, 2.2 * g * r()); eng.bang(rng.uni() < .5 ? 0 : 1, 1.2 * g * r()); s.hit('boom', .55 * g, pan); break;
       case 'wall': s.hit('wall', g * r(), pan); if (g > .6) s.hit('scrape', g * .5, pan); break;
       case 'scrape': case 'bottom': case 'kerbhit': s.hit(name, g * r(), pan); break;
@@ -97,7 +94,7 @@ export class GameSound {
     this.controls(dt, spd, thr0, lost && menu ? 4500 : lost ? 0 : cur[F.rpm], lost);
     this.live_ += ((lost && !menu ? 0 : 1) - this.live_) * (1 - Math.exp(-dt / .12));
     { const q = ts ? clamp(cur[F.tsRadial] / Math.max(12, spd), -1, 1) : 1; this.asp += (Math.sqrt(1 - q * q) - this.asp) * (1 - Math.exp(-dt / .03)); }
-    eng.run(n, this.rpm); this.voice(n);
+    eng.run(n, this.rpm); this.voice(n, spd);
     L.fill(0); R.fill(0); fL.fill(0); fR.fill(0); aL.fill(0); aR.fill(0);
 
     // car effects
@@ -138,53 +135,29 @@ export class GameSound {
     eng.thr = Math.max(thr, .06 * idle); eng.load += (eng.fill - eng.load) * (1 - Math.exp(-dt / .05)); eng.cut = tc; eng.cutAll = cutAll; eng.over = this.over;
     eng.drive = clamp(.18 + Math.abs(cur[F.torque]) / 330 * (.25 + .75 * cur[F.clutch]), .18, 1.1) * smooth(300, 3000, rpm0); eng.wheel = spd / 2.073; eng.mesh = MESH[clamp(cur[F.gear], 0, 7) | 0] || 15;
     this.hunt += (rng.next() * 2.6 - this.hunt) * (1 - Math.exp(-dt / .1)); this.surge += (rng.next() * 9 - this.surge) * (1 - Math.exp(-dt / .4)); this.jit += (rng.next() * 3 - this.jit) * (1 - Math.exp(-dt / .008));
-    const wob = 1 + (this.hunt * .02 + this.surge * .014) * idle + this.hunt * .0007 + this.jit * .00045 + this.osc * .011 * Math.sin(2 * Math.PI * this.oscP) - .014 * this.limD, tgt = rpm0 * wob;
+    // the road shakes the rear wheels, and through the locked driveline the crankshaft: about 11 Hz, stronger on rough ground
+    { const w = 2 * Math.PI * 11, push = rng.next() * w * w * .017 * Math.min(1, spd / 45) * (1 + 2.5 * cur[F.roughness]); this.bumpV += (push - w * w * this.bump - .55 * w * this.bumpV) * dt; this.bump += this.bumpV * dt; }
+    const wob = 1 + clamp(this.bump, -.006, .006) * cur[F.clutch] + (this.hunt * .02 + this.surge * .014) * idle + this.hunt * .0007 + this.jit * .00045 + this.osc * .011 * Math.sin(2 * Math.PI * this.oscP) - .014 * this.limD, tgt = rpm0 * wob;
     this.rpm += (tgt - this.rpm) * (1 - Math.exp(-dt / .0045));
-    if (this.pops > 0 && this.sinceDown > .09 && rng.uni() < dt * 28) { this.pops--; eng.bang(rng.uni() < .5 ? 0 : 1, .5 + 1.1 * rng.uni()); if (rng.uni() < .4) this.shots.hit('boom', .22, 0); }
+    if (this.pops > 0 && this.sinceDown > .09 && rng.uni() < dt * 28) { this.pops--; eng.bang(rng.uni() < .5 ? 0 : 1, .7 + 1.5 * rng.uni()); if (rng.uni() < .4) this.shots.hit('boom', .22, 0); }
     if (this.wasCut && !cutAll && this.sinceUp < .2 && rpm0 > 9000) this.shots.hit('boom', .3 + .25 * thr, 0); this.wasCut = cutAll;     // the crack of an upshift
   }
 
   // Engine stems through the microphone of the current view: eL, eR.
-  voice(n) {
-    const { eng, v, sr, z, eL, eR, rng, cab, tin, l, r, il, ir, cx, cb, nz } = this, da = this.dl[0], db_ = this.dl[1], F1 = this.fl1, { exA, exB, inM, inS, mech, clat, body } = eng; let w = this.dw;
-    const sway = 1 + .22 * this.surge, t1 = v[V.lag] * sway * sr / 1000 + 1, i1 = t1 | 0, f1 = t1 - i1, t2 = (v[V.skew] * (2 - sway) + 1.5 * this.asp) * sr / 1000 + 1, i2 = t2 | 0, f2 = t2 - i2, t3 = t1 + t2 - 1, i3 = t3 | 0, f3 = t3 - i3;       // opposite bank, off-axis listener
-    const kc = pole(v[V.corner], sr), kt = pole(v[V.top], sr), kw = pole(clamp(this.rpm * 2.4 / 60, 220, 760), sr), ki = pole(v[V.inC], sr), kr = pole(190, sr), kfl = 1 - Math.exp(-n / sr / .03), fl = eng.flow;
-    F1[0] += (1 + rng.next() * .8 - F1[0]) * kfl; F1[1] += (1 + rng.next() * .8 - F1[1]) * kfl; F1[2] += (1 + rng.next() * .6 - F1[2]) * kfl; const fA = F1[0], fB = F1[1];
-    // the exhaust gets louder steadily from idle to the limiter, without the dip at 12,000 rpm that the pipes would give
-    const air = 1 + (v[V.air] - 1) * (v[V.air] > 1 ? smooth(6500, 13000, this.rpm) * (.1 + .9 * eng.load) : 1), 
-      even = 1.35 * Math.max(0, air - 1) + (2.7 + 4.1 * smooth(15800, 11600, this.rpm) - 5 * smooth(10000, 6500, this.rpm)) * (.2 + .8 * Math.sqrt(eng.load)), gx = v[V.ex] * 4.6 * db(-even) * (1 - .2 * this.over), gi = v[V.inn] * .5 * F1[2] * (.2 + .8 * smooth(.03, .75, eng.thr)), gm = v[V.mech] * .5, gr = v[V.clat] * .22 * (1 + 1.5 * smooth(8500, 4800, this.rpm) * (1 - eng.load)), gb = v[V.body] * 1.1, gb2 = .07 * v[V.body], wd = v[V.wide], side = v[V.side] * (.55 + .45 * Math.sqrt(eng.load)), wt = v[V.weight] * 1.1, rum = fl * fl * v[V.weight] * 5, dr = v[V.drive] * (.78 + .22 * eng.load), dd = dr * (this.den += ((eng.cutAll > .5 ? 1 : lerp(Math.min(8, v[V.dense]), v[V.dense], eng.load * eng.load)) - this.den) * (1 - Math.exp(-n / sr / .003)));      // the pause of a gear change stays a pause
-    for (let i = 0; i < n; i++) {
-      da[w] = exA[i] * fA; db_[w] = exB[i] * fB;
-      const a = da[w], p1 = w - i1, a1 = da[p1 & 1023], ad = a1 + f1 * (da[(p1 - 1) & 1023] - a1), p2 = w - i2, b2 = db_[p2 & 1023], b = b2 + f2 * (db_[(p2 - 1) & 1023] - b2), p3 = w - i3, b3 = db_[p3 & 1023], bd = b3 + f3 * (db_[(p3 - 1) & 1023] - b3); w = (w + 1) & 1023;
-      const x = (a + bd * side) * gx, y = (b + ad * side) * gx; z[0] += kc * (x - z[0]); z[1] += kc * (y - z[1]);
-      z[2] += kt * (z[0] + air * (x - z[0]) - z[2]); z[3] += kt * (z[1] + air * (y - z[1]) - z[3]); z[12] += kt * (z[2] - z[12]); z[13] += kt * (z[3] - z[13]); l[i] = z[12]; r[i] = z[13];
-      const im = inM[i] * gi, is = inS[i] * wd * gi; z[8] += ki * (im + is - z[8]); z[9] += ki * (im - is - z[9]); il[i] = z[8]; ir[i] = z[9]; cx[i] = body[i] * gb + (z[8] + z[9]) * gb2; cb[i] = mech[i] * gm + clat[i] * .35 * gr;
-    }
-    this.dw = w; const sc = .3 + .7 * Math.sqrt(eng.load); this.pL.peak(2950, 1.3, v[V.pres] * sc).run(l, n); this.pR.peak(2950, 1.3, v[V.pres] * sc).run(r, n); this.qL.peak(1480, 1.8, v[V.form] * sc).run(l, n); this.qR.peak(1480, 1.8, v[V.form] * sc).run(r, n);
-    cab.mix(cx, cb, n, 1.6); tin.mix(clat, cb, n, gr); rng.fill(nz, n);
-    // slow gain control like a camera microphone; it ignores single bangs, and the scream above 13,000 rpm is allowed to win
-    const ka = fade(.05, sr), kq = fade(.45, sr), scream = 1 + (.22 * smooth(9500, 12000, this.rpm) + .28 * smooth(13000, 17500, this.rpm)) * eng.load + (.52 * (1 - eng.load) + 1.66 * smooth(7500, 5000, this.rpm)) * (1 - eng.load), g1 = .28 * Math.exp(-.17 * Math.log(this.lvl * .5 + 3e-5)) * v[V.gain] * scream, g0 = this.agc || g1, dg = (g1 - g0) / n; let g = g0, lv = this.lvl; this.agc = g1;
-    // pressing the waveform harder must not lift the quiet parts: the level after the soft clip is set to what the plain microphone would give
-    const X = g1 * Math.sqrt(this.lf * .5), o1 = v[V.drive] ** -.6 * dr / dd * Math.sqrt(1 + (.5 * X * dd) ** 2) / (1 + .5 * X * dr) * db(-2.6 * Math.log(Math.max(1, v[V.dense] / 8)) * eng.load * eng.load * smooth(6500, 10500, this.rpm)), kh = pole(45, sr), k1 = fade(.006, sr), k2 = fade(.05, sr), o0 = this.od || o1, dO = (o1 - o0) / n; const q = this.q; let od = o0, lf = this.lf; this.od = o1;
-    for (let i = 0; i < n; i++) {
-      let x = l[i], y = r[i]; z[4] += kw * (x - z[4]); z[5] += kw * (y - z[5]); z[6] += kr * (nz[i] - z[6]); z[7] += kr * (z[6] - z[7]); const low = z[7] * rum + cb[i]; z[14] += kw * (z[4] - z[14]); z[15] += kw * (z[5] - z[15]); x += z[14] * wt + low + il[i]; y += z[15] * wt + low + ir[i];
-      let e = x * x + y * y; const cap = 7 * lv + 2e-5; if (e > cap) e = cap; lv += (e > lv ? ka : kq) * (e - lv); g += dg; od += dO; z[16] += kh * (x - z[16]); z[17] += kh * (y - z[17]); x -= z[16]; y -= z[17]; const e1 = x * x + y * y; lf += (e1 > lf ? k1 : k2) * (e1 - lf); eL[i] = press(q, 0, x * g * dd * .55) * od; eR[i] = press(q, 4, y * g * dd * .55) * od;
-    }
-    this.lvl = lv; this.lf = lf;
-  }
+  voice(n, v) { const { v: t, vp } = this; for (let i = 0; i < VK.length; i++) vp[VK[i]] = t[i]; this.mic.run(n, this.eng, vp, this.rpm, v, this.asp, this.eL, this.eR); }
 
   // High-pass, gentle bus compressor, look-ahead limiter that also sees the peaks between the samples, soft clip as a safety net.
   master(n) {
     const { L, R, sr, LA, m } = this, l0 = this.la[0], r0 = this.la[1], out = this.vs.master * this.live_, rel = Math.exp(-1 / (.012 * sr)), ka = fade(.012, sr), kr = fade(.16, sr), kg = fade(.0004, sr), ks = fade(.03, sr), kt = fade(.2, sr); let { ce, lw, pk, pm, lg } = this;
     this.hp[0].run(L, n); this.hp[1].run(R, n); this.top[0].run(L, n); this.top[1].run(R, n);
-    const c0 = this.cg, c1 = ce > .06 ? Math.exp(-.2 * Math.log(ce / .06)) : 1, dc = (c1 - c0) / n; let c = c0; this.cg = c1;
+    const c0 = this.cg, c1 = ce > .16 ? Math.exp(-.2 * Math.log(ce / .16)) : 1, dc = (c1 - c0) / n; let c = c0; this.cg = c1;
     for (let i = 0; i < n; i++) {
       let l = L[i], r = R[i]; const p2 = l * l + r * r; ce += (p2 > ce ? ka : kr) * (p2 - ce); c += dc; l *= c; r *= c; l = l > .7 ? .7 + (l - .7) / (1 + (l - .7) * 2) : l < -.7 ? -.7 + (l + .7) / (1 - (l + .7) * 2) : l; r = r > .7 ? .7 + (r - .7) / (1 + (r - .7) * 2) : r < -.7 ? -.7 + (r + .7) / (1 - (r + .7) * 2) : r;      // cracks and bangs saturate instead of ducking everything else
       const a = Math.abs(l), b = Math.abs(r), hl = Math.abs(.5625 * (m[1] + m[2]) - .0625 * (m[0] + l)), hr = Math.abs(.5625 * (m[4] + m[5]) - .0625 * (m[3] + r)), p = Math.max(a, b, hl, hr);
       m[0] = m[1]; m[1] = m[2]; m[2] = l; m[3] = m[4]; m[4] = m[5]; m[5] = r;
-      pk = p > pk ? p : pk * rel; pm += (pk > pm ? ks : kt) * (pk - pm); const e = pk > pm ? pk : pm, tg = e > .75 ? .75 / e : 1; lg += kg * (tg - lg) * (tg < lg ? 1 : .3);
+      pk = p > pk ? p : pk * rel; pm += (pk > pm ? ks : kt) * (pk - pm); const e = pk > pm ? pk : pm, tg = e > .86 ? .86 / e : 1; lg += kg * (tg - lg) * (tg < lg ? 1 : .3);
       l0[lw & 511] = l; r0[lw & 511] = r; const o = (lw - LA) & 511; l = l0[o] * lg; r = r0[o] * lg; lw = (lw + 1) & 511;
-      l = l > .8 ? .8 + (l - .8) / (1 + (l - .8) * 9) : l < -.8 ? -.8 + (l + .8) / (1 - (l + .8) * 9) : l; r = r > .8 ? .8 + (r - .8) / (1 + (r - .8) * 9) : r < -.8 ? -.8 + (r + .8) / (1 - (r + .8) * 9) : r;
+      l = l > .88 ? .88 + (l - .88) / (1 + (l - .88) * 12) : l < -.88 ? -.88 + (l + .88) / (1 - (l + .88) * 12) : l; r = r > .88 ? .88 + (r - .88) / (1 + (r - .88) * 12) : r < -.88 ? -.88 + (r + .88) / (1 - (r + .88) * 12) : r;
       L[i] = l * out; R[i] = r * out;
     }
     this.ce = ce; this.lw = lw; this.pk = pk; this.pm = pm; this.lg = lg;

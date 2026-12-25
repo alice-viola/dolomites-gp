@@ -28,9 +28,11 @@ Open http://localhost:8791 in Chrome or Safari and click once (the browser start
 | Key | Action | Gamepad |
 |---|---|---|
 | ↑ ↓ ← → or W A S D | Drive | Triggers, left stick |
+| Space | Brake; closes the throttle too | |
 | E / Q | Gear up / down | RB / LB |
 | C | Camera: front wing (the default), chase, far chase, T-cam, cockpit, TV | Y |
-| R | Back on track; hold to restart | Back |
+| Backspace | Back on track | Back |
+| R | Hold to restart | |
 | B | Look back | B |
 | T / G | Traction control / automatic gears | |
 | V | Weather: sunny, rainy, rainy night | |

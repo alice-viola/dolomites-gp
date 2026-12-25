@@ -1,11 +1,11 @@
 // Draws the city's 39,000 trees (positions and sizes from LiDAR): grown leaf-card models near the camera, simpler ones further away, baked 8-view pictures beyond.
-import { at } from './files.js';
+import { at, get } from './files.js';
 import * as THREE from 'three';
 import { adopt } from '../gfx/lib.js'; import { bakeSurfaces, S as SL } from '../gfx/bake.js'; import { SURF_PARS } from '../gfx/surface.js'; import { heightMat } from './height.js'; import { MODEL, growTree, treeMesh } from './treegen.js';
 const V = Math.PI * 2, NM = MODEL.length, D0 = 34, D1 = 80, U = { uLod: { value: new THREE.Vector4(D0 - 7, D0, D1 - 20, D1) } };
 // land survey type (0 broad, 1 tall broad, 2 columnar, 3 conifer, 4 shrub), height and seed -> model
 const pick = (t, h, s) => t === 0 ? (s & 1 ? 2 : 0) + (h > 11 ? 1 : 0) : t === 1 ? (s % 4 === 0 ? 1 : s % 4 === 1 ? 3 : 4) : t === 2 ? 6 : t === 3 ? 5 : 7;
-export async function leafTexture(url = 'assets/leaves.webp') { const b = await createImageBitmap(await (await fetch(at(url))).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'flipY' }), t = new THREE.Texture(b); t.flipY = false; t.premultiplyAlpha = false; t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true; return t; }
+export async function leafTexture(url = 'assets/leaves.webp') { const b = await createImageBitmap(new Blob([await get(at(url))], { type: 'image/webp' }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'flipY' }), t = new THREE.Texture(b); t.flipY = false; t.premultiplyAlpha = false; t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true; return t; }
 const WIND = `float ph=instanceMatrix[3].x*.13+instanceMatrix[3].z*.11; float hy=position.y*position.y; vec3 transformed=position; transformed.x+=(sin(uTime*1.15+ph)*.010+sin(uTime*2.7+ph*2.)*.004)*hy; transformed.z+=cos(uTime*.95+ph)*.008*hy; transformed+=normal*sin(uTime*(2.6+aT.z*2.5)+aT.z*40.)*.0022*aT.x;`;
 // light that shines through the leaves: strongest when looking towards the sun
 const GLOW = 'float gb=max(dot(normalize(tvW-cameraPosition),uSun),0.),gn=max(-dot(tvN,uSun),0.);';

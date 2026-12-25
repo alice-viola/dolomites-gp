@@ -1,10 +1,7 @@
 // Decoder of the baked car geometry (tools/car/pack.py).
-import * as THREE from 'three';
+import * as THREE from 'three'; import { get } from '../world/files.js';
 export async function loadPack(url) {
-  const r = await fetch(url); if (!r.ok) throw new Error(`car: ${url} ${r.status}`);
-  let b = await r.arrayBuffer(); const h = new Uint8Array(b, 0, 2);
-  if (h[0] === 0x1f && h[1] === 0x8b) b = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-  const n = new DataView(b).getUint32(4, true), info = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 8, n))); info.bytes = new Uint8Array(b, 8 + n); return info;
+  const b = await get(url), n = new DataView(b).getUint32(4, true), info = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 8, n))); info.bytes = new Uint8Array(b, 8 + n); return info;
 }
 const p16 = (B, o, n, k) => { const r = new Uint16Array(n * k); for (let c = 0; c < k; c++) { let v = 0, l = o + 2 * c * n, h = l + n; for (let i = 0; i < n; i++) { const z = B[l + i] | B[h + i] << 8; v = v + (z & 1 ? -((z + 1) >> 1) : z >> 1) & 65535; r[i * k + c] = v; } } return r; };
 const p8 = (B, o, n, k) => { const r = new Uint8Array(n * k); for (let c = 0; c < k; c++) { let v = 0; const l = o + c * n; for (let i = 0; i < n; i++) { v = v + B[l + i] & 255; r[i * k + c] = v; } } return r; };

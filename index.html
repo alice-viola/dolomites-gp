@@ -1,4 +1,13 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Trento V10</title><meta name="description" content="Drive a 2000s Formula 1 car with a V10 engine on a 13.5 km lap through the real streets of Trento. Time attack and free drive, in the browser."><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23102a8c'/><path d='M4 21h24l-3-6h-8l-4-3H8z' fill='%23ffd21f'/><circle cx='9' cy='22' r='4'/><circle cx='24' cy='22' r='4'/></svg>">
+<script>
+// A program file that never arrives would leave an empty bar for ever. After 6 silent seconds the page loads again and asks for it once more, the second time after 12, and then it says so. js/world/files.js does the same for the data.
+{ const K = 'trento-v10.code'; let files = 0, quiet = 0, tries = 2; try { tries = +sessionStorage.getItem(K); } catch { }
+  const clock = setInterval(() => { const n = performance.getEntriesByType('resource').length, css = document.querySelector('link[rel=stylesheet]');
+    if (window.game) { clearInterval(clock); try { sessionStorage.removeItem(K); } catch { } } else if (n !== files) { files = n; quiet = 0; } else if (++quiet === 24 << tries) {
+      if (tries < 2) { sessionStorage.setItem(K, tries + 1); location.reload(); return; }
+      const text = 'Could not start: a program file does not arrive. Please reload the page.'; if (css.sheet) document.querySelector('#load p').textContent = text; else { document.write(text); document.close(); } } }, 250);
+  addEventListener('error', () => clearInterval(clock)); } // a fault in the program is no missing file
+</script>
 <link rel="stylesheet" href="css/game.css"><script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script></head><body>
 <canvas id="c"></canvas>
 <div id="hud" hidden>

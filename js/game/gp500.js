@@ -9,6 +9,7 @@ export const GP500 = {
   over: 250, pick: 12000, shift: [.042, .066], crack: null, up: [13000, 12850], need: 9500, down: [11600, 10700, 7600], key: [.11, .31],
   tc: { grip: [1.6, 1.08, .97], lift: [.25, .10, .025], spin: [.46, .16, .045], out: [.36, .13, .035] }, lean: [11.4, 6.8, 4.6, 2.2],
   free: 6900, hum: 32, eb: [2, 5], go: [10300, 22], lock: 4800, bite: 3200, slip: 9300, work: 9800, fast: 92,
+  haze: 1, // smoke of the two-stroke
   show: { bar: [3000, 13300, 12750], lamps: [10500, 2300] } // display: revs at the left and right end of the bar and where it flashes; shift lights: from, over how many
 };
 export const { Moto: Gp, Pilot: GpPilot, plan: gpPlan, torque: gpTorque } = makeMoto(GP500);

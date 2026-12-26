@@ -18,7 +18,7 @@ def tyre(front, seg=72, lod=0):
     R, wt, wb = SIZE[front]; H = R - RB; crown = lambda x: R - .0030 * (x / wt) ** 2 - .0016 * (x / wt) ** 6
     side = CubicSpline(range(9), np.array([(crown(wt), wt), (R - .0125, wt + .0085), (R - .16 * H - .010, wb - .0045), (R - .34 * H - .006, wb - .0005), (R - .52 * H, wb), (R - .70 * H, wb - .0035), (R - .85 * H, wb - .0105), (RB + .0035, wb - .0190), (RB - .0060, wb - .0235)]))
     P = [(r, -x) for r, x in side([0, 1.7, 4, 8] if lod else [0, 1.2, 2.8, 4.6, 6.4, 8])[::-1]] + [(crown(x), x) for x in ((-.5 * wt, .5 * wt) if lod else (-.72 * wt, -.36 * wt, 0, .36 * wt, .72 * wt))] + [tuple(p) for p in side([0, 1.7, 4, 8] if lod else [0, .6, 1.4, 2.4, 3.6, 5, 6.2, 7.2, 8])]; m = lathe(P, seg)
-    r = np.hypot(m.v[:, 1], m.v[:, 2]); x = m.v[:, 0]; ax = np.abs(x); q = side(np.linspace(0, 8, 400)); l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]; _, i = cKDTree(q).query(np.stack([r, ax], 1)); on = ax <= wt + 1e-9; m.at['uv'][:, 1] = np.where(on, .5 + .5 * (x + wt) / (2 * wt), l[i] / l[-1] * .46)
+    r = np.hypot(m.v[:, 1], m.v[:, 2]); x = m.v[:, 0]; ax = np.abs(x); q = side(np.linspace(0, 8, 400)); l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]; _, i = cKDTree(q).query(np.stack([r, ax], 1)); on = (ax <= wt + 1e-9) & (r > R - .03); m.at['uv'][:, 1] = np.where(on, .5 + .5 * (x + wt) / (2 * wt), l[i] / l[-1] * .46)
     f = m.f; t = on[f].all(1); k = np.unique(f[~t][on[f[~t]]]); new = np.arange(len(m.v)); new[k] = len(m.v) + np.arange(len(k)); return Mesh(np.r_[m.v, m.v[k]], np.r_[f[t], new[f[~t]]], np.r_[m.n, m.n[k]], uv=np.r_[m.at['uv'], np.stack([m.at['uv'][k, 0], np.zeros(len(k))], 1)]).trim()
 
 NS = 8                                                        # spokes, each one opens into a fork
@@ -60,5 +60,8 @@ def parts(fast=False):
         t = tyre(front, 64 if fast else 84); f, b = rim(front); v = veil(front); disc, bell, fix = brake(front); v.at['uv'] = np.c_[v.at.pop('cov'), np.ones(len(v.v))]
         for side in (0, 1):
             i = (0 if front else 2) + side; M = T4(((D.TF if front else D.TR) / 2, D.RF if front else D.RR, D.ZF if front else D.ZR)); put = lambda m: (lambda q: q if side else q.mirror())(m.xf(M))
-            for g, m, b_, gl in (('tyre', t, WH + i, 0), ('trim', f, SP + i, 0), ('trim', b, WH + i, 0), ('clear', v, WH + i, 0), ('trim', disc, WH + i, 1 + i), ('trim', bell, WH + i, 0), ('trim', fix, UP + i, 0)): out.append((g, put(m), b_, gl))
+            for g, m, b_, gl in (('tyre', t, WH + i, 0), ('trim', f, SP + i, 0), ('trim', b, WH + i, 0), ('clear', v, WH + i, 0), ('trim', disc, WH + i, 1 + i), ('trim', bell, WH + i, 0), ('trim', fix, UP + i, 0)):
+                q = put(m)
+                if g == 'tyre' and not side: q.at['uv'] = q.at['uv'] * (-1, 1) + (1, 0)          # mirrored wheel: turn the texture round, so that the words read normally from outside
+                out.append((g, q, b_, gl))
     return out

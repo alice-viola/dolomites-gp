@@ -1,7 +1,7 @@
 """Ghost and distant car: the same shape in one coarse mesh without cabin (under 10,000 triangles)."""
 from body import *
 import rims as RM
-MATS = [('orange', '#ff5206', .34, 0), ('green', '#00853a', .34, 0), ('white', '#f6f7f4', .4, 0), ('glass', '#0a0d10', .08, 0), ('dark', '#08080a', .8, 0), ('carbon', '#15161a', .5, .1), ('tyre', '#141415', .85, 0), ('gold', '#b98a3e', .35, .9), ('lamp', '#c9ced4', .2, .6), ('rain', '#5a0508', 1., 0), ('num', '#0a0a0c', .5, 0)]
+MATS = [('orange', '#ed5500', .34, 0), ('green', '#007a30', .34, 0), ('white', '#f6f7f4', .4, 0), ('glass', '#0a0d10', .08, 0), ('dark', '#08080a', .8, 0), ('carbon', '#15161a', .5, .1), ('tyre', '#141415', .85, 0), ('gold', '#b98a3e', .35, .9), ('lamp', '#c9ced4', .2, .6), ('rain', '#5a0508', 1., 0), ('num', '#0a0a0c', .5, 0)]
 I = {m[0]: i for i, m in enumerate(MATS)}
 def col(m, n): m.fa = {}; m.at = {}; m.set('ci', float(I[n])); return m
 def build(fast=False):

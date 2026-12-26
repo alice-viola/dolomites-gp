@@ -84,7 +84,7 @@ def screen(P):
     T = np.interp(Z(P), Z0 + DZ * np.arange(NZ), TAB[hC]) - np.interp(Z(P), Z0 + DZ * np.arange(NZ), TAB[hS]) * X(P) ** 2
     return mn(_p(P), (-.318 + .42 * X(P) ** 2 - Z(P)) * .9, (Y(P) - T - .020) * .9, (.012 - CANOPY.pts(np.ascontiguousarray(P), TAB)) * np.where(X(P) > .42, 1., 9.), .640 - X(P) + .55 * np.minimum(Z(P) + .44, 0) + .10 * np.minimum(Z(P) + .75, 0))
 SIDE = shape2((-.345, .612, .030), (-.060, .902, .050), (.170, .922, .060), (.335, .800, .070), (.330, .640, .040))
-def side_window(P): return np.where(X(P) > .30, SIDE(P), -1.)
+def side_window(P): return mn(np.where(X(P) > .30, SIDE(P), -1.), .012 - CANOPY.pts(np.ascontiguousarray(P), TAB))
 WINDOWS = dict(screen=screen, side=side_window)
 FRAME = .012                                                   # the inner skin lies this far inside
 

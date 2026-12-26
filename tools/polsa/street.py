@@ -121,7 +121,7 @@ for a, m, b, sg, kmh in LI['corners']:
     if kmh < 75: w[max(0, m - 25):m + 45] = np.maximum(w[max(0, m - 25):m + 45], .55)
 i = 700
 while i < SH - 400: k = int(rng.uniform(7, 22)); w[i:i + k] = np.maximum(w[i:i + k], .62); i += int(rng.uniform(210, 520))
-ppl = []
+ppl = []; RW = np.load(D + 'retain.npz'); RW = [RW['l'], RW['r']] # retaining walls stand 0.2 to 0.9 m behind the barrier, the earth on top of them reaches to 2.6 m
 for i in np.flatnonzero(w):
     if kind[i] or i >= SH: continue
     for j, sd in enumerate((-1, 1)):
@@ -129,9 +129,11 @@ for i in np.flatnonzero(w):
         for row in range(3 if w[i] > .4 else 2):
             e = .55 + row * .72 + rng.uniform(-.12, .12)
             if fd[j][i] < e + .35 or rng.random() > w[i] * (.62, .42, .28)[row]: continue
+            wall = RW[j][max(0, i - 1):i + 2].max()
+            if wall > 0 and e < 1.05: continue
             u = rng.uniform(-.4, .4); q = p[i] + t[i] * u + nr[i] * sd * (b + e)
             if ck.query(q)[0] < 2.1 or tk.query(q)[0] < .6 or lk.query(q)[0] < .45 or in_stand(q, .5): continue
-            ppl.append([round(float(q[0]), 2), round(float(g(*q)[0]), 2), round(float(q[1]), 2), round(float((np.arctan2(-nr[i][0] * sd, nr[i][1] * sd) + rng.normal(0, .35)) % (2 * np.pi)), 2), int(rng.integers(0, 65536)), int(i)])
+            gy = float(g(*q)[0]); gy = max(gy, y[i] + cf[i] * sd * b + max(.5, wall) - .1) if wall > 0 and e < 2.55 else gy; ppl.append([round(float(q[0]), 2), round(gy, 2), round(float(q[1]), 2), round(float((np.arctan2(-nr[i][0] * sd, nr[i][1] * sd) + rng.normal(0, .35)) % (2 * np.pi)), 2), int(rng.integers(0, 65536)), int(i)])
 # speed signs, flags, banners. In open country banners only outside of the corners: they would hide the fields
 signs = []; i = 430
 while i < SH - 200:

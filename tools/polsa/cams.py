@@ -1,6 +1,6 @@
 """TV cameras from Chizzola to Polsa -> assets/polsa/cams.json [[from metre, x, y, z], ...]. Same idea as build_cams.py, but the view to the car is checked in the measured data (houses, crowns, ground)."""
 import sys, json, numpy as np, numba as nb; sys.path[:0] = ['tools', 'tools/polsa']; import grid, city; from grid import D, X0, Z0; from scipy.spatial import cKDTree; from scipy import ndimage as nd; from concurrent.futures import ProcessPoolExecutor
-O = 'assets/polsa/'; T = np.load(D + 'track.npz'); p, nr, y, cf, bl, br = [T[k] for k in ('p', 'nr', 'y', 'cf', 'bl', 'br')]; n = len(p); SH = n - 40; OFF = [-160, -125, -95, -70, -50, -34, -20, -8, 6, 20, 36, 55, 80]; M = json.load(open(O + 'track.json')); st = np.zeros(n, np.uint8)
+O = 'assets/polsa/'; T = np.load(D + 'track.npz'); p, nr, y, cf, bl, br = [T[k] for k in ('p', 'nr', 'y', 'cf', 'bl', 'br')]; n = len(p); SH = n - 40; RW = np.load(D + 'retain.npz'); RW = {-1: RW['l'], 1: RW['r']}; OFF = [-160, -125, -95, -70, -50, -34, -20, -8, 6, 20, 36, 55, 80]; M = json.load(open(O + 'track.json')); st = np.zeros(n, np.uint8)
 for a, b, k in M['structures']: st[a:b + 1] = 1 if k == 'bridge' else 2
 R = np.fromfile(O + 'trees.bin', np.dtype([('p', '<f4', 3), ('h', 'u1'), ('r', 'u1'), ('t', 'u1'), ('s', 'u1')])); tk = cKDTree(R['p'][:, [0, 2]]); SJ = json.load(open(O + 'street.json')); pt = cKDTree(np.array([[a[0], a[2]] for a in SJ['people']])); ct = cKDTree(np.array([[a[0], a[2]] for a in SJ['cars']])); stand = cKDTree(np.array([p[s] + nr[s] * (1 if j else -1) * ((br if j else bl)[s] + 4) for s, j, *_ in SJ['stands']])); u = np.linspace(.06, .97, 60)[None, :]; H_ = 230
 @nb.njit
@@ -13,18 +13,26 @@ def crowns(P, h, r, x0, z0, top, base):
 def one(c):
     ST, DS = grid.arr('standing', np.uint8, .5), grid.arr('dsm', np.uint32, .5); city.bc.GS = grid.arr('gs', np.float32, 1., 1); city.bc.MID = np.load(D + 'mid.npz')['h']; i0, j0 = max(0, int((p[c, 1] - Z0 - H_) * 2)), max(0, int((p[c, 0] - X0 - H_) * 2)); B = np.asarray(ST[i0:i0 + 4 * H_, j0:j0 + 4 * H_]) > 0; ds = np.asarray(DS[i0:i0 + 4 * H_, j0:j0 + 4 * H_]) / 100. - grid.Y0; x0, z0 = X0 + j0 / 2, Z0 + i0 / 2; top, base = np.full(B.shape, -999.), np.full(B.shape, 9999.); k = tk.query_ball_point(p[c], H_ * 1.3); crowns(R['p'][k].astype(np.float64), R['h'][k] / 6., R['r'][k] / 20., x0, z0, top, base); Bd = nd.binary_dilation(B, iterations=2)
     g1 = np.asarray(grid.arr('gs', np.float32, 1., 1)[i0 // 2:i0 // 2 + 2 * H_ + 1, j0 // 2:j0 // 2 + 2 * H_ + 1]); S = lambda a, x, z: a[np.clip(((z - z0) * 2).astype(int), 0, a.shape[0] - 1), np.clip(((x - x0) * 2).astype(int), 0, a.shape[1] - 1)]; G = lambda x, z: g1[np.clip((z - z0 + .5).astype(int), 0, g1.shape[0] - 1), np.clip((x - x0 + .5).astype(int), 0, g1.shape[1] - 1)]
+    WA = np.full(B.shape, -999.); m = np.flatnonzero(np.abs(p - p[c]).max(1) < H_ - 12) # retaining walls and the earth on top of them
+    for sd in (-1, 1):
+        w = m[RW[sd][m] > 0]; b = (bl if sd < 0 else br)[w]
+        for e in np.arange(.25, 2.6, .25):
+            for a in (0, .5): q = p[w] + (p[np.minimum(w + 1, n - 1)] - p[w]) * a + nr[w] * (sd * (b + e))[:, None]; np.maximum.at(WA, (np.clip(((q[:, 1] - z0) * 2).astype(int), 0, WA.shape[0] - 1), np.clip(((q[:, 0] - x0) * 2).astype(int), 0, WA.shape[1] - 1)), y[w] + cf[w] * sd * b + np.maximum(.5, RW[sd][w]) + .12)
     k = np.clip(c + np.array(OFF), 0, n - 1)
     def seen(q, Y): # share of the car that the camera sees at each distance
         v = []
-        for dh in (.35, .9): X = q[0] + (p[k, 0] - q[0])[:, None] * u; Z = q[1] + (p[k, 1] - q[1])[:, None] * u; H = Y + (y[k] + dh - Y)[:, None] * u; v.append(~(((S(B, X, Z)) & (S(ds, X, Z) > H + .1)).any(1) | ((S(top, X, Z) > H - .2) & (S(base, X, Z) < H + .3)).any(1) | (G(X, Z) > H + .05).any(1)))
-        s = (v[0] * .5 + v[1] * .5) * 99. if st[c] != 2 else np.full(len(k), 99.); s[(st[k] == 2) != (st[c] == 2)] = 0; return s
+        for dh in (.35, .9): X = q[0] + (p[k, 0] - q[0])[:, None] * u; Z = q[1] + (p[k, 1] - q[1])[:, None] * u; H = Y + (y[k] + dh - Y)[:, None] * u; v.append(~(((S(B, X, Z)) & (S(ds, X, Z) > H + .1)).any(1) | ((S(top, X, Z) > H - .2) & (S(base, X, Z) < H + .3)).any(1) | (np.maximum(G(X, Z), S(WA, X, Z)) > H + .05).any(1)))
+        s = (v[0] * .5 + v[1] * .5) * 99. if st[c] != 2 else np.full(len(k), 99.); s[(st[k] == 2) != (st[c] == 2)] = 0
+        for a in tk.query_ball_point(q, 18): # a trunk close to the camera
+            r = R['p'][a][[0, 2]] - q; v = p[k] - q; d = np.hypot(*v.T); al = (v @ r) / d; s[(al > 0) & (al < d) & (np.abs(v[:, 0] * r[1] - v[:, 1] * r[0]) / d < .45)] *= .2
+        return s
     r = []
     for sd in (-1, 1):
         b = bl[c] if sd < 0 else br[c]
         for e in (1.0, 2.4, 4.2, 6.5):
             q = p[c] + nr[c] * sd * (b + e)
             if S(Bd, q[:1], q[1:])[0] or st[c] == 2 or (st[c] == 1 and e > 1.5) or stand.query(q)[0] < 17: continue
-            g = max(city.ground(*q), y[c]) if st[c] == 0 else y[c]
+            g = max(city.ground(*q), y[c], float(S(WA, q[:1], q[1:])[0])) if st[c] == 0 else y[c]
             if g > y[c] + 9: continue
             for h in (1.9, 3.4, 5.0, 7.5):
                 if h < 3 and (pt.query(q)[0] < 1.6 or ct.query(q)[0] < 2.6): continue

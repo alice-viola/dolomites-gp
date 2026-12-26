@@ -14,7 +14,7 @@ export async function buildWorld(P, { onProgress = () => { } } = {}) {
   W.city.walls.forEach(m => proxy(m, fd, 2)); W.city.roofs.forEach(m => proxy(m, depthMat, 2)); W.terrain.group.children.forEach(m => proxy(m, depthMat, 2)); [...W.barriers, ...W.roadMeshes].forEach(m => proxy(m, depthMat, 2));
   if (ROAD) { W.vines = await (await import('./vines.js')).buildVines(P, W, load, G); S.add(W.vines.group); }
   W.props = await buildProps(P, W, load); W.details = buildDetails(P, W);
-  W.landmarks = await landmarks(P, W); W.extras = buildExtras(P, W); W.neon = await buildNeon(P, W);
+  W.landmarks = await landmarks(P, W, load); W.extras = buildExtras(P, W); W.neon = await buildNeon(P, W);
   // light map: the road counts as ground except inside tunnels and on bridges
   W.groundRoad = W.roadMeshes.map(m => { const g = m.geometry, uv = g.attributes.uv, I = g.index.array, k = []; for (let i = 0; i < I.length; i += 3) if (!W.track.kind[W.track.ix(m.userData.k * 128 + Math.round(uv.getX(I[i])))]) k.push(I[i], I[i + 1], I[i + 2]); const q = g.clone(), o = new THREE.Mesh(q); q.setIndex(k); o.position.copy(m.position); o.updateMatrixWorld(); return o; });
   { // the ground model has a gap of a few metres between open road and tunnel: close it with road level, else the light there is wrong
@@ -27,8 +27,8 @@ export async function buildWorld(P, { onProgress = () => { } } = {}) {
 }
 
 // hand-made buildings: full model near the camera, simple one far away and for shadows
-async function landmarks(P, W) {
-  const out = [], sets = await Promise.all(['centro', 'castello'].map(n => import(`./landmarks/${n}.js`).catch(e => { console.warn('Landmark set missing: ' + n, e); return null; }))); W.sets = { centro: sets[0], castello: sets[1] };
-  for (const m of sets) { if (!m) continue; const hi = m.build({ lod: 0 }), lo = new Map(m.build({ lod: 1 }).map(l => [l.name, l])); for (const h of hi) { const g = h.geometry, l = lo.get(h.name) || h, mk = q => { const o = new THREE.Mesh(q, W.surf2); o.matrixAutoUpdate = false; o.layers.enable(1); P.scene.add(o); return o; }; g.computeBoundingSphere(); l.geometry.computeBoundingSphere(); const high = mk(g), low = mk(l.geometry); high.layers.disable(1); if (h.extra) { adopt(h.extra.material); h.extra.matrixAutoUpdate = false; h.extra.updateMatrixWorld(); P.scene.add(h.extra); } W.proxy(low, depthMat, 2); out.push({ name: h.name, high, low, extra: h.extra, at: g.boundingSphere.center, r: g.boundingSphere.radius }); } }
+async function landmarks(P, W, load) {
+  const out = [], sets = await Promise.all(['centro', 'castello', ...(ROAD ? ['valle'] : [])].map(n => import(`./landmarks/${n}.js`).catch(e => { console.warn('Landmark set missing: ' + n, e); return null; }))); W.sets = { centro: sets[0], castello: sets[1] };
+  if (sets[2]) await sets[2].prepare(load); for (const m of sets) { if (!m) continue; const hi = m.build({ lod: 0 }), lo = new Map(m.build({ lod: 1 }).map(l => [l.name, l])); for (const h of hi) { const g = h.geometry, l = lo.get(h.name) || h, mk = q => { const o = new THREE.Mesh(q, W.surf2); o.matrixAutoUpdate = false; o.layers.enable(1); P.scene.add(o); return o; }; g.computeBoundingSphere(); l.geometry.computeBoundingSphere(); const high = mk(g), low = mk(l.geometry); high.layers.disable(1); if (h.extra) { adopt(h.extra.material); h.extra.matrixAutoUpdate = false; h.extra.updateMatrixWorld(); P.scene.add(h.extra); } W.proxy(low, depthMat, 2); out.push({ name: h.name, high, low, extra: h.extra, at: g.boundingSphere.center, r: g.boundingSphere.radius }); } }
   return out;
 }

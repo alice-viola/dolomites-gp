@@ -41,7 +41,7 @@ def old_houses(B):
         for i in g:
             k = B[i]['t'].get('building', '')
             if k in ('apartments', 'industrial', 'garages', 'garage', 'retail', 'warehouse', 'school', 'terrace', 'semidetached_house'): continue
-            if len(g) >= 4 and d[i] < 420 or len(g) >= 9 or s[1][i] < 640 and s[0][i] < 170 and len(g) >= 2: O.add(B[i]['id'])
+            if len(g) >= 4 and d[i] < 420 or len(g) >= 9 or s[1][i] < 640 and s[0][i] < 170 and len(g) >= 2 or s[1][i] < 345 and s[0][i] < 48 and B[i]['id'] not in (141694241, -7968919, -7968920): O.add(B[i]['id'])
     # the lap's own old town
     for i, b in enumerate(B):
         if any(math.dist(C[i], c) < R for c, R in bc.OLD) or bc.bld.inside(C[i], np.array(bc.CENTRO)): O.add(b['id'])

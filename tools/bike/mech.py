@@ -4,7 +4,7 @@ import trim
 from scipy.interpolate import CubicSpline
 trim.REG.update(steel=(512, 768, 512, 128), tibrush=(512, 896, 256, 128), brush=(768, 896, 256, 128))      # drawn by js/car/bike.js on the free part of the sheet
 # colours only the bike has. They travel in the header of bike0.bin; the sheet of the car is not touched. (sRGB, roughness, metalness)
-trim.SW.update(anod=('#1a1b1f', .38, .35), gloss=('#060607', .12, 0), cast=('#33353a', .54, .55), rawalu=('#c2c5c9', .34, 1), goldano=('#d8a02c', .27, 1), chrome=('#e2e6ea', .09, 1), tape=('#0a2ed6', .36, 0), fillgold=('#f08c14', .28, .85), titan=('#b9aa96', .33, 1)); trim.SW.setdefault('satin', ('#15161a', .44, .25)); trim.NAMES[:] = list(trim.SW)
+trim.SW.update(anod=('#1a1b1f', .38, .35), gloss=('#060607', .12, 0), cast=('#33353a', .54, .55), rawalu=('#c2c5c9', .34, 1), goldano=('#d8a02c', .27, 1), chrome=('#e2e6ea', .09, 1), tape=('#0826b8', .36, 0), fillgold=('#f08c14', .28, .85), titan=('#b9aa96', .33, 1)); trim.SW.setdefault('satin', ('#15161a', .44, .25)); trim.NAMES[:] = list(trim.SW)
 RK = math.radians(24); AX = np.array([0, math.cos(RK), math.sin(RK)]); PIV = np.array([0, .440, .140]); GRIP = np.array([.285, .845, -.400]); BAR = np.array([.8743, -.1392, .4649]); FWD = np.array([.4696, 0, -.8829])
 FRAME, FORK, LEG, WF, SF, ARM, WR, SR = range(8)
 tube = lambda s, x=.105: np.array([x, RF + s * AX[1], ZF + s * AX[2]])            # fork leg, s metres above the axle
@@ -147,16 +147,22 @@ def fork():
     out.append(('trim', nut(stem(.8720) + AX * .0070, AX, .0150, .0075, 'cast', 'anod'), FORK, False)); out.append(('trim', rod(stem(.66), stem(.86), .018, name='darkmetal'), FORK, False)); return out
 
 # ------------------------------------------------------------------ frame, engine, cooling, exhaust
-SPAR = np.array([(.795, -.405, .034), (.790, -.300, .040), (.764, -.195, .043), (.716, -.070, .046), (.655, .046, .046), (.590, .116, .042), (.512, .1465, .0385), (.442, .148, .043), (.398, .142, .025)])           # middle line of the twin spar down to the pivot plate: y, z, half height
-@njit
-def _frame(x, y, z, T):
-    """Right spar and pivot plate: flat middle band, falling shoulders, seats for the nuts."""
-    d, c = chain2(y, z, T, 0, 9, .020); xc = .034 + .0905 * sst(-.47, -.09, z); o = x - xc - .0160 + .50 * max(c - .0150, 0.); d = smax(d, smax(o * .9, xc - .0120 - x, .001), .0025)
-    d = smax(d, -smax(math.sqrt((y - .440) ** 2 + (z - .140) ** 2) - .0285, xc + .0105 - x, .0008), .0012); return smax(d, -smax(math.sqrt((y - .573) ** 2 + (z - .096) ** 2) - .0165, xc + .0070 - x, .0008), .0012)
+SPAR = np.array([(.795, -.405, .036), (.788, -.300, .041), (.762, -.190, .044), (.714, -.066, .046), (.654, .046, .0455), (.588, .1165, .0420), (.512, .1450, .0405), (.442, .1450, .0410), (.372, .1400, .0410)])           # middle line of the twin spar down to the pivot plate: y, z, half height
+FX = lambda z: .034 + .0905 * sst_(-.47, -.09, z)                                      # middle plane of the spar at z; its outer face is .0160 further out
+def spar(s0, s1, n, do=0., kh=1.):
+    """Piece of the right spar between two ways: flat band between two creases, falling shoulders, thin bevels, round lower end. A piece that starts on another one gets a small front wall."""
+    L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(SPAR[:, :2], axis=0), axis=1))]; C = CubicSpline(L, SPAR); e0 = L[-1] - .040; s = np.linspace(s0, min(s1, e0), n); s = s if s1 < L[-1] else np.r_[s, e0 + .040 * np.sin(np.linspace(0, math.pi / 2, 6))[1:]]
+    y, z, h = C(s).T; g = C(s, 1)[:, :2]; g /= np.linalg.norm(g, axis=1)[:, None]; h = h * kh * np.sqrt(1 - np.clip((s - e0) / .040, 0, 1) ** 2); k = np.clip(h / .012, 0, 1)
+    def line(u, e, o): w = u * h + e * k; Y, Z = y - g[:, 1] * w, z + g[:, 0] * w; return np.stack([FX(Z) + o + (do if o > 0 else 0), Y, Z], 1)
+    Q = [line(*q) for q in ((1, 0, -.0120), (1, 0, .0036), (1, -.0014, .0052), (.40, .0011, .0150), (.40, -.0011, .0160), (-.46, .0011, .0160), (-.46, -.0011, .0150), (-1, .0014, .0052), (-1, 0, .0036), (-1, 0, -.0120))]; Q.append(Q[0]); mid = np.stack([FX(z), y, z], 1); out = []
+    for a, b in zip(Q[:-1], Q[1:]): m = grid(np.stack([a, b], 1)); c = mid[np.linalg.norm(m.v[:, None, 1:] - mid[None, :, 1:], axis=2).argmin(1)]; out.append(m if ((m.v - c) * m.n).sum() > 0 else m.flip())
+    if do == 0 and s0 > 0: R = np.array([q[0] for q in Q[1:9]]); m = grid(np.stack([R, R - (.0070, 0, 0)], 1)); f = np.array([0, -g[0, 0], -g[0, 1]]); out.append(m if (m.n @ f).sum() > 0 else m.flip())
+    return dye(join(out), 'satin')
 def frame_():
-    m = field(_frame, (.015, .365, -.445), (.150, .845, .200), .0032, 6e-4, 'satin', SPAR, .07); X = lambda z: float(.034 + .0905 * sst(-.47, -.09, z)); out = [('trim', m, FRAME, True)]
+    X = lambda z: float(FX(np.array(z))); seat = lambda y, z, r, r1: rev((X(z) + .0160, y, z), (1, 0, 0), [(r, -.003), (r, .0012), (r, .0012), (r - .0010, .0022), (r - .0010, .0022), (r1, .0022), (r1, .0022), (r1, -.004)], 16, 'satin'); out = [('trim', join([spar(0, .490, 9, -.0030, .96), spar(.482, 9, 11), seat(.440, .140, .0275, .0205), seat(.573, .096, .0165, .0125)]), FRAME, True)]
     out.append(('trim', rev(stem(.690), AX, [(0, 0), (.034, 0), (.034, 0), (.0365, .004), (.0365, .020), (.0330, .024), (.0330, .144), (.0365, .148), (.0365, .162), (.034, .166), (.034, .166), (0, .166)], 22, 'satin'), FRAME, False)); a = np.arange(8) * math.pi / 4
-    out.append(('trim', join([nut((X(.14) + .0100, *PIV[1:]), (1, 0, 0), .0178, .0095, 'rawalu', 'hole'), cap((X(.096) + .0065, .573, .096), (1, 0, 0), .0125, .0070, 'darkmetal', 12), cap((X(.179) + .0060, .6120, .1690), (1, 0, 0), .0082, .0065, 'screw', 10), cap((X(.17) + .0050, .3960, .1440), (1, 0, 0), .0075, .0060, 'screw', 10), cap((X(-.02) + .0125, .6830, -.0100), (1, 0, 0), .0075, .0050, 'screw', 10)]), FRAME, True))
+    out.append(('trim', join([nut((X(.14) + .0125, *PIV[1:]), (1, 0, 0), .0178, .0095, 'rawalu', 'hole'), cap((X(.096) + .0125, .573, .096), (1, 0, 0), .0125, .0070, 'darkmetal', 12), cap((X(.179) + .0085, .6120, .1690), (1, 0, 0), .0082, .0065, 'screw', 10), cap((X(.17) + .0155, .3960, .1420), (1, 0, 0), .0075, .0060, 'screw', 10), cap((X(.02) + .0155, .6650, .0230), (1, 0, 0), .0070, .0050, 'screw', 10)]), FRAME, True))
+    Z = np.array([[-.070, -.655], [.070, -.655], [.070, -.528], [-.070, -.528]]); pl = lambda y, s: Mesh(np.c_[Z[:, 0], np.full(4, y), Z[:, 1]], np.array([[0, 2, 1], [0, 3, 2]])[:, ::s], np.tile((0., float(s), 0.), (4, 1))); out.append(('trim', dye(join([pl(.794, 1), pl(.790, -1)]), 'anod'), FRAME, False))      # floor of the cockpit in front of the fork: hides the mudguard from the rider's eye when the fork is compressed
     lug = slab(outline([(.150, .628, .006), (.196, .612, .010), (.208, .588, .012), (.190, .572, .010), (.165, .585, .006)], step=.02), .1300, .016, .0020); out.append(('trim', join([lug, cap((.1300, .5900, .1935), (1, 0, 0), .0085, .0065, 'screw', 10)]), FRAME, True))       # joint of the rear frame
     out.append(('trim', rod((-.114, .700, .02), (.114, .700, .02), .013, seg=10, name='satin'), FRAME, False)); out.append(('trim', dye(box(.17, .100, .34, .02, 1).xf(T4((0, .722, -.105), rx=.05)), 'interior'), FRAME, False)); out.append(('trim', dye(box(.17, .070, .26, .02, 1).xf(T4((0, .722, .250), rx=-.12)), 'interior'), FRAME, False)); return out
 COV = (.505, .016)                                                                    # middle of the round engine covers: y, z

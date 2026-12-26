@@ -10,7 +10,7 @@ export const G = { // global uniforms (same objects in every material)
   uShadow: T(), uSM: { value: [new THREE.Matrix4(), new THREE.Matrix4()] }, uSMk: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uLA: T(), uLG: T(), uWallB: V3(), uWallA: V3(), uGndS: V3(), uGndA: V3(), uCubeP: V3(), uLM: V4(), uEnv: T(), uCarEnv: T(), uAO: T(), uPrevVP: M4(), uCarRe: M4(), uRes: V4(), uWind: V3(1, 0, .4), uEnvMips: { value: 6 },
   uWet: V4(), uNight: V4(), tNL: T(), // night: x on, y light in the windows, z neon, w headlights
   uOrg: V3(), uCamR: V3(), tBlk: T(), uBlk: V4(), uBlkW: V4(), uCell: V4(), // long road: shaders count from uOrg, a point near the camera, because 18 km from the origin a number has steps of 2 mm. uCamR = camera seen from there
-  uVP: M4(), uCarInv: M4(), uCarV: { value: 0 }, uFlow: { value: 0 }, tRC: T(), tRB: T(), tRZ: T(), // weather: x wetness, y rain, z lamps lit, w projection scale. Last frame's picture (sharp, soft) and distances for mirrored images
+  uVP: M4(), uCarInv: M4(), uCarV: { value: 0 }, uFlow: { value: 0 }, uBL: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, tRC: T(), tRB: T(), tRZ: T(), // weather: x wetness, y rain, z lamps lit, w projection scale. Last frame's picture (sharp, soft) and distances for mirrored images
 };
 export const LIB = /* glsl */`
 #ifndef TV_LIB
@@ -59,7 +59,7 @@ vec4 wMirror(vec3 w,vec3 R,float al){ vec4 a=uVP*vec4(w,1.), b=uVP*vec4(R,0.); f
   if(sp>.002){ vec3 m=vec3(0.); float n=0.; for(int i=-3;i<=3;i++){ float f=float(i)/3.,k=exp(-1.6*f*f); m+=min(textureLod(tRB,u+vec2(0.,f*sp),0.).rgb*.306,vec3(60.))*k; n+=k; } s=mix(s,m/n,smoothstep(.002,.016,sp)); } return vec4(s,e); }
 #endif
 #ifdef TV_CAR
-uniform float uCarV,uFlow;
+uniform float uCarV,uFlow; uniform vec4 uBL[4];
 // drops standing on the car; at speed they run backwards as streaks. returns slope in the two surface directions, amount
 vec3 wBead(vec2 p,float cell,float along,float flow,float seed){ vec2 q=vec2(p.x/cell,(p.y+flow)/(cell*along))+seed, i=floor(q), f=q-i-.5; float h=wH(i), r=mix(.16,.40,fract(h*13.7))*step(.30,fract(h*91.7)); vec2 d=f-(vec2(h,fract(h*57.3))-.5)*.5; float l=length(d)/max(r,1e-3); return l<1.?vec3(d/r*vec2(1.,1./along),1.-l*l):vec3(0.); }
 #endif
@@ -125,6 +125,8 @@ TV_SPEC_HOOK
 iblIrradiance=irradiance*.31831; }
 #endif
 `;
+// Street lamps on the motorbike and its rider: direct light of the four nearest ones (uBL: place, strength + 1000 x colour). For TV_LAMPS of adopt()
+export const LAMPLIGHT = `if(uWet.z>0.&&tvE.tun<.95){ if(uNight.x>.5) reflectedLight.directDiffuse*=.55; for(int k=0;k<4;k++){ vec4 L=uBL[k]; if(L.w<=0.) break; float c_=floor(L.w*.001); vec3 l=L.xyz-uOrg-tvW; float r2=dot(l,l); l*=inversesqrt(r2); IncidentLight ll; ll.visible=true; ll.direction=normalize((viewMatrix*vec4(l,0.)).xyz); ll.color=(uNight.x>.5?wPal(c_):vec3(1.,.70,.40))*uWet.z*(L.w-1000.*c_)*mix(.30,1.,max(l.y,0.))/(r2+2.)*(1.-tvE.tun)*mix(.35,1.,tvAo); RE_Direct(ll,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight); } }`;
 let patched = false;
 export function patchChunks() {
   if (patched) return; patched = true; const C = THREE.ShaderChunk;

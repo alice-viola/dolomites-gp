@@ -127,6 +127,8 @@ The road from Rovereto to Trento has its own scripts in `tools/stage`, its own s
 
 The lake road works the same way: scripts in `tools/garda`, source data in `raw/garda` and `data/garda`, files in `assets/garda`. Order: `get`, `merge`, `lake`, `line`, `shift`, `line`, `profile`, `ground`, `valley`, `ground_tex`, `raceline`, `marks`, `city`, `rural`, `trees`, `rows`, `street`, `cams`, `acoustic`, `sails`; after them `python3 tools/stage/inside.py assets/garda/ data/garda/` and `TRACK=garda node tools/garda/run.mjs .93`. Its heights count from 65 m above the sea, those of the other two from 190 m.
 
+The vehicles are modelled in Python and need no source data: `python3 tools/car/bake.py` (F1 car), `python3 tools/bike/bake.py` (motorbike), `python3 tools/rider/build.py` (its rider). They write to `assets/car`.
+
 Two scripts to leave alone:
 
 - `build_track.py`: the lap's centre line is frozen in `data/centerline.npz`.

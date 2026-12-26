@@ -37,6 +37,16 @@ def main():
     city.bc.GS = grid.arr('gs', np.float32, 1., 1); city.bc.MID = np.load(D + 'mid.npz')['h']; XY = np.round(XY * 16) / 16; y = np.array([city.ground(*p) for p in XY]) - .05
     # a tree on the bank below the road has its crown at the height of the barrier: the crown ends before the barrier
     low = (e < 12) & (T['y'][tree.query(XY)[1]] - y > .8); r = np.where(low, np.minimum(r, np.maximum(e - .15, .1)), r); ok = ~(low & (r < .8)); print('trees below the road made narrower', int((low & ok).sum()), 'dropped', int((~ok).sum())); XY, h, r, typ, y = XY[ok], h[ok], r[ok], typ[ok], y[ok]
+    # the view of the lake: of the trees that stand between the eye of the driver and the water one in about 45 m stays, and what grows on the bank ends below the rail
+    V = np.zeros(len(P), bool)
+    for a, b_ in json.load(open(O + 'track.json')).get('view', []): V[max(0, a - 10):b_ + 10] = True
+    LK = grid.arr('lake', np.uint8, 1., 1); dist, k = tree.query(XY); sd = ((XY - P[k]) * T['nr'][k]).sum(1) > 0; u = T['nr'][k] * .8 + np.gradient(P, axis=0)[k] * .6; far = np.zeros(len(XY), bool); m = sd & (dist < 70) & V[k]
+    for s in range(0, 260, 6): q = XY[m] + u[m] * s - [X0, Z0]; far[m] |= np.asarray(LK[np.clip(q[:, 1].astype(int), 0, grid.NZ - 1), np.clip(q[:, 0].astype(int), 0, grid.NX - 1)]) > 0
+    m &= far; eye = T['y'][k] + .69; top = y + h - eye; bank = m & (y - eye < -1.2) & (h > 1.4); hb = np.where(bank, eye - .55 - y - dist * .03, h); shrub = bank & (hb < 4.5); keep = np.ones(len(XY), bool); keep[shrub & (hb < 1.3)] = False; h = np.where(shrub, np.minimum(h, hb), h); r = np.where(shrub, np.minimum(r, h * .5), r); tall = m & ~shrub & (top > -.3); last = -99
+    for q in np.flatnonzero(tall)[np.lexsort((-h[tall], k[tall]))]:
+        if k[q] - last < 45 or dist[q] - T['br'][k[q]] < 1.2: keep[q] = False
+        else: last = k[q]
+    print('between road and lake', int(m.sum()), ': cut to the height of the rail', int((shrub & keep).sum()), ', taken away', int((~keep).sum()), ', tall ones that stay', int((tall & keep).sum())); XY, h, r, typ, y = XY[keep], h[keep], r[keep], typ[keep], y[keep]
     rec = np.zeros(len(XY), np.dtype([('p', '<f4', 3), ('b', 'u1', 4)])); rec['p'] = np.c_[XY[:, 0], y, XY[:, 1]]; rec['b'] = np.c_[np.clip(h * 6, 0, 255), np.clip(r * 20, 0, 255), typ, rng.integers(0, 256, len(XY))].astype(np.uint8)
     X = rec['p'][:, 0].astype(float); Z = rec['p'][:, 2].astype(float)
     ci, cj = np.floor((X + 2048) / 128).astype(int), np.floor((Z + 2560) / 128).astype(int); o = np.lexsort((ci, cj)); rec, ci, cj = rec[o], ci[o], cj[o]; key = cj * 1000 + (ci + 500); u, s, c = np.unique(key, return_index=True, return_counts=True); rec.tofile(O + 'trees.bin'); json.dump(dict(cell=128, n=len(rec), cells=[[int(k % 1000 - 500), int(k // 1000), int(a), int(b)] for k, a, b in zip(u, s, c)]), open(O + 'trees.json', 'w'), separators=(',', ':')); dd = tree.query(np.c_[X, Z])[0]

@@ -1,9 +1,10 @@
 """Parked cars, spectators, stands, signs, flags and banners from the border to Torbole -> assets/garda/street.json. Every place is checked against houses, trees, lamps, slopes, the lake and the road itself."""
 import sys, json, os, numpy as np; np.seterr(all='ignore'); sys.path[:0] = ['tools', 'tools/garda']; import grid, osm; from grid import D, X0, Z0; from scipy.spatial import cKDTree; from scipy import ndimage as nd
 O = 'assets/garda/'; T = np.load(D + 'track.npz'); p, nr, bl, br, y, cf = [T[k] for k in ('p', 'nr', 'bl', 'br', 'y', 'cf')]; n = len(p); t = np.gradient(p, axis=0); t /= np.hypot(*t.T)[:, None]; M = json.load(open(O + 'track.json')); PR = json.load(open(O + 'props.json')); LI = json.load(open(O + 'line.json')); START, FIN = M['start'], M['finish']; SH = n - 60; rng = np.random.default_rng(5)
-kind = np.zeros(n, int); rural = np.zeros((2, n), bool)
+kind = np.zeros(n, int); rural = np.zeros((2, n), bool); view = np.zeros((2, n), bool)
 for a, b, k in M['structures']: kind[max(0, a - 3):b + 4] = 1 if k == 'bridge' else 2
 for sd, a, b in M['rural']: rural[sd, a:b] = True
+for a, b in M['view']: view[1, a:b] = True # no banners in front of the lake
 GS = grid.arr('gs', np.float32, 1., 1); MID = np.load(D + 'mid.npz')['h']; CL = grid.arr('cls', np.uint8); ST = grid.arr('standing', np.uint8, .5); NEAR = {tuple(q) for q in json.load(open(D + 'near.json'))}
 def g(x, z):
     x, z = np.atleast_1d(x).astype(float), np.atleast_1d(z).astype(float); u, v = x - X0, z - Z0; j, i = np.clip(np.floor(u).astype(int), 0, grid.NX - 1), np.clip(np.floor(v).astype(int), 0, grid.NZ - 1); a, b = u - j, v - i; q = [np.asarray(GS[i + di, j + dj]) for di, dj in ((0, 0), (0, 1), (1, 0), (1, 1))]; h = (q[0] * (1 - a) + q[1] * a) * (1 - b) + (q[2] * (1 - a) + q[3] * a) * b; bad = np.min(q, 0) == 0
@@ -143,8 +144,8 @@ flags = [[i, j] for i in list(range(24, START + 330, 14)) + list(range(5070, 530
 ads = []
 for a, m, b, sg, kmh in LI['corners']:
     j = 0 if sg > 0 else 1; s0, s1 = m - 6, min(m + 44, b + 22)
-    if m < SH and kmh * 3.6 < 235 and not kind[max(0, s0):s1].any(): ads.append([int(s0), int(s1), j])
+    if m < SH and kmh * 3.6 < 235 and not view[j, max(0, s0):s1].any() and not kind[max(0, s0):s1].any(): ads.append([int(s0), int(s1), j])
 for a in range(260, SH - 300, 330):
     j = (a // 330) % 2
-    if not kind[a:a + 36].any() and not rural[j, a:a + 36].any() and all(abs(a - q[0]) > 90 for q in ads): ads.append([a, a + 36, j])
+    if not kind[a:a + 36].any() and not rural[j, a:a + 36].any() and not view[j, a:a + 36].any() and all(abs(a - q[0]) > 90 for q in ads): ads.append([a, a + 36, j])
 out = dict(cars=cars, people=ppl, stands=stands, signs=signs, flags=flags, ads=ads); json.dump(out, open(O + 'street.json', 'w'), separators=(',', ':')); print({k: len(v) for k, v in out.items()}, 'KB', os.path.getsize(O + 'street.json') // 1024)

@@ -21,7 +21,8 @@ def smooth(b):
     i0, j0, m = b[0] * 512, b[1] * 512, 16; r0, c0 = max(0, i0 - m), max(0, j0 - m); G = grid.arr('gnd', np.float32, 1., 1)[r0:i0 + 513 + m, c0:j0 + 513 + m]; E = 99 - grid.arr('edge', np.float32, 1., 1)[r0:i0 + 513 + m, c0:j0 + 513 + m]; DT = grid.arr('dist', np.float32, 1., 1)[r0:i0 + 513 + m, c0:j0 + 513 + m]
     ok = G != 0; S = nd.gaussian_filter(np.where(ok, G, 0), 1.6) / np.maximum(nd.gaussian_filter(ok.astype(np.float32), 1.6), 1e-3); w = np.clip((DT - 30) / 60, 0, 1); w[E < 14] = 0; q = G * (1 - w) + S * w
     # cliffs: the scan has one height per square metre, so the edge of a wall jumps from cell to cell and leaves grooves as high as the wall. Smoothed behind the barrier, not beside it
-    gy, gx = np.gradient(np.where(ok, G, 0)); c = nd.gaussian_filter(np.clip((np.hypot(gx, gy) - 1.) / 1.2, 0, 1), 1.2); away = np.clip((E - 1.4) / 1.6, 0, 1)
+    gy, gx = np.gradient(np.where(ok, G, 0)); gs_ = np.hypot(gx, gy); c = np.clip((gs_ - 1.) / 1.2, 0, 1); hs = np.asarray(grid.arr('standing', np.uint8, .5)[r0 * 2:(r0 + G.shape[0]) * 2:2, c0 * 2:(c0 + G.shape[1]) * 2:2]) > 0; hs = nd.binary_dilation(np.pad(hs, ((0, G.shape[0] - hs.shape[0]), (0, G.shape[1] - hs.shape[1])), mode='edge'), iterations=4); c = nd.gaussian_filter(np.where(hs, c, np.maximum(c, np.clip((gs_ - .55) / .6, 0, 1))), 1.2); # small ridges on the slopes too, not at the houses
+    away = np.clip((E - 1.4) / 1.6, 0, 1); fb = np.ones(G.shape, np.float32); yb = 1e4
     for a, b_, k in meta['structures']: # the last metres before a tunnel: the front stands 4 m before the rock and the game cuts the tube free, so the rock may be smoothed there too
         if k != 'tunnel': continue
         for i, sg in ((a, -1), (b_, 1)):
@@ -31,8 +32,16 @@ def smooth(b):
     for a, b_, k in meta['structures']: # bridges: the ground below stays as measured
         if k != 'bridge': continue
         q0 = p[a:b_ + 1:2] - [X0 + c0, Z0 + r0]; q0 = q0[(q0 > -12).all(1) & (q0[:, 1] < G.shape[0] + 12) & (q0[:, 0] < G.shape[1] + 12)]
-        if len(q0): R, C = np.mgrid[:G.shape[0], :G.shape[1]]; m_ = np.ones(G.shape, bool); i_ = np.round(q0).astype(int); ok_ = (i_ >= 0).all(1) & (i_[:, 1] < G.shape[0]) & (i_[:, 0] < G.shape[1]); m_[i_[ok_][:, 1], i_[ok_][:, 0]] = False; away *= np.clip((nd.distance_transform_edt(m_) - 9) / 3, 0, 1) if ok_.any() else 1
-    c = np.clip(c * 1.6, 0, 1) * away; hi = np.clip((nd.maximum_filter(G, 5) - nd.minimum_filter(G, 5) - 10) / 14, 0, 1); hi = nd.gaussian_filter(hi, 2.); S3 = nd.gaussian_filter(np.where(ok, G, 0), 2.6) / np.maximum(nd.gaussian_filter(ok.astype(np.float32), 2.6), 1e-3); q = q * (1 - c) + (S * (1 - hi) + S3 * hi) * c; q[~ok] = 0; O = grid.arr('gs', np.float32, 1., 1); s = np.s_[i0 - r0:i0 - r0 + 513, j0 - c0:j0 - c0 + 513]; O[i0:i0 + 513, j0:j0 + 513] = q[s]
+        if len(q0): yb = float(T['y'][a:b_ + 1].max()); R, C = np.mgrid[:G.shape[0], :G.shape[1]]; m_ = np.ones(G.shape, bool); i_ = np.round(q0).astype(int); ok_ = (i_ >= 0).all(1) & (i_[:, 1] < G.shape[0]) & (i_[:, 0] < G.shape[1]); m_[i_[ok_][:, 1], i_[ok_][:, 0]] = False; fb *= np.clip((nd.distance_transform_edt(m_) - 9) / 3, 0, 1).astype(np.float32) if ok_.any() else 1
+    c = np.clip(c * 1.6, 0, 1) * away * fb; hi = np.clip((nd.maximum_filter(G, 5) - nd.minimum_filter(G, 5) - 10) / 14, 0, 1); hi = nd.gaussian_filter(hi, 2.); S3 = nd.gaussian_filter(np.where(ok, G, 0), 2.6) / np.maximum(nd.gaussian_filter(ok.astype(np.float32), 2.6), 1e-3); q = q * (1 - c) + (S * (1 - hi) + S3 * hi) * c
+    # a tall wall right behind the barrier leans back 1 m in 3.5: that only takes rock away from the road, and gives the wall enough width for clean triangles
+    W = nd.gaussian_filter(nd.maximum_filter(np.clip((nd.maximum_filter(G, 5) - nd.minimum_filter(G, 5) - 5) / 3, 0, 1) * ~hs, 5), 1.5) * np.maximum(fb, np.clip((G - yb - 1) / 3, 0, 1)) * np.clip((16 - E) / 4, 0, 1); W = np.clip(W * 3, 0, 1)
+    if W.max() > .01:
+        u, v = np.mgrid[-8:9, -8:9]; V = nd.grey_erosion(np.where(ok, q, 1e4), structure=-3.5 * np.hypot(u, v), mode='nearest'); V = np.where(ok, V, 0); V = V + (nd.gaussian_filter(V, 1.1) - V) * np.clip((E - 1.2) / 1.2, 0, 1) * (nd.minimum_filter(ok, 5)); q = q * (1 - W) + np.minimum(V, q + .3) * W
+        # its foot follows the barrier, not the cells of the grid; not on top of the tunnels
+        k_ = np.flatnonzero(((W > .01) & (E < 14)).ravel())
+        if len(k_): R, C = np.unravel_index(k_, G.shape); kk = cKDTree(p).query(np.c_[C + c0 + X0, R + r0 + Z0])[1]; yr = y[kk]; tn = np.min([np.maximum(a - kk, kk - b_) for a, b_, k in meta['structures'] if k == 'tunnel'], 0); x_ = np.maximum(E.ravel()[k_] - .9, 0); cap = yr + .3 + 3.5 * x_ * x_ / (x_ + 1.5); v_ = q.ravel()[k_]; w_ = W.ravel()[k_] * np.clip((tn - 5) / 8, 0, 1); q = q.copy(); q.ravel()[k_] = v_ * (1 - w_) + np.minimum(v_, cap) * w_
+    q[~ok] = 0; O = grid.arr('gs', np.float32, 1., 1); s = np.s_[i0 - r0:i0 - r0 + 513, j0 - c0:j0 - c0 + 513]; O[i0:i0 + 513, j0:j0 + 513] = q[s]
 def dist(b):
     i0, j0 = b[0] * 512, b[1] * 512; x = np.arange(0, 521, 4); q, r = np.meshgrid(x + j0 + X0, x + i0 + Z0); d = cKDTree(p).query(np.c_[q.ravel(), r.ravel()])[0].reshape(q.shape); f = nd.zoom(d, 521 / 131, order=1, grid_mode=False)[:513, :513]
     u = np.arange(513) / 4; d = nd.map_coordinates(d, np.meshgrid(u, u, indexing='ij'), order=1); grid.arr('dist', np.float32, 1., 1)[i0:i0 + 513, j0:j0 + 513] = d
@@ -44,7 +53,7 @@ def mesh(a):
     G, E, DT, none = full(G, 0.), full(E, 99.), full(np.asarray(DT), 9999.), full(none, True); tol = np.interp(DT, [0, 12, 30, 60, 200, 600, 1500], [.04, .07, .18, .45, 1.1, 2.2, 4.0]); tol[E < -.9] = .5; tol[none] = 1e9
     hole = np.zeros((N, N), bool); q = g['h'] - [i0 - m, j0 - m]; q = q[(q >= 0).all(1) & (q < N).all(1)]; hole[q[:, 0], q[:, 1]] = True; e = g['e'](G, tol, hole); gy, gx = np.gradient(G); L = np.sqrt(gx * gx + gy * gy + 1); nx, nz, ny = -gx / L, -gy / L, 1 / L
     sy, sx = np.gradient(nd.gaussian_filter(G, 1.)); l = np.sqrt(sx * sx + sy * sy + 1); k = np.clip((.80 - 1 / l) / .2, 0, 1) * np.clip((E - 1.) / 1.5, 0, 1); nx, nz, ny = nx * (1 - k) - sx / l * k, nz * (1 - k) - sy / l * k, ny * (1 - k) + k / l; l = np.sqrt(nx * nx + ny * ny + nz * nz); nx, ny, nz = nx / l, ny / l, nz / l # calm light on the cliffs
-    sy, sx = np.gradient(nd.gaussian_filter(G, 1.7)); slope = 1 / np.sqrt(sx * sx + sy * sy + 1) # wide slope, fourth number of the normal: rock or soil is chosen from it, not triangle by triangle
+    sy, sx = np.gradient(nd.gaussian_filter(G, 3.2)); slope = 1 / np.sqrt(sx * sx + sy * sy + 1) # wide slope, fourth number of the normal: rock or soil is chosen from it, not triangle by triangle
     st = np.zeros((4096, 6), np.int64); R = []; have = {tuple(b) for b in B}
     for j in range(2):
         for i in range(2):

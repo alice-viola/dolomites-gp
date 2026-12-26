@@ -1,11 +1,11 @@
 # TrentinoGP
 
-A 2000s Formula 1 car with a V10 engine, a Le Mans car with four rotors, a 500 cc two-stroke GP bike or a 600 cc racing motorbike, on real roads in Trentino. One game, three races: a closed 13.5 km lap through the streets of Trento, 26 km one way from Rovereto to Trento, and 10.7 km along Lake Garda to Torbole.
+A 2000s Formula 1 car with a V10 engine, a Le Mans car with four rotors, a 500 cc two-stroke GP bike or a 600 cc racing motorbike, on real roads in Trentino. One game, four races: a closed 13.5 km lap through the streets of Trento, 26 km one way from Rovereto to Trento, 10.7 km along Lake Garda to Torbole, and 15.5 km uphill from Chizzola to Polsa.
 It runs in the browser: three.js, no build step.
 
 **Play: https://alice-viola.github.io/trento-v10/**
 
-It needs a computer with a keyboard or a gamepad, and a current Chrome, Edge or Safari. The first visit loads about 63 MB for the lap, 87 MB for the road from Rovereto and 48 MB for the lake road; each race loads only when it is chosen.
+It needs a computer with a keyboard or a gamepad, and a current Chrome, Edge or Safari. The first visit loads about 63 MB for the lap, 87 MB for the road from Rovereto, 48 MB for the lake road and 51 MB for the climb to Polsa; each race loads only when it is chosen.
 
 ## Run it locally
 
@@ -15,17 +15,18 @@ python3 serve.py
 
 Open http://localhost:8791 in Chrome or Safari and click once (the browser starts sound only after a click).
 
-The start page offers **Free drive** and **Time attack**. The bar at the bottom holds the vehicle, the weather and the time of day. Mouse, arrow keys and gamepad reach everything. Each race has its own world, so a start on another road loads the page again; the address also accepts `?track=rovereto` and `?track=garda`. Each race keeps its own best time and ghost.
+The start page offers **Free drive** and **Time attack**. The bar at the bottom holds the vehicle, the weather and the time of day. Mouse, arrow keys and gamepad reach everything. Each race has its own world, so a start on another road loads the page again; the address also accepts `?track=rovereto`, `?track=garda` and `?track=polsa`. Each race keeps its own best time and ghost.
 
 | Race | Road |
 |---|---|
 | Trento lap | 13.5 km, closed: Piazza Duomo, Buonconsiglio castle, up to Povo and back along the river. Autopilot: F1 car 4:44, Le Mans car 5:15, 500 6:03, 600 6:20 |
 | Rovereto → Trento | 26 km, one way: Corso Bettini in Rovereto, Volano, Calliano, the SS12 and the bypass along the Adige, finish in Piazza Duomo. Autopilot: F1 car 6:23, Le Mans car 6:51, 500 7:53, 600 8:40 |
 | Gardesana → Torbole | 10.7 km, one way: the SS45bis from the border with Lombardy, tunnels and galleries above the lake, Riva del Garda, under Monte Brione, finish on the lakeside in Torbole. Autopilot: F1 car 2:23, Le Mans car 2:44, 500 3:20, 600 3:36 |
+| Chizzola → Polsa | 15.5 km, one way and uphill, from 168 to 1,283 m above the sea: Via Madrera under the rocks, Strada Castel Saiori, Saccone, Prada, the hairpins of the SP218, finish in Polsa. Autopilot: F1 car 6:32, Le Mans car 7:18, 500 8:30, 600 8:47 |
 
 | Mode | What it does |
 |---|---|
-| Free drive | No clock. Nine places on the map to start from; keys 1–9 jump to nine places of the same road |
+| Free drive | No clock. Twelve places on the map to start from; keys 1–9 jump to nine places of the same road |
 | Time attack | One of three routes, standing start, three sectors, best time saved, against the ghost of the autopilot, of your best run, or of nobody |
 | Just watch the autopilot drive it (in Time attack) | The autopilot drives, TV cameras follow |
 
@@ -67,6 +68,7 @@ Cars and motorbikes help with grip, brakes and wheelspin. They never steer for t
 - **Invented:** 124 of the street poles near the lap, ordinary façades, shops, parked cars, spectators, advertising, the eight racing teams, the Le Mans car "Adamello R4", the motorbikes "Brenta 500" and "Paganella 600", their riders. The figures of the engines, weights and sizes are those of real vehicles of each class. No real makers or sponsors are used.
 - **Rovereto → Trento:** real are the road, the heights of ground and mountains, 11,500 houses, 62,000 trees, the rows of the vineyards and orchards, the bridges, the speed limits. Castel Beseno is built from the province's laser scan, Castel Pietra and the dome of the MART by hand from measured corners. Façades, people, parked cars, stands and 490 street poles are invented.
 - **Gardesana → Torbole:** real are the road with its tunnels and open galleries, the cliffs and heights, the shore, about 1,700 houses, 31,000 trees and the rows of the vineyards. Façades, people, parked cars, stands, the 74 windsurfers and the 18 boats are invented. The province's scans end at the border with Lombardy; behind it the ground has the colours of the satellite picture.
+- **Chizzola → Polsa:** real are the road with its bends and gradients, up to 16 %, the slopes and rocks, 4,447 houses, 61,000 trees and the rows of the vineyards. The road is a little wider than the real one, and some hairpins open outwards so that a race car gets round them. Façades, people, parked cars and stands are invented.
 - **The lap** follows the requested route, with the normal road between Trento and Povo. That makes it 13.5 km.
 
 ## Tests
@@ -97,7 +99,7 @@ node tools/moto_test.mjs
 node tools/audio/check.mjs
 ```
 
-`ui_test` drives the menus and modes of all three races with real key presses, mouse clicks and a made-up gamepad, three browsers at a time (`AT=2` for two; `node tools/ui_test.mjs menus mouse` runs only these tests, the names are in its first line), `timing_test` checks the lap clock and the autopilot times in the menu, and writes the autopilot's ghost lap, `bike_test` measures the motorbike (acceleration, brakes, lean, no turn without a key), rides the race with the autopilot and with a simulated player with keys, and writes its ghost (`TRACK=rovereto` or `TRACK=garda` for the other two; `node tools/bike_test.mjs .93 nowrite` only checks), `class_test` does the same for the Le Mans car (`KIND=lm`) and the 500 (`KIND=gp`), `moto_test` checks that the general physics of the motorbikes (`moto.js`) ride exactly like the 600 (`bike.js`) when they get its figures, `audio/check` measures the engine sound (clicks, loudness, the V10 chord of engine orders 2.5, 5, 7.5 and 10, the orders 2, 4 and 6 of the four-cylinder, the change between both engines, speed); it runs its parts side by side, one part alone is `node tools/audio/check.mjs tune`.
+`ui_test` drives the menus and modes of all four races with real key presses, mouse clicks and a made-up gamepad, three browsers at a time (`AT=2` for two; `node tools/ui_test.mjs menus mouse` runs only these tests, the names are in its first line), `timing_test` checks the lap clock and the autopilot times in the menu, and writes the autopilot's ghost lap, `bike_test` measures the motorbike (acceleration, brakes, lean, no turn without a key), rides the race with the autopilot and with a simulated player with keys, and writes its ghost (`TRACK=rovereto`, `TRACK=garda` or `TRACK=polsa` for the other three; `node tools/bike_test.mjs .93 nowrite` only checks), `class_test` does the same for the Le Mans car (`KIND=lm`) and the 500 (`KIND=gp`), `moto_test` checks that the general physics of the motorbikes (`moto.js`) ride exactly like the 600 (`bike.js`) when they get its figures, `audio/check` measures the engine sound (clicks, loudness, the V10 chord of engine orders 2.5, 5, 7.5 and 10, the orders 2, 4 and 6 of the four-cylinder, the change between both engines, speed); it runs its parts side by side, one part alone is `node tools/audio/check.mjs tune`.
 
 `WEATHER=0` or `WEATHER=2` before `ui_test` runs its driving tests in sun or at night. `LIMIT=150` gives a slow or hot computer more seconds. `GAME=https://alice-viola.github.io/trento-v10/` tests the public page.
 
@@ -137,7 +139,9 @@ To rebuild `assets` from the source data, run in this order:
 
 The road from Rovereto to Trento has its own scripts in `tools/stage`, its own source data (`raw/rovereto`, `data/rovereto`) and its own files in `assets/rovereto`. Order: `route`, `line`, `shift`, `line`, `profile`, `ground`, `walls`, `valley`, `castle_get`, `castles`, `ground_tex`, `raceline`, `marks`, `city`, `rural`, `rows`, `trees`, `street`, `over`, `acoustic`, `cams`; after them `python3 tools/stage/inside.py` checks that no house, tree, car, person or stand is between the barriers, and `TRACK=rovereto node tools/stage/run.mjs .93` drives the whole road, checks clock, walls and finish, and writes the ghost. When `track.json` is written again, run `rural` again.
 
-The lake road works the same way: scripts in `tools/garda`, source data in `raw/garda` and `data/garda`, files in `assets/garda`. Order: `get`, `merge`, `lake`, `line`, `shift`, `line`, `profile`, `ground`, `valley`, `ground_tex`, `raceline`, `marks`, `city`, `rural`, `trees`, `rows`, `street`, `cams`, `acoustic`, `sails`; after them `python3 tools/stage/inside.py assets/garda/ data/garda/` and `TRACK=garda node tools/garda/run.mjs .93`. Its heights count from 65 m above the sea, those of the other two from 190 m.
+The lake road works the same way: scripts in `tools/garda`, source data in `raw/garda` and `data/garda`, files in `assets/garda`. Order: `get`, `merge`, `lake`, `line`, `shift`, `line`, `profile`, `ground`, `valley`, `ground_tex`, `raceline`, `marks`, `city`, `rural`, `trees`, `rows`, `street`, `cams`, `acoustic`, `sails`; after them `python3 tools/stage/inside.py assets/garda/ data/garda/` and `TRACK=garda node tools/garda/run.mjs .93`. Its heights count from 65 m above the sea, those of the lap and of the road from Rovereto from 190 m.
+
+The climb to Polsa has its scripts in `tools/polsa`, source data in `raw/polsa` and `data/polsa`, files in `assets/polsa`. Order: `get`, `merge`, `line`, `shift`, `line`, `profile`, `ground`, `valley`, `ground_tex`, `raceline`, `marks`, `city`, `rural`, `trees`, `rows`, `street`, `cams`, `acoustic`; after them `python3 tools/stage/inside.py assets/polsa/ data/polsa/`, `TRACK=polsa node tools/garda/run.mjs .93` and the ghosts of the other vehicles. `holo.py` finds the places of the holograms. Its heights count from 150 m above the sea. `tools/menu_map.py` draws the map of the free drive page from the data of all four races.
 
 The vehicles are modelled in Python and need no source data: `python3 tools/car/bake.py` (F1 car), `python3 tools/lm/bake.py` and `python3 tools/lm/cabin_bake.py` (Le Mans car and its inside), `python3 tools/bike/bake.py` (600), `python3 tools/gp/bake.py` (500), `python3 tools/rider/build.py` (their rider). They write to `assets/car`. `node tools/menu_pics.mjs lm gp` takes the pictures of the time attack page again.
 

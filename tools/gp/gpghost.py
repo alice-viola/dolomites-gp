@@ -5,7 +5,7 @@ from coarse import shrink, creased as smooth42
 MATS = GH.MATS; S_W = GH.S_W; flat, less, tint, mat = GH.flat, GH.less, GH.tint, GH.mat
 paint_mat = lambda i: (lambda h, m: mat(h, .22 if m < .9 else .55, m if m < .9 else 0))(*list(SLOT.values())[i])
 def build(skins, cov, glass):
-    out = [(less(cov[k], n, 3.2e-3), b, True) for k, n, b in (('pad', 'foam', FRAME), ('hug', 'carbonblack', ARM), ('guard', 'carbonblack', LEG), ('panel', 'carbonblack', FRAME))]; add = lambda m, b, two=False: out.append((m, b, two))
+    out = [(less(cov[k], n, 3.2e-3), b, True) for k, n, b in (('pad', 'foam', FRAME), ('cush', 'foam', FRAME), ('hug', 'carbonblack', ARM), ('guard', 'carbonblack', LEG), ('side', 'carbonblack', LEG), ('panel', 'carbonblack', FRAME))]; add = lambda m, b, two=False: out.append((m, b, two))
     for k, (m, _) in skins.items(): q = m.copy(); q.fa['part'] = np.zeros(len(q.f), np.int64); add(shrink(q, np.array([paint_mat(i) for i in m.fa['col']]), 2.8e-3, .35, 2., sym=True), FRAME, True)
     add(less(glass, 'lcdframe', 3e-3), FRAME); R = lambda a, b, r, name, bn, two=False, seg=7: add(flat(sweep(np.array([a, b], float), ring(r, seg), up=(.2, .3, 1)), name), bn, two)
     R(tube(.214), tube(.648), .0270, 'goldano', FORK, True); R(tube(.09), tube(.31), .0205, 'tin', LEG, True); R(tube(-.01), tube(.10), .024, 'silver', LEG, True); R(bar(-.17), bar(.066), .0135, 'black', FORK, True); R(bar(-.060) + FWD * .045, bar(.070) + FWD * .062, .0055, 'alu', FORK, True, 5); R((.150, .410, .265), (.254, .410, .265), .0105, 'alu', FRAME, True, 6); R((-.14, RR, ZR), (.14, RR, ZR), .016, 'nut', ARM)

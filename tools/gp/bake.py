@@ -22,19 +22,37 @@ for k, (m, studs) in skins.items():
     m = join([m, m.mirror()]); m.at['bone'] = np.tile([FRAME, FRAME, 0.], (len(m.v), 1)); P.append(m)
     if studs: add('trim', studs, FRAME, True)
 paint = GB.pictures(join(P)); paint.fa = {}; paint.at['ci'] = np.round(paint.at['ci']); G['paint'].append(paint)
-cov = cached('covers' + 'F' * FAST, FB, lambda: GB.covers(FAST)); add('carbon', cov['hug'], ARM, True); add('carbon', cov['guard'], LEG, True); add('carbon', cov['panel'], FRAME, True); add('trim', dye(cov['pad'], 'foam'), FRAME, True); add('trim', cached('screws', FB, GB.screws), FRAME, True)
+cov = cached('covers' + 'F' * FAST, FB, lambda: GB.covers(FAST)); add('carbon', cov['hug'], ARM, True); add('carbon', cov['guard'], LEG, True); add('carbon', cov['side'], LEG, True); add('carbon', cov['panel'], FRAME, True); add('trim', dye(cov['pad'], 'foam'), FRAME, True); add('trim', dye(cov['cush'], 'foam'), FRAME, True); add('trim', cached('screws', FB, GB.screws), FRAME, True)
 for i, (wall, floor) in enumerate(cached('ducts', FB, GB.ducts)): add('trim', dye(wall, 'interior'), FRAME, True); add('trim', dye(floor, 'hole' if i == 0 else 'interior'), FRAME, True)
 scr, top, foot = cached('bubble', FB, GB.screen); add('clear', scr, FRAME); e = sweep(top, ring(.0015, 4)); e.at['uv'] = np.tile([0., .25], (len(e.v), 1)); add('clear', e, FRAME); add('trim', dye(sweep(foot, ring(.0021, 4)), 'rubber'), FRAME); add('trim', join([BD.quick(foot[i] + (0, .0085, .002), scr.n.reshape(len(foot), -1, 3)[i, 1], .0048) for i in (5, 12, 24, 31)]), FRAME)
 q = np.array([(-1, -1), (1, -1), (1, 1), (-1, 1.)]); M_ = frame(GM.LAMP + GM.LN * .034, z=GM.LN, y=(0, 1, 0)); add('clear', Mesh(np.c_[q * .17, np.zeros(4)], [[0, 1, 2], [0, 2, 3]], np.tile([0, 0, 1.], (4, 1)), uv=q + (0, 3)).xf(M_), FRAME)      # glow of the rain light in the wet air
 # ------------------------------------------------------------------ mechanical parts
-for n in ('fork', 'controls', 'frame_', 'engine', 'radiator', 'exhaust', 'rear', 'rearsets'):
+for n in ('fork', 'controls', 'frame_', 'hoses', 'engine', 'radiator', 'exhaust', 'rear', 'rearsets'):
     for g, m, b, two in cached(n, FM, getattr(GM, n)): add(g, m, b, two)
 for g, m, b, two in cached('fittings', FB + FM, GM.fittings): add(g, m, b, two)
 for f in (True, False):
     w, s = (WF, SF) if f else (WR, SR); add('tyre', ME.tyre(f, 64), w); spk, brl = cached(f'rim{int(f)}', FM, lambda: GM.rim(f)); add('trim', spk, s); add('trim', brl, w); bl = GM.rim_blur(f); bl.at['uv'] = np.c_[bl.at.pop('cov'), np.ones(len(bl.v))]; add('clear', bl, w)
-    for m, gl in zip(ME.disc(f), (1. if f else 3., 0.)): add('trim', m, w, f, glow=gl)
+    for m, gl in zip(GM.disc_front() if f else ME.disc(f), (1. if f else 3., 0.)): add('trim', m, w, f, glow=gl)
 M = {k: join(v) for k, v in G.items() if v}; [setattr(m, 'fa', {}) for m in M.values()]; say('parts', {k: m.tris for k, m in M.items()}, 'total', sum(m.tris for m in M.values()))
-if '--stats' in sys.argv: print({k: 2 * m.tris for k, (m, s) in skins.items()}, {k: 2 * m.tris for k, m in cov.items()}, {n: sum(m.tris * (1 + two) for g, m, b, two in cached(n, FM, getattr(GM, n))) for n in ('fork', 'controls', 'frame_', 'engine', 'radiator', 'exhaust', 'rear', 'rearsets')}, {f'rim{int(f)}': sum(m.tris for m in GM.rim(f)) for f in (True, False)})
+if '--stats' in sys.argv: print({k: 2 * m.tris for k, (m, s) in skins.items()}, {k: 2 * m.tris for k, m in cov.items()}, {n: sum(m.tris * (1 + two) for g, m, b, two in cached(n, FM, getattr(GM, n))) for n in ('fork', 'controls', 'frame_', 'hoses', 'engine', 'radiator', 'exhaust', 'rear', 'rearsets')}, {f'rim{int(f)}': sum(m.tris for m in GM.rim(f)) for f in (True, False)})
+# ------------------------------------------------------------------ faces nobody can ever see: no ray leaves them, judged only by what is fixed to the frame (fork, wheels and arm move)
+@geo.njit(parallel=True, cache=False)
+def _open(P, N, tri, idx, bx, kid, nr):
+    out = np.zeros(P.shape[0], np.uint8)
+    for i in geo.prange(P.shape[0]):
+        n = N[i]; s = 1. if n[2] >= 0 else -1.; a = -1. / (s + n[2]); b = n[0] * n[1] * a; t1 = np.array([1 + s * n[0] * n[0] * a, s * b, -s * n[0]]); t2 = np.array([b, s + n[1] * n[1] * a, -n[1]]); d = np.empty(3); ph = (i * .6180339887) % 1. * 6.283185
+        for q in range(4):
+            c = (P[i, 0] + P[i, 1] + P[i, 2]) / 3; o = c + n * 4e-4 if q == 3 else c + (P[i, q] - c) * .86 + n * 4e-4
+            for k in range(nr):
+                u = (k + .5) / nr; r = math.sqrt(1 - (1 - u) ** 2); z = 1 - u; x = r * math.cos(k * 2.399963229728653 + ph + q); y = r * math.sin(k * 2.399963229728653 + ph + q)
+                for e in range(3): d[e] = t1[e] * x + t2[e] * y + n[e] * z
+                if not geo._hit(o, d, tri, idx, bx, kid, 1e-5, 3.): out[i] = 1; break
+            if out[i]: break
+    return out
+def cull(m, fixed, nr):
+    tri = np.concatenate([q.v[q.f][(q.at['bone'][q.f][:, :, :2] == FRAME).all((1, 2))] for q in fixed]); idx, bx, kid = geo._bvh(tri); k = np.nonzero((m.at['bone'][m.f][:, :, :2] == FRAME).all((1, 2)))[0]; T = np.ascontiguousarray(m.v[m.f[k]]); n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); n /= np.maximum(np.linalg.norm(n, axis=1), 1e-12)[:, None]
+    keep = np.ones(len(m.f), bool); keep[k] = _open(T, n, tri, idx, bx, kid, nr) > 0; u, i = np.unique(m.f[keep], return_inverse=True); q = Mesh(m.v[u], i.reshape(-1, 3), m.n[u]); q.at = {a: v[u] for a, v in m.at.items()}; q.fa = {}; return q
+if '--noao' not in sys.argv: M['trim'] = cull(M['trim'], [M[k] for k in ('paint', 'carbon', 'trim')], 90 if FAST else 220); say('without hidden faces', M['trim'].tris)
 # ------------------------------------------------------------------ ambient occlusion: the bind pose is the pose of rest
 AXLE = {WF: (RF, ZF), SF: (RF, ZF), WR: (RR, ZR), SR: (RR, ZR)}
 def shade(m, occ, rays):

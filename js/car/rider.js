@@ -72,12 +72,14 @@ function skin(ao) {
   const ins = (s, l) => l.reduce((r, [c, t]) => r.replace(`#include <${c}>`, `#include <${c}>\n${t}`), s); m.onBeforeCompile = s => { s.vertexShader = ins(s.vertexShader, vs); s.fragmentShader = ins(s.fragmentShader, fs); }; m.customProgramCacheKey = () => 'rider'; return m;
 }
 
+const RED = [.52, .0045, .0065], SUITS = { // other colours for the slots of the baked palette (linear); the fourth value is the kind of the material and stays; the last slot is the number on the hump, white on white here
+  gp: p => p.map((c, i) => [...({ 0: RED, 1: RED, 3: [.005, .005, .006], 6: RED, 11: RED, 12: [.79, .82, .86], 16: RED, 17: [.005, .005, .006], 21: [.004, .0044, .0056], 22: [.004, .0044, .0056], 23: [.7913, .82279, .86316] }[i] || c.slice(0, 3)), c[3]]) };
 const EYE = 7; // bones below this number are hidden from the rider's own eyes
 /** state (all fields optional): lean (rad, right positive), hang (-1..1, right positive), tuck (0 upright for braking .. 1 flat on the tank), foot (0..1 left foot on the ground), headYaw (right positive), headRoll,
  *  hideHead (eye view: only arms, hands and legs are drawn), brake, throttle, steer. grips = [left, right] Matrix4 of the bars after steering: origin in the middle of the grip, x along the bar to the right, y up, z back. */
-export async function createRider({ lod = 0 } = {}) {
+export async function createRider({ lod = 0, suit = '' } = {}) {
   const group = new THREE.Group(); group.name = 'rider'; const skel = new THREE.Skeleton(Array.from({ length: NB }, () => new THREE.Bone())); skel.computeBoneTexture(); const mats = skel.boneMatrices; skel.update = () => { };
-  const info = await loadPack(new URL(`../../assets/car/rider${lod ? 1 : 0}.bin`, import.meta.url)), g = toGeometry(info, 'rider', info.palette), ao = aoRamp(), mat0 = skin(ao), trash = [g, ao, mat0], own = new THREE.SkinnedMesh(g, mat0);
+  const info = await loadPack(new URL(`../../assets/car/rider${lod ? 1 : 0}.bin`, import.meta.url)), g = toGeometry(info, 'rider', SUITS[suit]?.(info.palette) || info.palette), ao = aoRamp(), mat0 = skin(ao), trash = [g, ao, mat0], own = new THREE.SkinnedMesh(g, mat0);
   // eye view: what hangs on trunk, shoulders, neck and head (bones 0 to 6) stands at the end of the index and is left out; the shadow keeps the whole figure, so the proxy has its own range on the same buffers
   const ix = g.index.array, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, trunkish = v => { let w = 0; for (let i = 0; i < 4; i++) if (si.getComponent(v, i) < EYE) w += sw.getComponent(v, i); return w > .02; }, off = Uint8Array.from({ length: si.count }, (_, v) => trunkish(v)), late = []; let seen = 0;
   for (let i = 0; i < ix.length; i += 3) if (off[ix[i]] | off[ix[i + 1]] | off[ix[i + 2]]) late.push(ix[i], ix[i + 1], ix[i + 2]); else { ix[seen++] = ix[i]; ix[seen++] = ix[i + 1]; ix[seen++] = ix[i + 2]; } ix.set(late, seen);

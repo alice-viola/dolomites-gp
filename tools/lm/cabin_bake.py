@@ -65,7 +65,7 @@ if __name__ == '__main__':
             m.at = {k: m.at[k] for k in keep[g]}
         M[g] = weld(join(ms)); P, _ = posed(M[g]); occ.append(Mesh(P, M[g].f, M[g].n))
     say('geometry', sum(m.tris for m in M.values()))
-    for g, m in M.items(): P, N = posed(m); a = ao(P, N, occ, 48 if FAST else 224); m.at['ao'] = np.clip(np.asarray(a).reshape(-1, 1), 0, 1) ** .85
+    for g, m in M.items(): P, N = posed(m); a = ao(P, N, occ, 48 if FAST else 224); m.at['ao'] = .08 + .92 * np.clip(np.asarray(a).reshape(-1, 1), 0, 1) ** .62      # lifted: light that is thrown about inside the cabin
     say('shadows'); r = lambda v: [round(float(x), 5) for x in np.ravel(v)]
     H = dict(palette=C.PALETTE, slots=list(C.SLOTS), metal=C.METAL, sheet=dict(size=C.SIZE, per=C.PER, cell=C.CELL, sw=C.SW, reg=C.REG), rig=dict(swc=r(C.SWC), swt=C.D.SWT * C.RAD, rim=C.RIM, grip=C.GRIP, head=r(C.HEAD), sho=r(C.SHO), l=[C.L1, C.L2], pole=r(C.POLE), wrist=r(C.WRIST), pivot=r(C.PIVOT), knob=C.KNOB, tilt=C.TILT, x0=C.X0, lcd=r(C.LCD.T), panel=r(C.PANEL.T), eye=r(C.EYE)))
     raw, gz = pack.write(OUT + '.tmp', [(g, M[g]) for g in ('trim', 'carbon', 'cloth', 'helmet')], H); os.replace(OUT + '.tmp', OUT)

@@ -2,7 +2,7 @@
 """Bakes the race bike: python3 tools/bike/bake.py [--fast]   ->  assets/car/bike0.bin (hero), bike1.bin (ghost)"""
 import os, sys, time, hashlib, pickle, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, os.path.join(HERE, '../car')]; OUT = os.environ.get('BIKE_OUT', os.path.join(HERE, '../../assets/car'))
-import body as BD, mech as ME, pack, trim, geo
+import body as BD, mech as ME, fittings as CP, pack, trim, geo
 from mech import *
 from wheels import bone
 FAST = '--fast' in sys.argv; CACHE = os.environ.get('CAR_CACHE', os.path.join(tempfile.gettempdir(), 'bike-bake')); os.makedirs(CACHE, exist_ok=True); T0 = time.time(); say = lambda *a: print('%6.1fs' % (time.time() - T0), *a, flush=True)
@@ -10,7 +10,7 @@ def cached(key, files, fn):
     h = hashlib.sha1((key + ''.join(open(p).read() for p in files)).encode()).hexdigest()[:16]; p = f'{CACHE}/{key}-{h}.pkl'
     if os.path.exists(p): return pickle.load(open(p, 'rb'))
     r = fn(); [os.remove(f'{CACHE}/{f}') for f in os.listdir(CACHE) if f.startswith(key + '-')]; pickle.dump(r, open(p, 'wb')); say(key); return r
-FB, FM = [HERE + '/body.py', HERE + '/../car/geo.py', HERE + '/../car/livery.py'], [HERE + '/mech.py', HERE + '/body.py', HERE + '/../car/geo.py']
+FB, FM = [HERE + '/body.py', HERE + '/../car/geo.py', HERE + '/../car/livery.py'], [HERE + '/mech.py', HERE + '/../car/geo.py']
 G = {k: [] for k in ('paint', 'carbon', 'trim', 'tyre', 'screen', 'clear')}
 def add(group, m, bn, both=False, **at):
     w = m.at.get('w'); a, b = bn if isinstance(bn, tuple) else (bn, bn)
@@ -21,18 +21,21 @@ skins = cached('skins' + 'F' * FAST, FB, lambda: BD.build(FAST)); P = []
 for k, (m, studs) in skins.items():
     m = join([m, m.mirror()]); m.at['bone'] = np.tile([LEG if k == 'guard' else FRAME, LEG if k == 'guard' else FRAME, 0.], (len(m.v), 1)); P.append(m)
     if studs: add('trim', studs, FRAME, True)
-paint = join(P); paint = BD.pictures(paint); paint.fa = {}; G['paint'].append(paint)
-hug, pad = cached('hug' + 'F' * FAST, FB, lambda: (BD.shell(BD.HUG, (-.012, .20, .30), (.12, .66, .80), .0034, BD.K_HUG, 5e-4), sdf_mesh(BD.PAD, BD.TAB, (-.012, .80, .15), (.16, .94, .50), .0032, err=4e-4, maxlen=.05, sym=True))); add('carbon', hug, ARM, True); add('trim', dye(pad, 'foam'), FRAME, True)
-scr, edge = cached('bubble', FB, BD.screen); scr.at['uv'] = np.tile([0., 0.], (len(scr.v), 1)); add('clear', scr, FRAME); e = sweep(edge, ring(.0014, 5)); e.at['uv'] = np.tile([0., .25], (len(e.v), 1)); add('clear', e, FRAME)
+paint = join(P); paint = BD.pictures(paint); paint.fa = {}; paint.at['ci'] = np.round(paint.at['ci']); G['paint'].append(paint)
+cov = cached('covers' + 'F' * FAST, FB, lambda: BD.covers(FAST)); add('carbon', cov['hug'], ARM, True); add('trim', dye(cov['pad'], 'foam'), FRAME, True); add('trim', dye(cov['rframe'], 'satin'), FRAME, True); add('trim', cached('screws', FB, BD.screws), FRAME, True)
+wall, floor = cached('slot', FB, lambda: BD.pocket(BD.COWL, (.02, .73, -.80), (.17, .84, -.56), BD.O_SLOT, .024)); add('trim', dye(wall, 'interior'), FRAME, True); floor.at['uv'] = region('mesh', np.stack([(floor.v[:, 0] - .02) / .14, (floor.v[:, 1] - .73) / .11], 1)); add('trim', floor, FRAME, True)      # air ducts beside the number
+scr, top, foot = cached('bubble', FB, BD.screen); add('clear', scr, FRAME); e = sweep(top, ring(.0015, 4)); e.at['uv'] = np.tile([0., .25], (len(e.v), 1)); add('clear', e, FRAME); add('trim', dye(sweep(foot, ring(.0021, 4)), 'rubber'), FRAME); add('trim', join([BD.quick(foot[i] + (0, .0075, .003), scr.n.reshape(len(foot), -1, 3)[i, 1], .0048) for i in (4, 11, 25, 32)]), FRAME)
+q = np.array([(-1, -1), (1, -1), (1, 1), (-1, 1.)]); M_ = frame(CP.LAMP + CP.LN * .034, z=CP.LN, y=(0, 1, 0)); add('clear', Mesh(np.c_[q * .19, np.zeros(4)], [[0, 1, 2], [0, 2, 3]], np.tile([0, 0, 1.], (4, 1)), uv=q + (0, 3)).xf(M_), FRAME)      # glow of the rain light in the wet air
 # ------------------------------------------------------------------ mechanical parts
-for n in ('fork', 'controls', 'frame_', 'engine', 'radiator', 'exhaust', 'rear', 'rearsets', 'dash'):
+for n in ('fork', 'controls', 'frame_', 'engine', 'radiator', 'exhaust', 'rear', 'rearsets'):
     for g, m, b, two in cached(n, FM, getattr(ME, n)): add(g, m, b, two)
+for g, m, b, two in cached('fittings', FB + FM + [HERE + '/fittings.py'], CP.parts): add(g, m, b, two)
 for f in (True, False):
     w, s = (WF, SF) if f else (WR, SR); add('tyre', ME.tyre(f, 64), w); spk, brl = cached(f'rim{int(f)}', FM, lambda: ME.rim(f)); add('trim', spk, s); add('trim', brl, w); bl = ME.rim_blur(f); bl.at['uv'] = np.c_[bl.at.pop('cov'), np.ones(len(bl.v))]; add('clear', bl, w)
     for m, gl in zip(ME.disc(f), (1. if f else 3., 0.)): add('trim', m, w, f, glow=gl)
 M = {k: join(v) for k, v in G.items() if v}; [setattr(m, 'fa', {}) for m in M.values()]; say('parts', {k: m.tris for k, m in M.items()}, 'total', sum(m.tris for m in M.values()))
 if '--stats' in sys.argv:
-    for k, (m, s) in skins.items(): print(k, 2 * m.tris, 'inner', 2 * int((m.fa['part'] == 9).sum()))
+    print({k: 2 * m.tris for k, (m, s) in skins.items()})
 # ------------------------------------------------------------------ ambient occlusion: the bind pose is the pose of rest
 AXLE = {WF: (RF, ZF), SF: (RF, ZF), WR: (RR, ZR), SR: (RR, ZR)}
 def shade(m, occ, rays):
@@ -64,7 +67,7 @@ save('bike0.bin', M, KEEP, palette=[v[0] for v in BD.SLOT.values()], metal=[v[1]
 # ------------------------------------------------------------------ ghost
 import ghost as GH
 H = []
-for m, b, two in GH.build(skins) + [(GH.less(pad, 'foam', 3e-3), FRAME, True), (GH.less(hug, 'carbonblack', 3e-3), ARM, True)]:
+for m, b, two in GH.build(skins, cov, scr, floor.v.mean(0)):
     for x in (m, m.mirror()) if two else (m,): x.at = dict(ci=x.at['ci']); x.fa = {}; H.append(bone(x, b))
 g = join(H); g.fa = dict(part=np.zeros(len(g.f), np.int64)); g = BD.pictures(join([boxmark(g)])) if False else g; g.at['uv'] = np.tile([.9999, .0001], (len(g.v), 1)); g.at['pl'] = np.array([m[1] for m in GH.MATS])[g.at['ci'][:, 0].astype(int)][:, None]; g.fa = {}; g.at['ao'] = shade(g, [g], 48 if FAST else 192)[:, None]
 save('bike1.bin', dict(bike=g), KEEP, palette=[m[0] for m in GH.MATS], metal=[m[2] for m in GH.MATS], decals=CL.ATLAS)

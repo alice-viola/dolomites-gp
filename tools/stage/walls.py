@@ -1,0 +1,9 @@
+"""Keeps a retaining wall only where the measured ground really rises like a wall (.8 m or more within .75 m); a bank of grass stays a bank -> data/rovereto/retain.npz, assets/rovereto/retain.bin. Run after ground.py. On the streets shared with the lap nothing changes."""
+import sys, json, os, shutil, numpy as np; sys.path[:0] = ['tools', 'tools/stage']; import grid; from grid import D, X0, Z0; from scipy import ndimage as nd
+T = np.load(D + 'track.npz'); p, nr, bl, br = [T[k] for k in ('p', 'nr', 'bl', 'br')]; n = len(p); DT = grid.arr('dtm', np.uint16, .5); join = json.load(open('assets/rovereto/track.json'))['join'][0]; all_ = D + 'retain_all.npz'
+if not os.path.exists(all_) or os.path.getmtime(D + 'terrain_stamp' if os.path.exists(D + 'terrain_stamp') else all_) > os.path.getmtime(all_): shutil.copy(D + 'retain.npz', all_)
+R = np.load(all_); e = np.arange(-.5, 4.1, .25); out = {}
+for k, sd, b in (('l', -1, bl), ('r', 1, br)):
+    X = p[:, None] + nr[:, None] * sd * (b[:, None] + e)[..., None]; h = np.asarray(DT[np.clip(((X[..., 1] - Z0) * 2).astype(int), 0, DT.shape[0] - 1), np.clip(((X[..., 0] - X0) * 2).astype(int), 0, DT.shape[1] - 1)]) / 100.; rise = nd.median_filter((h[:, 3:] - h[:, :-3]).max(1), 9, mode='nearest'); on = nd.binary_opening(nd.binary_closing(rise > .8, np.ones(11)), np.ones(9)) & (R[k] > 0); v = R[k].copy(); d = nd.distance_transform_edt(np.r_[0, on, 0])[1:-1]; w = np.where(on, np.minimum(v, .45 + (d - 1) * .45), 0) # the ends run down to the ground
+    w[join:] = v[join:]; out[k] = w.astype(np.float32); g = np.flatnonzero(w[:join] > 0); g = np.split(g, np.flatnonzero(np.diff(g) > 1) + 1) if len(g) else []; print('left' if sd < 0 else 'right', int((v[:join] > 0).sum()), 'm ->', int((w[:join] > 0).sum()), 'm:', [(int(q[0]), int(q[-1]), round(float(w[q].max()), 1)) for q in g])
+np.savez(D + 'retain.npz', **out); np.c_[out['l'], out['r']].astype('<f4').tofile('assets/rovereto/retain.bin')

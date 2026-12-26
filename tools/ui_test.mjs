@@ -2,6 +2,7 @@
 // WEATHER=0 (sunny) or 2 (rainy night) runs the attack and free tests in that weather, GAME=https://... tests the game at another address
 import { spawn } from 'node:child_process'; import { readFileSync } from 'node:fs';
 const U = process.env.GAME || 'http://localhost:8791/', W = ['--size', '1100x700', '--timeout', process.env.LIMIT || '90', '--wait', 'window.ready'];
+console.log('testing ' + U);
 const lib = `window.T = (n, ok, x = '') => (ok ? 'PASS ' : 'FAIL ') + n + (x === '' ? '' : ' [' + x + ']'); window.C = async (n, f, x) => { const t0 = performance.now(); while (!f() && performance.now() - t0 < 10000) await new Promise(r => setTimeout(r, 50)); return T(n, f(), x()); }; window.sel = () => game.items[game.sel][0]; window.val = n => game.items.find(i => i[0] === n)[1]; window.near = s => Math.abs(game.T.delta(s, game.car.s)) < 12; 1`;
 // each key waits until the game has read it, each check waits up to 10 s for its condition: a busy computer makes the test slower, not wrong
 const c = (n, e, x = "''") => `eval:await C(${JSON.stringify(n)}, () => ${e}, () => ${x})`, key = (...k) => k.flatMap(x => ['key:' + x, 'eval:await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))), 1']), wait = s => `sleep:${s * 1000}`, D = 'ArrowDown', E = 'Enter', R = 'ArrowRight';

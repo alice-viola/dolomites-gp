@@ -1,25 +1,31 @@
 // Lighting library shared by every material: patches three's chunks once, adds global uniforms to adopted materials.
 import * as THREE from 'three';
-import { SKY_MAP } from './sky.js';
+import { SKY_MAP } from './sky.js'; import { ROAD } from '../world/place.js';
 const V3 = (x = 0, y = 0, z = 0) => ({ value: new THREE.Vector3(x, y, z) }), V4 = () => ({ value: new THREE.Vector4() }), T = () => ({ value: null }), M4 = () => ({ value: new THREE.Matrix4() });
+// The light maps of the lap are one square. The long road has them in blocks of 512 m, packed into one picture: tvUV gives the place of a point in it, below zero = no map there.
+// at = uniform with the corner of the first block: uBlk for the shaders of adopted materials, uBlkW where positions count from the real origin
+export const MAPUV = (at = 'uBlk') => ROAD ? `uniform sampler2D tBlk; uniform vec4 ${at}, uCell; vec4 tvBlk(vec2 p,out vec2 f){ vec2 q=(p-${at}.xy)*.001953125,c=floor(q); f=q-c; return c.x<0.||c.y<0.||c.x>=${at}.z||c.y>=${at}.w?vec4(0.):floor(texelFetch(tBlk,ivec2(c),0)*255.+.5); } vec2 tvUV(vec2 p){ vec2 f; vec4 b=tvBlk(p,f); return b.a<.5?vec2(-1.):(b.xy*uCell.x+uCell.y+f*uCell.z)*uCell.w; }` : 'vec2 tvUV(vec2 p){ return (p-uLM.xy)*uLM.z; }';
 export const G = { // global uniforms (same objects in every material)
   uSun: V3(0, 1, 0), uSunCol: V3(), uSH: { value: Array.from({ length: 9 }, () => new THREE.Vector3()) }, uBounce: V3(), uFog0: V3(), uFog1: V3(), uFogB: V3(), uTime: { value: 0 }, uFrame: { value: 0 },
   uShadow: T(), uSM: { value: [new THREE.Matrix4(), new THREE.Matrix4()] }, uSMk: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uLA: T(), uLG: T(), uWallB: V3(), uWallA: V3(), uGndS: V3(), uGndA: V3(), uCubeP: V3(), uLM: V4(), uEnv: T(), uCarEnv: T(), uAO: T(), uPrevVP: M4(), uCarRe: M4(), uRes: V4(), uWind: V3(1, 0, .4), uEnvMips: { value: 6 },
   uWet: V4(), uNight: V4(), tNL: T(), // night: x on, y light in the windows, z neon, w headlights
+  uOrg: V3(), uCamR: V3(), tBlk: T(), uBlk: V4(), uBlkW: V4(), uCell: V4(), // long road: shaders count from uOrg, a point near the camera, because 18 km from the origin a number has steps of 2 mm. uCamR = camera seen from there
   uVP: M4(), uCarInv: M4(), uCarV: { value: 0 }, uFlow: { value: 0 }, tRC: T(), tRB: T(), tRZ: T(), // weather: x wetness, y rain, z lamps lit, w projection scale. Last frame's picture (sharp, soft) and distances for mirrored images
 };
 export const LIB = /* glsl */`
 #ifndef TV_LIB
 #define TV_LIB
 precision highp sampler2DShadow; precision highp samplerCube; precision highp sampler2DArray;
-uniform vec3 uSun, uSunCol, uSH[9], uBounce, uWallB, uWallA, uGndS, uGndA, uCubeP, uFog0, uFog1, uFogB; uniform float uTime, uFrame, uEnvMips; uniform sampler2DShadow uShadow; uniform mat4 uSM[2], uPrevVP, uCarRe; uniform vec4 uSMk[2], uLM, uRes; uniform sampler2D uLA, uAO; uniform sampler2DArray uLG; uniform samplerCube uEnv, uCarEnv; uniform vec4 uWet,uNight; uniform sampler2D tNL; uniform mat4 uCarInv;
+uniform vec3 uSun, uSunCol, uSH[9], uBounce, uWallB, uWallA, uGndS, uGndA, uCubeP, uFog0, uFog1, uFogB; uniform float uTime, uFrame, uEnvMips; uniform sampler2DShadow uShadow; uniform mat4 uSM[2], uPrevVP, uCarRe; uniform vec4 uSMk[2], uLM, uRes; uniform sampler2D uLA, uAO; uniform sampler2DArray uLG; uniform samplerCube uEnv, uCarEnv; uniform vec4 uWet,uNight; uniform sampler2D tNL; uniform mat4 uCarInv; uniform vec3 uOrg, uCamR;
+#define cameraPosition uCamR
+${MAPUV()}
 float tvIGN(vec2 p){ p+=5.588238*mod(uFrame,16.); return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
 vec3 tvSH(vec3 n){ vec3 r=uSH[0]*.886227+uSH[1]*1.023328*n.y+uSH[2]*1.023328*n.z+uSH[3]*1.023328*n.x+uSH[4]*.858086*n.x*n.y+uSH[5]*.858086*n.y*n.z+uSH[6]*(.743125*n.z*n.z-.247708)+uSH[7]*.858086*n.x*n.z+uSH[8]*.429043*(n.x*n.x-n.y*n.y); return max(r,vec3(0.)); }
 float tvPCF(int c,vec3 q,float r){ float a=tvIGN(gl_FragCoord.xy)*6.2831853; mat2 R=mat2(cos(a),sin(a),-sin(a),cos(a)); vec2 k=vec2(uSMk[c].x*.5,uSMk[c].x)*r; q.x=(q.x+float(c))*.5; float s=0.; 
   s+=texture(uShadow,vec3(q.xy+R*vec2(.0,.38)*k,q.z)); s+=texture(uShadow,vec3(q.xy+R*vec2(-.66,-.22)*k,q.z)); s+=texture(uShadow,vec3(q.xy+R*vec2(.80,-.30)*k,q.z)); s+=texture(uShadow,vec3(q.xy+R*vec2(.10,-.95)*k,q.z)); s+=texture(uShadow,vec3(q.xy+R*vec2(-.35,.90)*k,q.z)); return s*.2; }
 struct TvEnv { float sun, vis, tun, lit, h; vec4 b, s; };   // sun visibility, sky visibility, tunnel factor, nearby sunlit share, height above ground; light bounced from walls and open sky towards +x -x +z -z
 float tvDir4(vec4 v,vec3 n){ vec2 q=n.xz*n.xz; return ((n.x>0.?v.x:v.y)*q.x+(n.z>0.?v.z:v.w)*q.y)/max(q.x+q.y,1e-4); }
-TvEnv tvEnvAt(vec3 w,vec3 N){ TvEnv e; vec2 uv=(w.xz-uLM.xy)*uLM.z; vec4 a=textureLod(uLA,uv+(N.xz*1.6+uSun.xz*1.2)*uLM.z,0.); e.h=w.y-textureLod(uLA,uv+N.xz*uLM.z*.8,0.).z; e.lit=a.w; e.tun=smoothstep(-1.3,-3.2,e.h); vec2 uw=uv+N.xz*2.1*uLM.z; vec4 v=textureLod(uLG,vec3(uw,0.),0.); float h=max(e.h,0.); e.vis=h<5.?mix(v.x,v.y,clamp((h-.5)/4.5,0.,1.)):h<12.?mix(v.y,v.z,(h-5.)/7.):mix(v.z,v.w,clamp((h-12.)/13.,0.,1.)); e.vis*=1.-e.tun;
+TvEnv tvEnvAt(vec3 w,vec3 N){ TvEnv e; vec2 uv=tvUV(w.xz); vec4 a=textureLod(uLA,uv+(N.xz*1.6+uSun.xz*1.2)*uLM.z,0.); e.h=w.y-textureLod(uLA,uv+N.xz*uLM.z*.8,0.).z; e.lit=a.w; e.tun=smoothstep(-1.3,-3.2,e.h); vec2 uw=uv+N.xz*2.1*uLM.z; vec4 v=textureLod(uLG,vec3(uw,0.),0.); float h=max(e.h,0.); e.vis=h<5.?mix(v.x,v.y,clamp((h-.5)/4.5,0.,1.)):h<12.?mix(v.y,v.z,(h-5.)/7.):mix(v.z,v.w,clamp((h-12.)/13.,0.,1.)); e.vis*=1.-e.tun;
   float hk=clamp((h-2.)/8.,0.,1.); e.b=mix(textureLod(uLG,vec3(uw,1.),0.),textureLod(uLG,vec3(uw,3.),0.),hk); e.s=mix(textureLod(uLG,vec3(uw,2.),0.),textureLod(uLG,vec3(uw,4.),0.),hk); float hh=smoothstep(11.,28.,h); e.s=mix(e.s,vec4(1.),hh*.7); e.b*=1.-.6*hh;
   float far=smoothstep(-.6-a.y,.6+a.y,w.y+max(0.,N.y)*.3-a.x+.25)*(1.-e.tun); bool inside=uv.x>0.&&uv.y>0.&&uv.x<1.&&uv.y<1.; if(!inside){ far=1.; e.vis=1.; e.tun=0.; e.lit=.8; e.h=5.; e.b=vec4(.06); e.s=vec4(.92); }
   float NoL=dot(N,uSun); vec3 o=w+N*mix(.02,.16,clamp(1.-NoL,0.,1.))*vec3(1.); vec4 q0=uSM[0]*vec4(w+N*mix(.012,.05,clamp(1.-NoL,0.,1.)),1.), q1=uSM[1]*vec4(o,1.); vec2 b0=abs(q0.xy-.5), b1=abs(q1.xy-.5); float m1=max(b1.x,b1.y), m0=max(b0.x,b0.y); e.sun=far;
@@ -40,7 +46,7 @@ vec2 wH2(vec2 p){ vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); q+=dot(q,q.
 float wN(vec2 p){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f); return mix(mix(wH(i),wH(i+vec2(1,0)),f.x),mix(wH(i+vec2(0,1)),wH(i+vec2(1,1)),f.x),f.y); }
 vec3 wPal(float i){ return i<.5?vec3(1.,.60,.27):i<1.5?vec3(.06,.80,1.):i<2.5?vec3(1.,.07,.55):i<3.5?vec3(.40,.15,1.):i<4.5?vec3(1.,.36,.03):i<5.5?vec3(.18,1.,.38):i<6.5?vec3(1.,.05,.07):vec3(.70,.86,1.); }
 // colours of a quarter of the city, as in night.js
-vec3 wZone(vec2 p){ int k=int(min(5.,floor(wH(floor(p/260.))*6.))); return k==0?vec3(1.,2.,7.):k==1?vec3(2.,1.,4.):k==2?vec3(3.,2.,1.):k==3?vec3(4.,2.,3.):k==4?vec3(1.,3.,5.):vec3(2.,4.,7.); }
+vec3 wZone(vec2 p){ p+=uOrg.xz; int k=int(min(5.,floor(wH(floor(p/260.))*6.))); return k==0?vec3(1.,2.,7.):k==1?vec3(2.,1.,4.):k==2?vec3(3.,2.,1.):k==3?vec3(4.,2.,3.):k==4?vec3(1.,3.,5.):vec3(2.,4.,7.); }
 #ifdef TV_WET
 uniform mat4 uVP; uniform sampler2D tRC,tRB,tRZ;
 // rings of falling drops: slope of the water surface. p in metres, k = how much is still visible at this distance
@@ -89,7 +95,7 @@ float wUp=smoothstep(-.05,.75,tvN.y), wK=uWet.x*(1.-tvE.tun)*(.30+.70*max(wUp,sm
 }
 #endif
 if(uNight.x>0.){ // light of lamps and neon signs from the map; a little in front of the surface, so sides that face the light are brighter
-float nh_=max(tvE.h,0.); vec3 nl_=textureLod(tNL,(tvW.xz+tvN.xz*2.6-uLM.xy)*uLM.z,0.).rgb*(1.-tvE.tun)*exp(-nh_*nh_*.0045)*(.60+.40*abs(tvN.y));
+float nh_=max(tvE.h,0.); vec3 nl_=textureLod(tNL,tvUV(tvW.xz+tvN.xz*2.6),0.).rgb*(1.-tvE.tun)*exp(-nh_*nh_*.0045)*(.60+.40*abs(tvN.y));
 #ifdef TV_CAR
 if(uNight.w>0.){ vec3 cp_=(uCarInv*vec4(tvW,1.)).xyz; float px_=fwidth(cp_.y)+fwidth(cp_.x)*.3, w_=.008+px_*.5; vec3 cy_=vec3(.05,.75,1.),mg_=vec3(1.,.06,.60); float a_=smoothstep(w_,0.,abs(cp_.y-.062))*step(.50,abs(cp_.x))*smoothstep(1.35,1.25,abs(cp_.z-.05)); totalEmissiveRadiance+=mix(cy_,mg_,smoothstep(-1.,1.2,cp_.z))*a_*7.*min(1.,.016/(px_+.008)); }
 #endif

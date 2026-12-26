@@ -107,7 +107,7 @@ export function facadeMaterial(renderer) {
   if(isTrim<.5){ float a1=sNoise(m*vec2(.55,.7)+seed*3.1), dmp=sNoise(vec2(m.x*1.1+seed,1.))*.55+.15, str=sNoise(vec2(m.x*9.+seed,m.y*.35)); float old_=st==0?1.:st==5?.8:st==1?.55:st==2?.6:.35;
     tint*=1.+.07*old_*smoothstep(.60,.66,a1)-.06*old_*smoothstep(.36,.30,a1); tint*=1.-old_*.26*smoothstep(dmp+.35,dmp-.1,up)*(.6+.4*str); tint*=1.-old_*.16*smoothstep(.52,.85,str)*smoothstep(2.6,.2,H-m.y); if(ok&&kind==0.&&p.y<-hf.y&&abs(p.x)<hf.x+.12) tint*=1.-old_*.20*smoothstep(.35,.8,sNoise(vec2(m.x*16.,m.y*.5+seed)))*smoothstep(-hf.y-1.5,-hf.y-.05,p.y);
     if(st<4&&(n<.5||m.y<bl)&&lay!=${S.brick}.) lay=s1<.5?${S.plasterOld}.:${S.plaster}.; }
-  Surf sf; if(isTrim<1.5){ sf=surfTex(tuv,lay,sdx,sdy); float big=sNoise(wp.xz*.31+wp.y*.23)*.6+sNoise(vec2(m.x*.9,m.y*.25)+seed)*.4; diffuseColor.rgb=tint*sf.c*(.86+.28*big); dN=normalize(vec3(sf.n.xy+dN.xy,sf.n.z)); occ*=sf.ao; if(rgh<0.) rgh=clamp(sf.r+.05,.05,1.); }
+  Surf sf; if(isTrim<1.5){ sf=surfTex(tuv,lay,sdx,sdy); float big=sNoise((wp.xz+uOrg.xz)*.31+wp.y*.23)*.6+sNoise(vec2(m.x*.9,m.y*.25)+seed)*.4; diffuseColor.rgb=tint*sf.c*(.86+.28*big); dN=normalize(vec3(sf.n.xy+dN.xy,sf.n.z)); occ*=sf.ao; if(rgh<0.) rgh=clamp(sf.r+.05,.05,1.); }
   occ*=mix(.62,1.,smoothstep(-.1,1.1,up));
   if(uNight.x>.5&&st!=5){ // neon tubes: along the roof, above the shops, up the corners and around shop windows, with their glow on the wall
     vec3 zn=wZone(wp.xz-fN.xz*2.); float n1=hs(vec2(seed,41.)),n2=hs(vec2(seed,43.)),n3=hs(vec2(seed,47.)); vec3 c1=wPal(n2<.6?zn.x:zn.y), c2=wPal(n3<.55?zn.y:zn.x), c3=wPal(n1<.5?zn.x:zn.z), e=vec3(0.); float up_e=smoothstep(2.6,3.4,up);

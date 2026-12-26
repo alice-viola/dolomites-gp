@@ -1,4 +1,5 @@
 // Reads the game's data files. The big ones (.bin, .bc1) also exist packed (.gz, made by tools/pack.sh), about half the size: the public page takes those, localhost takes the plain ones that the tools write.
+import { ROAD, own } from './place.js';
 const LOCAL = globalThis.location?.hostname === 'localhost', early = new Map(), open = new Map(), redo = new Set(), wait = ms => new Promise(r => setTimeout(r, ms));
 export const bytes = { got: 0, need: 0, get again() { return redo.size; } }; // for the loading bar: bytes of the big files, and files that are being asked for again
 export const loading = () => open.size; // files under way
@@ -29,7 +30,8 @@ export async function get(...urls) {
     }
   } finally { open.delete(key); redo.delete(key); }
 }
-const names = u => { const a = at(u).href; return !/\.(bin|bc1)$/.test(u) ? [a] : LOCAL ? [a, a + '.gz'] : [a + '.gz', a]; };
+const names = u => { const a = at(own(u)).href; return !/\.(bin|bc1)$/.test(u) ? [a] : LOCAL ? [a, a + '.gz'] : [a + '.gz', a]; };
 /** Starts all big downloads together: the bar knows the whole size, and the later ones arrive while the first are being built. */
-export function loadEarly() { for (const f of ['ground_albedo.bc1', 'ground_class.bin', 'city.bin', 'terrain.bin', 'track.bin', 'line.bin', 'retain.bin', 'trees.bin', 'people.bin', 'water.bin', 'far0.bin', 'far0.bc1', 'far0_n.bin', 'far1.bin', 'far1.bc1', 'far1_n.bin', 'acoustic.bin', 'rival.bin']) { const p = get(...names('assets/' + f)); p.catch(() => { }); early.set('assets/' + f, p); } }
+const BIG = ['ground_albedo.bc1', 'ground_class.bin', 'city.bin', 'terrain.bin', 'track.bin', 'line.bin', 'retain.bin', 'trees.bin', 'people.bin', 'water.bin', ...ROAD ? ['mid.bin', 'mid.bc1', 'mid_photo.bc1', 'mid_n.bin'] : ['far0.bin', 'far0.bc1', 'far0_n.bin'], 'far1.bin', 'far1.bc1', 'far1_n.bin', 'acoustic.bin', 'rival.bin'];
+export function loadEarly() { for (const f of BIG) { const p = get(...names('assets/' + f)); p.catch(() => { }); early.set('assets/' + f, p); } }
 export const load = (u, k = 'json') => { const p = early.get(u) || get(...names(u)); early.delete(u); return k === 'json' ? p.then(b => JSON.parse(new TextDecoder().decode(b))) : p; };

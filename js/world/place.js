@@ -5,7 +5,7 @@ export const RACES = [
   { id: 'lap', key: 'trento-v10', name: 'Trento lap', km: '13.5 km', about: 'through the city and up to Povo', best: 'Best lap', auto: { car: 283.690, lm: 315.286, bike: 380.104, gp: 363.190 } },
   { id: 'rovereto', key: 'rovereto-trento', name: 'Rovereto → Trento', km: '26 km', about: 'down the valley past Castel Beseno', best: 'Best time', auto: { car: 382.957, lm: 410.823, bike: 519.773, gp: 472.535 } },
   { id: 'garda', key: 'gardesana-torbole', name: 'Gardesana → Torbole', km: '10.7 km', about: 'cliffs and galleries above the lake', best: 'Best time', auto: { car: 143.143, lm: 164.436, bike: 216.431, gp: 200.237 } },
-  { id: 'polsa', key: 'chizzola-polsa', name: 'Chizzola → Polsa', km: '15.5 km', about: 'hairpins up to 1,300 m on Monte Baldo', best: 'Best time', auto: { car: 391.522, lm: 438.364, bike: 526.955, gp: 509.832 } }];
+  { id: 'polsa', key: 'chizzola-polsa', name: 'Chizzola → Polsa', km: '15.5 km', about: 'hairpins up Monte Baldo', best: 'Best time', auto: { car: 391.522, lm: 438.364, bike: 526.955, gp: 509.832 } }];
 export const TRACK = RACES.some(r => r.id === asked) ? asked : 'lap', ROAD = TRACK !== 'lap', GARDA = TRACK === 'garda', POLSA = TRACK === 'polsa', CLIFF = GARDA || POLSA; // ROAD: one way, from a start to a finish. CLIFF: the ground model knows how steep the real rock is
 // files that each race has for itself; the cars, leaves and so on are shared
 const OWN = /^assets\/(track|line|retain|terrain|ground_class|ground_albedo|blocks|props|city|landmarks|trees|street|vines|rail|over|water|far|far0|far1|far0_n|far1_n|mid|mid_n|mid_photo|acoustic|cams|rival|rival_lm|rival_bike|rival_gp|sails)\./;

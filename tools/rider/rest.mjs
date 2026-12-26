@@ -1,0 +1,8 @@
+// Runs the pose part of js/car/rider.js without a browser. node tools/rider/rest.mjs  -> JSON with the frames of the rest pose (16 numbers per bone, by columns) and the bone numbers
+//   --pts '{"tuck":1}'  prints the joints of a pose instead
+import { readFileSync } from 'node:fs'; import { fileURLToPath } from 'node:url';
+const src = process.env.RIDER || fileURLToPath(new URL('../../js/car/rider.js', import.meta.url)), t = readFileSync(src, 'utf8'), a = t.indexOf('// <pose>'), b = t.indexOf('// </pose>');
+const M = await import('data:text/javascript,' + encodeURIComponent(t.slice(a, b) + '\nexport { solve, F, point };')); M.solve({}, null, true);
+if (process.argv[2] === '--pts') { const P = []; for (const s of process.argv.slice(3)) { const st = JSON.parse(s); M.solve(st, null, false); const o = n => [0, 1, 2].map(i => +M.F[n * 16 + 12 + i].toFixed(3)), B = M.B, q = [0, 0, 0], end = (n, x, y, z) => [...M.point(q, n, x, y, z)].map(v => +v.toFixed(3));
+  console.log(s); console.log('  hips', o(0), 'spine', o(1), 'chest', o(2), 'C7', o(3), 'head', o(4), 'helmet', end(4, 0, .06, -.015)); for (const k of [0, 1]) { const ang = (u, l) => Math.round(180 - Math.acos(Math.max(-1, Math.min(1, [0, 1, 2].reduce((r, i) => r + M.F[u * 16 + 4 + i] * M.F[l * 16 + 4 + i], 0)))) * 180 / Math.PI); console.log(k ? '  right' : '  left ', 'shoulder', o(B.ua[k]), 'elbow', o(B.el[k]), ang(B.ua[k], B.fa[k]) + '°', 'wrist', end(B.fa[k], 0, .26, 0), 'hand', o(B.ha[k]), '| hip', o(B.th[k]), 'knee', o(B.kn[k]), ang(B.th[k], B.sh[k]) + '°', 'ankle', o(B.fo[k]), 'shank end', end(B.sh[k], 0, .42, 0)); } } }
+else console.log(JSON.stringify({ B: M.B, NB: M.NB, LEN: M.LEN, F: [...M.F] }));

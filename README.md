@@ -1,6 +1,6 @@
 # TrentinoGP
 
-A 2000s Formula 1 car with a V10 engine on real roads in Trentino. One game, three races: a closed 13.5 km lap through the streets of Trento, 26 km one way from Rovereto to Trento, and 10.7 km along Lake Garda to Torbole.
+A 2000s Formula 1 car with a V10 engine, or a 600 cc racing motorbike, on real roads in Trentino. One game, three races: a closed 13.5 km lap through the streets of Trento, 26 km one way from Rovereto to Trento, and 10.7 km along Lake Garda to Torbole.
 It runs in the browser: three.js, no build step.
 
 **Play: https://alice-viola.github.io/trento-v10/**
@@ -20,14 +20,18 @@ Open http://localhost:8791 in Chrome or Safari and click once (the browser start
 | Race | Road |
 |---|---|
 | Trento lap | 13.5 km, closed: Piazza Duomo, Buonconsiglio castle, up to Povo and back along the river |
-| Rovereto → Trento | 26 km, one way: Corso Bettini in Rovereto, Volano, Calliano, the SS12 and the bypass along the Adige, finish in Piazza Duomo. The autopilot needs 6:23 |
-| Gardesana → Torbole | 10.7 km, one way: the SS45bis from the border with Lombardy, tunnels and galleries above the lake, Riva del Garda, under Monte Brione, finish on the lakeside in Torbole. The autopilot needs 2:23 |
+| Rovereto → Trento | 26 km, one way: Corso Bettini in Rovereto, Volano, Calliano, the SS12 and the bypass along the Adige, finish in Piazza Duomo. The autopilot needs 6:23 in the car, 8:40 on the motorbike |
+| Gardesana → Torbole | 10.7 km, one way: the SS45bis from the border with Lombardy, tunnels and galleries above the lake, Riva del Garda, under Monte Brione, finish on the lakeside in Torbole. The autopilot needs 2:23 in the car, 3:36 on the motorbike |
 
 | Mode | What it does |
 |---|---|
 | Time attack | Standing start, three sectors, best lap saved, ghost car of your best lap (or of the autopilot) |
 | Free drive | The whole lap or road without a clock; keys 1–9 jump to nine places |
 | Watch a lap (a run) | The autopilot drives, TV cameras follow |
+
+**Vehicle** in the main menu changes between the F1 car and the motorbike. Each has its own best times and its own ghost. The address also accepts `?vehicle=bike`.
+
+The motorbike has the figures of a real racing 600: four cylinders, 119 hp, 193 kg, 0–200 km/h in 9.7 s, 200 to 60 km/h in 126 m, about 260 km/h. ← → decide how far it leans, and the lean makes the turn. The game holds it upright, because keys cannot do that, but it never steers: without a key it goes straight on. With traction control off the front wheel comes up.
 
 **Car** in the main and pause menu: eight cars of one V10-era shape (4.63 m long, 1.80 m wide, wheelbase 3.10 m), each with its own livery and a slightly different engine (936 to 965 hp, a little more pull at low or at high revs). Over a lap they are within a tenth of a second. The address also accepts `?car=trento`; the names are in `js/car/cars.js`.
 
@@ -50,13 +54,13 @@ Open http://localhost:8791 in Chrome or Safari and click once (the browser start
 
 The game adjusts its sharpness by itself: lower when pictures come late (other programs running, or a hot computer), full again about a minute after that. If it is still not smooth: Options → Quality → Fast.
 
-The car helps with grip, brakes and wheelspin. It never steers for the driver.
+Car and motorbike help with grip, brakes and wheelspin. They never steer for the driver.
 
 ## What is real and what is invented
 
 - **Real:** the streets, the height of the ground, the outline and height of 7,670 buildings, the position of 39,000 trees, the mountains, the river.
 - **Modelled by hand:** 31 landmarks such as the cathedral, Torre Civica, Neptune fountain, Buonconsiglio castle, Torre Vanga, Santa Maria Maggiore. Many window layouts and façade details are guesses.
-- **Invented:** 124 of the street poles near the lap, ordinary façades, shops, parked cars, spectators, advertising, the eight racing teams. No real sponsors are used.
+- **Invented:** 124 of the street poles near the lap, ordinary façades, shops, parked cars, spectators, advertising, the eight racing teams, the motorbike "Paganella 600" and its rider. No real makers or sponsors are used.
 - **Rovereto → Trento:** real are the road, the heights of ground and mountains, 11,500 houses, 62,000 trees, the rows of the vineyards and orchards, the bridges, the speed limits. Castel Beseno is built from the province's laser scan, Castel Pietra and the dome of the MART by hand from measured corners. Façades, people, parked cars, stands and 490 street poles are invented.
 - **Gardesana → Torbole:** real are the road with its tunnels and open galleries, the cliffs and heights, the shore, about 1,700 houses, 31,000 trees and the rows of the vineyards. Façades, people, parked cars, stands, the 74 windsurfers and the 18 boats are invented. The province's scans end at the border with Lombardy; behind it the ground has the colours of the satellite picture.
 - **The lap** follows the requested route, with the normal road between Trento and Povo. That makes it 13.5 km.
@@ -74,10 +78,14 @@ node tools/timing_test.mjs
 ```
 
 ```bash
+node tools/bike_test.mjs
+```
+
+```bash
 node tools/audio/check.mjs
 ```
 
-`ui_test` drives the menus and modes of all three races with real key presses (`node tools/ui_test.mjs road` only the road from Rovereto, `lake` only the lake road), `timing_test` checks the lap clock and writes the autopilot's ghost lap, `audio/check` measures the engine sound (clicks, loudness, the V10 chord of engine orders 2.5, 5, 7.5 and 10, speed); it runs its parts side by side, one part alone is `node tools/audio/check.mjs tune`.
+`ui_test` drives the menus and modes of all three races with real key presses (`node tools/ui_test.mjs road` only the road from Rovereto, `lake` only the lake road), `timing_test` checks the lap clock and writes the autopilot's ghost lap, `bike_test` measures the motorbike (acceleration, brakes, lean, no turn without a key), rides the race with the autopilot and with a simulated player with keys, and writes its ghost (`TRACK=rovereto` or `TRACK=garda` for the other two; `node tools/bike_test.mjs .93 nowrite` only checks), `audio/check` measures the engine sound (clicks, loudness, the V10 chord of engine orders 2.5, 5, 7.5 and 10, the orders 2, 4 and 6 of the four-cylinder, the change between both engines, speed); it runs its parts side by side, one part alone is `node tools/audio/check.mjs tune`.
 
 `WEATHER=0` or `WEATHER=2` before `ui_test` runs its driving tests in sun or at night. `LIMIT=150` gives a slow or hot computer more seconds. `GAME=https://alice-viola.github.io/trento-v10/` tests the public page.
 
@@ -97,9 +105,9 @@ The public page updates one or two minutes after the push. Only the packed files
 
 | Folder | Content |
 |---|---|
-| `js/game` | Car physics, input, cameras, timing, ghost, display |
-| `js/car` | The car: `model.js`, `cars.js` (names and engines), `liveries.js` (colours, words and numbers of each car; all share one mesh) |
-| `js/audio` | Engine and rain sound, computed live, no recordings: `engine-dsp.js` (cylinders, valves, pipes), `voice-dsp.js` (what an overloaded microphone on the car records of it), `mixer-dsp.js` (views, street, limiter) |
+| `js/game` | Physics of the car (`physics.js`) and of the motorbike (`bike.js`), input, cameras, timing, ghost, display |
+| `js/car` | The car: `model.js`, `cars.js` (names and engines), `liveries.js` (colours, words and numbers of each car; all share one mesh). The motorbike: `bike.js`, `rider.js` (moves with lean, brakes and speed) |
+| `js/audio` | Engine and rain sound, computed live, no recordings: `engines.js` (the figures of the V10 and of the four-cylinder), `engine-dsp.js` (cylinders, valves, pipes), `voice-dsp.js` (what an overloaded microphone on the car records of it), `mixer-dsp.js` (views, street, limiter) |
 | `js/gfx` | Light, shadows, sky, reflections, sharpening, surfaces; `rain.js` (falling rain, splashes, glow around lamps), `night.js` (map of all coloured lights) |
 | `js/world` | City, landmarks, trees, people, parked cars; `neon.js` (signs, light strips, holograms, flying traffic) |
 | `assets` | Finished data the game loads |

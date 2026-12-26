@@ -1,11 +1,11 @@
 # TrentinoGP
 
-A 2000s Formula 1 car with a V10 engine on real roads: a closed 13.5 km lap through the streets of Trento, or 26 km one way from Rovereto to Trento.
+A 2000s Formula 1 car with a V10 engine on real roads in Trentino. One game, three races: a closed 13.5 km lap through the streets of Trento, 26 km one way from Rovereto to Trento, and 10.7 km along Lake Garda to Torbole.
 It runs in the browser: three.js, no build step.
 
 **Play: https://alice-viola.github.io/trento-v10/**
 
-It needs a computer with a keyboard or a gamepad, and a current Chrome, Edge or Safari. The first visit loads about 63 MB for the lap and 87 MB for the road from Rovereto.
+It needs a computer with a keyboard or a gamepad, and a current Chrome, Edge or Safari. The first visit loads about 63 MB for the lap, 87 MB for the road from Rovereto and 48 MB for the lake road; each race loads only when it is chosen.
 
 ## Run it locally
 
@@ -15,12 +15,13 @@ python3 serve.py
 
 Open http://localhost:8791 in Chrome or Safari and click once (the browser starts sound only after a click).
 
-**Race** in the main menu changes between the two; the address also accepts `?track=rovereto`. Each race keeps its own best time and ghost.
+**Race** in the main menu opens the list of the three; the address also accepts `?track=rovereto` and `?track=garda`. Each race keeps its own best time and ghost.
 
 | Race | Road |
 |---|---|
 | Trento lap | 13.5 km, closed: Piazza Duomo, Buonconsiglio castle, up to Povo and back along the river |
 | Rovereto → Trento | 26 km, one way: Corso Bettini in Rovereto, Volano, Calliano, the SS12 and the bypass along the Adige, finish in Piazza Duomo. The autopilot needs 6:23 |
+| Gardesana → Torbole | 10.7 km, one way: the SS45bis from the border with Lombardy, tunnels and galleries above the lake, Riva del Garda, under Monte Brione, finish on the lakeside in Torbole. The autopilot needs 2:23 |
 
 | Mode | What it does |
 |---|---|
@@ -56,7 +57,8 @@ The car helps with grip, brakes and wheelspin. It never steers for the driver.
 - **Real:** the streets, the height of the ground, the outline and height of 7,670 buildings, the position of 39,000 trees, the mountains, the river.
 - **Modelled by hand:** 31 landmarks such as the cathedral, Torre Civica, Neptune fountain, Buonconsiglio castle, Torre Vanga, Santa Maria Maggiore. Many window layouts and façade details are guesses.
 - **Invented:** 124 of the street poles near the lap, ordinary façades, shops, parked cars, spectators, advertising, the eight racing teams. No real sponsors are used.
-- **Rovereto → Trento:** real are the road, the heights of ground and mountains, 11,500 houses, 63,000 trees, the rows of the vineyards and orchards, the bridges, the speed limits. Castel Beseno is built from the province's laser scan, Castel Pietra and the dome of the MART by hand from measured corners. Façades, people, parked cars, stands and 490 street poles are invented.
+- **Rovereto → Trento:** real are the road, the heights of ground and mountains, 11,500 houses, 62,000 trees, the rows of the vineyards and orchards, the bridges, the speed limits. Castel Beseno is built from the province's laser scan, Castel Pietra and the dome of the MART by hand from measured corners. Façades, people, parked cars, stands and 490 street poles are invented.
+- **Gardesana → Torbole:** real are the road with its tunnels and open galleries, the cliffs and heights, the shore, about 1,700 houses, 31,000 trees and the rows of the vineyards. Façades, people, parked cars, stands, the 74 windsurfers and the 18 boats are invented. The province's scans end at the border with Lombardy; behind it the ground has the colours of the satellite picture.
 - **The lap** follows the requested route, with the normal road between Trento and Povo. That makes it 13.5 km.
 
 ## Tests
@@ -75,7 +77,7 @@ node tools/timing_test.mjs
 node tools/audio/check.mjs
 ```
 
-`ui_test` drives the menus and modes of both races with real key presses (`node tools/ui_test.mjs road` only the road from Rovereto), `timing_test` checks the lap clock and writes the autopilot's ghost lap, `audio/check` measures the engine sound (clicks, loudness, the V10 chord of engine orders 2.5, 5, 7.5 and 10, speed); it runs its parts side by side, one part alone is `node tools/audio/check.mjs tune`.
+`ui_test` drives the menus and modes of all three races with real key presses (`node tools/ui_test.mjs road` only the road from Rovereto, `lake` only the lake road), `timing_test` checks the lap clock and writes the autopilot's ghost lap, `audio/check` measures the engine sound (clicks, loudness, the V10 chord of engine orders 2.5, 5, 7.5 and 10, speed); it runs its parts side by side, one part alone is `node tools/audio/check.mjs tune`.
 
 `WEATHER=0` or `WEATHER=2` before `ui_test` runs its driving tests in sun or at night. `LIMIT=150` gives a slow or hot computer more seconds. `GAME=https://alice-viola.github.io/trento-v10/` tests the public page.
 
@@ -114,6 +116,8 @@ To rebuild `assets` from the source data, run in this order:
 6. `build_cams`, with the server running: it looks at the car through 1,248 possible TV cameras in the real scene and keeps the best 75
 
 The road from Rovereto to Trento has its own scripts in `tools/stage`, its own source data (`raw/rovereto`, `data/rovereto`) and its own files in `assets/rovereto`. Order: `route`, `line`, `shift`, `line`, `profile`, `ground`, `walls`, `valley`, `castle_get`, `castles`, `ground_tex`, `raceline`, `marks`, `city`, `rural`, `rows`, `trees`, `street`, `over`, `acoustic`, `cams`; after them `python3 tools/stage/inside.py` checks that no house, tree, car, person or stand is between the barriers, and `TRACK=rovereto node tools/stage/run.mjs .93` drives the whole road, checks clock, walls and finish, and writes the ghost. When `track.json` is written again, run `rural` again.
+
+The lake road works the same way: scripts in `tools/garda`, source data in `raw/garda` and `data/garda`, files in `assets/garda`. Order: `get`, `merge`, `lake`, `line`, `shift`, `line`, `profile`, `ground`, `valley`, `ground_tex`, `raceline`, `marks`, `city`, `rural`, `trees`, `rows`, `street`, `cams`, `acoustic`, `sails`; after them `python3 tools/stage/inside.py assets/garda/ data/garda/` and `TRACK=garda node tools/garda/run.mjs .93`. Its heights count from 65 m above the sea, those of the other two from 190 m.
 
 Two scripts to leave alone:
 

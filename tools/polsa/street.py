@@ -143,7 +143,7 @@ flags = [[i, j] for i in list(range(24, START + 330, 14)) + list(range(8000, 826
 ads = []
 for a, m, b, sg, kmh in LI['corners']:
     j = 0 if sg > 0 else 1; s0, s1 = m - 6, min(m + 44, b + 22)
-    if m < SH and kmh * 3.6 < 235 and not view[j, max(0, s0):s1].any() and not kind[max(0, s0):s1].any(): ads.append([int(s0), int(s1), j])
+    if s0 > 4 and s1 < n - 4 and m < SH and kmh * 3.6 < 235 and not view[j, max(0, s0):s1].any() and not kind[max(0, s0):s1].any(): ads.append([int(s0), int(s1), j])
 for a in range(260, SH - 300, 330):
     j = (a // 330) % 2
     if not kind[a:a + 36].any() and not rural[j, a:a + 36].any() and not view[j, a:a + 36].any() and all(abs(a - q[0]) > 90 for q in ads): ads.append([a, a + 36, j])

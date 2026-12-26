@@ -1,6 +1,6 @@
 // Assembles the whole scene: loads the baked data, builds meshes, shadow proxies and the light map.
 import * as THREE from 'three';
-import { adopt, G } from '../gfx/lib.js'; import { surfaceMaterial } from '../gfx/surface.js'; import { loadTerrain, cutTunnels, X0, Z0, SIZE } from './terrain.js'; import { loadCity, facadeDepth } from './facade.js'; import { Track } from './track.js'; import { heightMat, depthMat } from './height.js'; import { buildRoad } from './road.js'; import { buildTrees } from './trees.js'; import { buildFar } from './far.js'; import { buildProps } from './props.js'; import { buildExtras } from './extras.js'; import { buildDetails } from './details.js'; import { buildNeon } from './neon.js'; import { load } from './files.js'; import { ROAD, GARDA } from './place.js'; // vines.js only for the long road, see below
+import { adopt, G } from '../gfx/lib.js'; import { surfaceMaterial } from '../gfx/surface.js'; import { loadTerrain, cutTunnels, X0, Z0, SIZE } from './terrain.js'; import { loadCity, facadeDepth } from './facade.js'; import { Track } from './track.js'; import { heightMat, depthMat } from './height.js'; import { buildRoad } from './road.js'; import { buildTrees } from './trees.js'; import { buildFar } from './far.js'; import { buildProps } from './props.js'; import { buildExtras } from './extras.js'; import { buildDetails } from './details.js'; import { buildNeon } from './neon.js'; import { load } from './files.js'; import { ROAD, GARDA, CLIFF } from './place.js'; // vines.js only for the long road, see below
 export { load };
 export async function buildWorld(P, { onProgress = () => { } } = {}) {
   const r = P.r, W = { P }, S = P.scene, SH = P.shadow, [tb, tj] = await Promise.all([load('assets/track.bin', 'arrayBuffer'), load('assets/track.json')]); W.track = new Track(tb, tj);
@@ -37,7 +37,7 @@ function tunnelLight(T) {
 }
 // hand-made buildings: full model near the camera, simple one far away and for shadows
 async function landmarks(P, W, load) {
-  if (GARDA) return W.sets = {}, []; // Trento's buildings are 30 km away
+  if (CLIFF) return W.sets = {}, []; // Trento's buildings are 30 km away
   const out = [], sets = await Promise.all(['centro', 'castello', ...(ROAD ? ['valle'] : [])].map(n => import(`./landmarks/${n}.js`).catch(e => { console.warn('Landmark set missing: ' + n, e); return null; }))); W.sets = { centro: sets[0], castello: sets[1] };
   if (sets[2]) await sets[2].prepare(load); for (const m of sets) { if (!m) continue; const hi = m.build({ lod: 0 }), lo = new Map(m.build({ lod: 1 }).map(l => [l.name, l])); for (const h of hi) { const g = h.geometry, l = lo.get(h.name) || h, mk = q => { const o = new THREE.Mesh(q, W.surf2); o.matrixAutoUpdate = false; o.layers.enable(1); P.scene.add(o); return o; }; g.computeBoundingSphere(); l.geometry.computeBoundingSphere(); const high = mk(g), low = mk(l.geometry); high.layers.disable(1); if (h.extra) { adopt(h.extra.material); h.extra.matrixAutoUpdate = false; h.extra.updateMatrixWorld(); P.scene.add(h.extra); } W.proxy(low, depthMat, 2); out.push({ name: h.name, high, low, extra: h.extra, at: g.boundingSphere.center, r: g.boundingSphere.radius }); } }
   return out;

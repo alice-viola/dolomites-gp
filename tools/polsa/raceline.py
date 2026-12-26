@@ -4,6 +4,7 @@ D, O = 'data/polsa/', 'assets/polsa/'; T = np.load(D + 'track.npz'); p, nr, y, c
 # minimum curvature inside the track limits; both ends are free
 D2 = sp.diags([1, -2, 1], [0, 1, 2], shape=(n - 2, n), format='csr'); D1 = sp.diags([-1, 1], [0, 1], shape=(n - 1, n), format='csr'); I = sp.identity(n, format='csr')
 room = lambda b, w: np.where(b - w > .7, .75, 1.02); lo = np.minimum(-(wl - room(bl, wl)), -.2); hi = np.maximum(wr - room(br, wr), .2)
+tight = nd.gaussian_filter1d(nd.maximum_filter1d(np.clip((np.abs(kap) - 1 / 14) / (1 / 9 - 1 / 14), 0, 1), 15) * .65, 4); lo = np.where(kap < 0, np.minimum(lo + tight, -.2), lo); hi = np.where(kap > 0, np.maximum(hi - tight, .2), hi) # the car cuts a hairpin by up to 0.9 m
 # in a hairpin the points of the inner side lie closer together: the bend is measured on the line itself, five times over, not on the middle of the road
 x = np.zeros(n); z = np.zeros(n)
 for again in range(6):

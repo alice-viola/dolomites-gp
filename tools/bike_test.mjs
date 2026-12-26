@@ -1,5 +1,5 @@
-// The motorbike: its figures on a flat road, a run of its autopilot on one of the three races, the times, and a player with keys. The run becomes the ghost to beat.
-// [TRACK=rovereto|garda] node tools/bike_test.mjs [skill] [nowrite]
+// The motorbike: its figures on a flat road, a run of its autopilot on one of the four races, the times, and a player with keys. The run becomes the ghost to beat.
+// [TRACK=rovereto|garda|polsa] node tools/bike_test.mjs [skill] [nowrite]
 import { readFileSync, writeFileSync } from 'node:fs'; import { Track } from '../js/world/track.js'; import { Bike, BikePilot } from '../js/game/bike.js'; import { Timing, fmt } from '../js/game/timing.js'; import { RACE, ROAD, TRACK } from '../js/world/place.js';
 const A = new URL('../assets/' + (ROAD ? TRACK + '/' : ''), import.meta.url), ab = f => { const b = readFileSync(new URL(f, A)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); }, js = f => JSON.parse(readFileSync(new URL(f, A))), dt = 1 / 60, deg = 180 / Math.PI, skill = +(process.argv[2] ?? .93);
 const T = new Track(ab('track.bin'), js('track.json')), n = T.n, L = new Float32Array(ab('line.bin')); T.line = { d: new Float32Array(n + 1), v: new Float32Array(n + 1) }; for (let i = 0; i <= n; i++) { const j = T.ix(i) * 4; T.line.d[i] = L[j]; T.line.v[i] = L[j + 1]; } T.start = T.meta.start ?? 70; if (T.open) T.finish = T.meta.finish; T.kerb = { h: [new Float32Array(n + 1), new Float32Array(n + 1)] }; for (const [a, b, sd] of js('line.json').kerbs) T.kerb.h[sd].fill(1, a, b);

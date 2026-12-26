@@ -6,11 +6,11 @@ export const own = u => ROAD ? u.replace(OWN, 'assets/rovereto/$1.') : u;
 // the texts and places of a race. places: keys 1-9 of the free drive; cameras: speed cameras, [metre, limit]; marks: ends of the first two sectors
 const lapZone = s => s < 1300 || s > 11900 || s >= 9190 && s < 10500 ? 2 : s < 2350 || s >= 10500 ? 1 : 0;
 export const RACE = ROAD ? {
-  key: 'rovereto-trento', name: 'Rovereto → Trento', km: '26 km', tag: '26 km on the real road from Rovereto to Trento', all: 'The whole road, no clock', demo: 'AUTOPILOT', load: 'the valley', jump: 'keys 1–9 jump along the road', watch: 'Watch a run', best: 'Best time', one: 'run', marks: [8800, 17500], map: [150, 400], duomo: 25863,
+  key: 'rovereto-trento', name: 'Rovereto → Trento', km: '26 km', other: 'the Trento lap, 13.5 km', tag: '26 km on the real road from Rovereto to Trento', all: 'The whole road, no clock', demo: 'AUTOPILOT', load: 'the valley', jump: 'keys 1–9 jump along the road', watch: 'Watch a run', best: 'Best time', one: 'run', marks: [8800, 17500], map: [150, 400], duomo: 25863,
   // how much neon a rainy night shows: 2 centre, 1 town, 0 country. From 21,600 on it is the lap's own road, 12,345 m further on
   zone: s => s > 21600 ? lapZone(s - 12345) : s < 700 || s > 7480 && s < 8280 ? 2 : s < 5300 ? 1 : 0,
   places: [['Rovereto, Corso Bettini', 143], ['Volano', 3950], ['Castel Pietra', 6700], ['Calliano', 7600], ['Castel Beseno', 8600], ['Besenello', 10300], ['Mattarello', 15400], ['Bypass di Ravina', 20900], ['Via Sanseverino', 22785]], cameras: [[4300, 50], [7900, 50], [15300, 90], [22250, 50], [23765, 50]]
 } : {
-  key: 'trento-v10', name: 'Trento lap', km: '13.5 km', tag: '13.5 km through the real streets of Trento', all: 'The whole lap, no clock', demo: 'AUTOPILOT LAP', load: 'the city', jump: 'keys 1–9 jump around the city', watch: 'Watch a lap', best: 'Best lap', one: 'lap', marks: [4613, 9270], map: [236, 236], duomo: 0, zone: lapZone,
+  key: 'trento-v10', name: 'Trento lap', km: '13.5 km', other: 'Rovereto → Trento, 26 km', tag: '13.5 km through the real streets of Trento', all: 'The whole lap, no clock', demo: 'AUTOPILOT LAP', load: 'the city', jump: 'keys 1–9 jump around the city', watch: 'Watch a lap', best: 'Best lap', one: 'lap', marks: [4613, 9270], map: [236, 236], duomo: 0, zone: lapZone,
   places: [['Piazza Duomo', 40], ['Castello del Buonconsiglio', 1090], ['Fersina gorge bridge', 2840], ['Povo', 4560], ['San Bartolameo', 7560], ['Gocciadoro', 8200], ['Corso Tre Novembre', 9160], ['Via Sanseverino', 10440], ['Ponte San Lorenzo', 11900]], cameras: [[1985, 50], [6640, 50], [9905, 50], [11420, 50]]
 };

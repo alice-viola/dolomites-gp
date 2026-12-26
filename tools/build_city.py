@@ -30,10 +30,24 @@ def push(r):
         q+=[(a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n) for k in range(n)]
     q=np.array(q); mv=0.
     for _ in range(2):
-        D,K=tree.query(q); d=((q-P[K])*NR[K]).sum(1); lim=np.where(d<0,bl[K]+np.where(RW['l'][K]>0,.75,.18),br[K]+np.where(RW['r'][K]>0,.75,.18)); al=np.abs(((q-P[K])*TT[K]).sum(1)); bad=(np.abs(d)<lim)&(al<2)
+        D,K=tree.query(q); d=((q-P[K])*NR[K]).sum(1); sg=np.sign(d+1e-9); near=D<12
+        if near.any() and np.ptp(sg[near])>0: sg[near]=1 if np.median(d[near])>0 else -1 # one house, one side: a corner over the middle line goes back, not across
+        lim=np.where(sg<0,bl[K]+np.where(RW['l'][K]>0,.75,.18),br[K]+np.where(RW['r'][K]>0,.75,.18)); al=np.abs(((q-P[K])*TT[K]).sum(1)); bad=(sg*d<lim)&(al<2)
         if not bad.any(): break
-        mv=max(mv,float((lim-np.abs(d))[bad].max())); q[bad]+=(NR[K]*(np.sign(d+1e-9)*(lim-np.abs(d)))[:,None])[bad]
-    return clean([tuple(p) for p in q],.25),mv
+        mv=max(mv,float((lim-sg*d)[bad].max())); q[bad]+=(NR[K]*(sg*(lim-sg*d))[:,None])[bad]
+    q=clean([tuple(p) for p in q],.25)
+    # a straight wall along a bend: its middle may reach over the barrier although both corners are behind it
+    for _ in range(3):
+        again=False
+        for i in range(len(q)):
+            j=(i+1)%len(q); a,b=np.array(q[i]),np.array(q[j]); L=math.dist(a,b)
+            if L<4: continue
+            m=a+(b-a)*np.linspace(0,1,int(L/1.5)+2)[:,None]; D,K=tree.query(m)
+            if D.min()>14: continue
+            d=((m-P[K])*NR[K]).sum(1); s=1 if np.median(d)>0 else -1; e=np.where(np.abs(((m-P[K])*TT[K]).sum(1))<2,(br[K] if s>0 else bl[K])+.05-s*d,-9); k=int(e.argmax())
+            if e[k]>.1: v=NR[K[k]]*s*float(e[k]); q[i]=tuple(a+v); q[j]=tuple(b+v); mv=max(mv,float(e[k])); again=True
+        if not again: break
+    return q,mv
 def one(b):
     try: return _one(b)
     except Exception as e: return ('err',b['id'],repr(e)[:120])

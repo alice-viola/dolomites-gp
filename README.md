@@ -113,7 +113,7 @@ To rebuild `assets` from the source data, run in this order:
 5. `build_street`, `build_acoustic`, then with the server running `node tools/build_poles.mjs` (street poles for the dark gaps) and `node tools/place_stands.mjs` (moves every grandstand behind the barrier)
 6. `build_cams`, with the server running: it looks at the car through 1,248 possible TV cameras in the real scene and keeps the best 75
 
-The road from Rovereto to Trento has its own scripts in `tools/stage`, its own source data (`raw/rovereto`, `data/rovereto`) and its own files in `assets/rovereto`. Order: `route`, `line`, `shift`, `line`, `profile`, `ground`, `walls`, `valley`, `castle_get`, `castles`, `ground_tex`, `raceline`, `marks`, `city`, `rural`, `rows`, `trees`, `street`, `over`, `acoustic`, `cams`; after them `TRACK=rovereto node tools/stage/run.mjs .93` drives the whole road, checks clock, walls and finish, and writes the ghost. When `track.json` is written again, run `rural` again.
+The road from Rovereto to Trento has its own scripts in `tools/stage`, its own source data (`raw/rovereto`, `data/rovereto`) and its own files in `assets/rovereto`. Order: `route`, `line`, `shift`, `line`, `profile`, `ground`, `walls`, `valley`, `castle_get`, `castles`, `ground_tex`, `raceline`, `marks`, `city`, `rural`, `rows`, `trees`, `street`, `over`, `acoustic`, `cams`; after them `python3 tools/stage/inside.py` checks that no house, tree, car, person or stand is between the barriers, and `TRACK=rovereto node tools/stage/run.mjs .93` drives the whole road, checks clock, walls and finish, and writes the ghost. When `track.json` is written again, run `rural` again.
 
 Two scripts to leave alone:
 

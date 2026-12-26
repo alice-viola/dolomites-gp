@@ -22,13 +22,13 @@ export function pack(s, out) {
 // One virtual microphone per view, see voice-dsp.js. ex: exhaust, far: level of the far bank (1 = both equal: pure order 5, lower = more of the 2.5 / 7.5 howl), lag: its extra path (ms), width: stereo,
 // corner/air: treble shelf (Hz, amount at full load), top: roll-off, form/pres: resonance of exhaust and airbox at 1480 and 3000 Hz (dB), weight: low shelf below 420 Hz (dB), refl: reflections of the bodywork, inn/inC: intake level and corner,
 // mech, clat, body: gears, valve train, chassis, roar: rumble of the jet, drive: overload of the microphone, off: how much quieter with the throttle closed (dB), gain: dB,
-// lf/hf: wind, wet: share of the street, along: distance to the car, car: tyres and impacts, out/pat: rain around the listener and its patter on helmet and bodywork.
+// shell: ring of expansion chambers, lf/hf: wind, wet: share of the street, along: distance to the car, car: tyres and impacts, out/pat: rain around the listener and its patter on helmet and bodywork.
 export const VIEWS = {
-  chase:     { ex: 1,  far: .26, lag: .10, width: .22, corner: 3400, air: 1.4, top: 17000, form: 1.5, pres: 6, weight: 2, refl: 0.34, inn: 0.2, inC: 4200, mech: 0.05, clat: 0.2, body: 0.1, roar: 0.1, drive: 8, off: 5, gain: 0, lf: .11, hf: .20, wet: 1,  along: 6,  car: 1,  out: 1, pat: 0 },
-  tcam:      { ex: 1,  far: 0.12, lag: .06, width: .20, corner: 3400, air: 1.4, top: 17000, form: 0, pres: 6, weight: 2, refl: 0.45, inn: 0.32,  inC: 6500, mech: 0.12, clat: 0.25, body: 0.14, roar: 0.12, drive: 8, off: 5, gain: .4, lf: .42, hf: .40, wet: .7, along: 3,  car: .7, out: .8, pat: .75 },
-  cockpit:   { ex: 1,  far: 0.15, lag: .05, width: .16, corner: 2300, air: 1.2, top: 12500, form: 0, pres: 5.5, weight: 2, refl: 0.45,  inn: .28,  inC: 5200, mech: 0.25, clat: 0.3, body: 0.18, roar: 0.08, drive: 7, off: 5, gain: -.6, lf: .80, hf: .30, wet: .45, along: 3, car: .8, out: .45, pat: 1 },
-  trackside: { ex: 1,  far: 0.45, lag: .05, width: 0,   corner: 3600, air: 1.6, top: 16000, form: 1, pres: 5, weight: 0, refl: 0.35, inn: 0.15, inC: 4200, mech: .05, clat: .20, body: .10, roar: 0.08, drive: 6, off: 5, gain: 1, lf: .10, hf: .30, wet: .8, along: 10, car: .8, out: 1, pat: 0 },
-  menu:      { ex: .8, far: 0.35,  lag: .10, width: .2,  corner: 1400, air: 0,  top: 4500,  form: 0, pres: 0, weight: 0, refl: 0.5, inn: .15, inC: 1200, mech: .03, clat: .20, body: .10, roar: 0.04, drive: 3, off: 4, gain: -3, lf: 0,  hf: 0,   wet: .9, along: 25, car: .4, out: 1, pat: 0 },
+  chase:     { ex: 1,  far: .26, lag: .10, width: .22, corner: 3400, air: 1.4, top: 17000, form: 1.5, pres: 6, weight: 2, refl: 0.34, inn: 0.2, inC: 4200, mech: 0.05, clat: 0.2, body: 0.1, roar: 0.1, drive: 8, off: 5, gain: 0, lf: .11, hf: .20, wet: 1,  along: 6,  car: 1,  out: 1, pat: 0, shell: .5 },
+  tcam:      { ex: 1,  far: 0.12, lag: .06, width: .20, corner: 3400, air: 1.4, top: 17000, form: 0, pres: 6, weight: 2, refl: 0.45, inn: 0.32,  inC: 6500, mech: 0.12, clat: 0.25, body: 0.14, roar: 0.12, drive: 8, off: 5, gain: .4, lf: .42, hf: .40, wet: .7, along: 3,  car: .7, out: .8, pat: .75, shell: .5 },
+  cockpit:   { ex: 1,  far: 0.15, lag: .05, width: .16, corner: 2300, air: 1.2, top: 12500, form: 0, pres: 5.5, weight: 2, refl: 0.45,  inn: .28,  inC: 5200, mech: 0.25, clat: 0.3, body: 0.18, roar: 0.08, drive: 7, off: 5, gain: -.6, lf: .80, hf: .30, wet: .45, along: 3, car: .8, out: .45, pat: 1, shell: .5 },
+  trackside: { ex: 1,  far: 0.45, lag: .05, width: 0,   corner: 3600, air: 1.6, top: 16000, form: 1, pres: 5, weight: 0, refl: 0.35, inn: 0.15, inC: 4200, mech: .05, clat: .20, body: .10, roar: 0.08, drive: 6, off: 5, gain: 1, lf: .10, hf: .30, wet: .8, along: 10, car: .8, out: 1, pat: 0, shell: .5 },
+  menu:      { ex: .8, far: 0.35,  lag: .10, width: .2,  corner: 1400, air: 0,  top: 4500,  form: 0, pres: 0, weight: 0, refl: 0.5, inn: .15, inC: 1200, mech: .03, clat: .20, body: .10, roar: 0.04, drive: 3, off: 4, gain: -3, lf: 0,  hf: 0,   wet: .9, along: 25, car: .4, out: 1, pat: 0, shell: .5 },
 };
 const VK = Object.keys(VIEWS.chase), V = Object.fromEntries(VK.map((k, i) => [k, i])), table = (name, spec) => Float64Array.from(VK, k => spec.views[name]?.[k] ?? VIEWS[name][k]), CH = 32;      // an engine may bring its own values for a view
 
@@ -72,9 +72,9 @@ export class GameSound {
     g = Number.isFinite(g) ? clamp(g, 0, 2) : 1; pan = Number.isFinite(pan) ? clamp(pan, -1, 1) : 0;
     const { shots: s, amb, eng, rng } = this, r = () => .85 + .3 * rng.uni();
     switch (name) {
-      case 'upshift': this.shiftT = .034; this.sinceUp = 0; s.hit('clunk', .7 * g, 0); break;
-      case 'downshift': this.sinceDown = 0; this.blipT = .1; s.hit('clunk', 1 * g, 0); this.pops = 3 + (rng.uni() * 4 | 0); break;
-      case 'backfire': eng.bang(rng.uni() < .5 ? 0 : 1, 2.2 * g * r()); eng.bang(rng.uni() < .5 ? 0 : 1, 1.2 * g * r()); s.hit('boom', .55 * g, pan); break;
+      case 'upshift': this.shiftT = this.spec.gap || .034; this.sinceUp = 0; s.hit('clunk', .7 * g, 0); break;
+      case 'downshift': this.sinceDown = 0; this.blipT = .1; s.hit('clunk', 1 * g, 0); this.pops = 3 + (rng.uni() * 4 | 0) + (this.spec.bangs || 0); break;
+      case 'backfire': eng.bang(rng.uni() < .5 ? 0 : 1, 2.2 * g * r()); eng.bang(rng.uni() < .5 ? 0 : 1, 1.2 * g * r()); s.hit('boom', .55 * g * (this.spec.boom || 1), pan); break;
       case 'wall': s.hit('wall', g * r(), pan); if (g > .6) s.hit('scrape', g * .5, pan); break;
       case 'scrape': case 'bottom': case 'kerbhit': s.hit(name, g * r(), pan); break;
       case 'land': s.hit('land', g * r(), pan); if (g > .7) s.hit('bottom', g * .5, pan); break;
@@ -136,7 +136,7 @@ export class GameSound {
     let cutAll = shift ? 1 : 0; if (cur[F.limiter] && !lost) { this.lim -= dt; if (this.lim < -.021 * (1 + .25 * this.limJ)) { this.limJ = rng.next(); this.lim = .03 * (1 + .25 * rng.next()); } } else { this.lim = .01; this.limJ = 0; }
     this.limD += ((cur[F.limiter] && this.lim < 0 ? 1 : 0) - this.limD) * (1 - Math.exp(-dt / .012));
     // traction control: whole cylinders are cut in patterns that hold for a few engine cycles, alternating between hard and soft about 20 times a second. That is the growling stutter.
-    const cut = lost || down ? 0 : cur[F.cut]; this.tcP += dt * (21 + 6 * this.tcJ_); if (this.tcP >= 1) { this.tcP -= 1; this.tcJ_ = rng.next(); } const limOn = cur[F.limiter] && !lost, tc = limOn ? (this.lim < 0 ? .5 : .1) : cut > .01 ? Math.round(spec.cuts * clamp(cut * (this.tcP < .5 ? 1.35 : .65) + .03)) / spec.cuts : 0; eng.soft = !!cur[F.limiter];
+    const cut = lost || down ? 0 : cur[F.cut]; this.tcP += dt * (21 + 6 * this.tcJ_); if (this.tcP >= 1) { this.tcP -= 1; this.tcJ_ = rng.next(); } const limOn = cur[F.limiter] && !lost, tc = limOn ? (this.lim < 0 ? .5 : .1) : cut > .01 ? Math.round(spec.cuts * clamp(cut * (this.tcP < .5 ? 1.35 : .65) + .03)) / spec.cuts : 0; eng.soft = !!cur[F.limiter]; if (spec.dry) eng.dry = spec.dry * (cur[F.gear] < 1 || lost ? 1 : 1 - cur[F.clutch]);
     const over = thr < .035 && rpm0 > spec.over; this.over += ((over ? 1 : 0) - this.over) * (1 - Math.exp(-dt / .012));
     const idle = smooth(spec.low[0], spec.low[1], rpm0), ft = Math.max(thr ** .85, (spec.rest[0] + spec.rest[1] * this.hunt) * idle, over ? .06 : .1); eng.fill += (ft - eng.fill) * (1 - Math.exp(-dt * Math.max(rpm0, 1500) / 26));
     eng.thr = Math.max(thr, .06 * idle); eng.load += (eng.fill - eng.load) * (1 - Math.exp(-dt / spec.lag)); eng.cut = tc; eng.cutAll = cutAll; eng.over = this.over;

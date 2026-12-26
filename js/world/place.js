@@ -2,12 +2,12 @@
 const asked = globalThis.location ? new URLSearchParams(location.search).get('track') : globalThis.process?.env?.TRACK;
 // auto: seconds of the autopilot with each type of vehicle, the same as in the rival files (tools/timing_test.mjs compares them)
 export const RACES = [
-  { id: 'lap', key: 'trento-v10', name: 'Trento lap', km: '13.5 km', about: 'through the city and up to Povo', best: 'Best lap', auto: { car: 283.690, bike: 380.104 } },
-  { id: 'rovereto', key: 'rovereto-trento', name: 'Rovereto → Trento', km: '26 km', about: 'down the valley past Castel Beseno', best: 'Best time', auto: { car: 382.957, bike: 519.773 } },
-  { id: 'garda', key: 'gardesana-torbole', name: 'Gardesana → Torbole', km: '10.7 km', about: 'cliffs and galleries above the lake', best: 'Best time', auto: { car: 143.143, bike: 216.431 } }];
+  { id: 'lap', key: 'trento-v10', name: 'Trento lap', km: '13.5 km', about: 'through the city and up to Povo', best: 'Best lap', auto: { car: 283.690, lm: 315.286, bike: 380.104, gp: 363.190 } },
+  { id: 'rovereto', key: 'rovereto-trento', name: 'Rovereto → Trento', km: '26 km', about: 'down the valley past Castel Beseno', best: 'Best time', auto: { car: 382.957, lm: 410.823, bike: 519.773, gp: 472.535 } },
+  { id: 'garda', key: 'gardesana-torbole', name: 'Gardesana → Torbole', km: '10.7 km', about: 'cliffs and galleries above the lake', best: 'Best time', auto: { car: 143.143, lm: 164.436, bike: 216.431, gp: 200.237 } }];
 export const TRACK = RACES.some(r => r.id === asked) ? asked : 'lap', ROAD = TRACK !== 'lap', GARDA = TRACK === 'garda'; // ROAD: one way, from a start to a finish
 // files that each race has for itself; the cars, leaves and so on are shared
-const OWN = /^assets\/(track|line|retain|terrain|ground_class|ground_albedo|blocks|props|city|landmarks|trees|street|vines|rail|over|water|far|far0|far1|far0_n|far1_n|mid|mid_n|mid_photo|acoustic|cams|rival|rival_bike|sails)\./;
+const OWN = /^assets\/(track|line|retain|terrain|ground_class|ground_albedo|blocks|props|city|landmarks|trees|street|vines|rail|over|water|far|far0|far1|far0_n|far1_n|mid|mid_n|mid_photo|acoustic|cams|rival|rival_lm|rival_bike|rival_gp|sails)\./;
 export const own = u => ROAD ? u.replace(OWN, `assets/${TRACK}/$1.`) : u;
 // the texts and places of a race. places: keys 1-9 of the free drive; cameras: speed cameras, [metre, limit]; marks: ends of the first two sectors
 const lapZone = s => s < 1300 || s > 11900 || s >= 9190 && s < 10500 ? 2 : s < 2350 || s >= 10500 ? 1 : 0;

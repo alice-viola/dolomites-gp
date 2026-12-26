@@ -8,7 +8,8 @@ export const MAPUV = (at = 'uBlk') => ROAD ? `uniform sampler2D tBlk; uniform ve
 export const G = { // global uniforms (same objects in every material)
   uSun: V3(0, 1, 0), uSunCol: V3(), uSH: { value: Array.from({ length: 9 }, () => new THREE.Vector3()) }, uBounce: V3(), uFog0: V3(), uFog1: V3(), uFogB: V3(), uTime: { value: 0 }, uFrame: { value: 0 },
   uShadow: T(), uSM: { value: [new THREE.Matrix4(), new THREE.Matrix4()] }, uSMk: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uLA: T(), uLG: T(), uWallB: V3(), uWallA: V3(), uGndS: V3(), uGndA: V3(), uCubeP: V3(), uLM: V4(), uEnv: T(), uCarEnv: T(), uAO: T(), uPrevVP: M4(), uCarRe: M4(), uRes: V4(), uWind: V3(1, 0, .4), uEnvMips: { value: 6 },
-  uWet: V4(), uNight: V4(), tNL: T(), // night: x on, y light in the windows, z neon, w headlights
+  uWet: V4(), uNight: V4(), tNL: T(), // night: x on, y light in the windows, z neon
+  uBeam: V4(), // headlights of the Le Mans car: x strength (0 = no lamps), y their height, z half the distance between them, w how far in front of the car's middle
   uOrg: V3(), uCamR: V3(), tBlk: T(), uBlk: V4(), uBlkW: V4(), uCell: V4(), // long road: shaders count from uOrg, a point near the camera, because 18 km from the origin a number has steps of 2 mm. uCamR = camera seen from there
   uVP: M4(), uCarInv: M4(), uCarV: { value: 0 }, uFlow: { value: 0 }, uBL: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, tRC: T(), tRB: T(), tRZ: T(), // weather: x wetness, y rain, z lamps lit, w projection scale. Last frame's picture (sharp, soft) and distances for mirrored images
 };
@@ -16,7 +17,7 @@ export const LIB = /* glsl */`
 #ifndef TV_LIB
 #define TV_LIB
 precision highp sampler2DShadow; precision highp samplerCube; precision highp sampler2DArray;
-uniform vec3 uSun, uSunCol, uSH[9], uBounce, uWallB, uWallA, uGndS, uGndA, uCubeP, uFog0, uFog1, uFogB; uniform float uTime, uFrame, uEnvMips; uniform sampler2DShadow uShadow; uniform mat4 uSM[2], uPrevVP, uCarRe; uniform vec4 uSMk[2], uLM, uRes; uniform sampler2D uLA, uAO; uniform sampler2DArray uLG; uniform samplerCube uEnv, uCarEnv; uniform vec4 uWet,uNight; uniform sampler2D tNL; uniform mat4 uCarInv; uniform vec3 uOrg, uCamR;
+uniform vec3 uSun, uSunCol, uSH[9], uBounce, uWallB, uWallA, uGndS, uGndA, uCubeP, uFog0, uFog1, uFogB; uniform float uTime, uFrame, uEnvMips; uniform sampler2DShadow uShadow; uniform mat4 uSM[2], uPrevVP, uCarRe; uniform vec4 uSMk[2], uLM, uRes; uniform sampler2D uLA, uAO; uniform sampler2DArray uLG; uniform samplerCube uEnv, uCarEnv; uniform vec4 uWet,uNight,uBeam; uniform sampler2D tNL; uniform mat4 uCarInv; uniform vec3 uOrg, uCamR;
 #define cameraPosition uCamR
 ${MAPUV()}
 float tvIGN(vec2 p){ p+=5.588238*mod(uFrame,16.); return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
@@ -101,6 +102,11 @@ if(uNight.w>0.){ vec3 cp_=(uCarInv*vec4(tvW,1.)).xyz; float px_=fwidth(cp_.y)+fw
 #endif
 reflectedLight.directDiffuse+=nl_*material.diffuseContribution*.318; reflectedLight.directSpecular+=nl_*material.specularColorBlended*.10*(1.-material.roughness); }
 float tvAo=tvAO(tvW);
+#ifndef TV_CAR
+if(uBeam.x>0.){ // two headlights: each has a wide low part and a narrow far one, and little above the height of the lamp. Rough asphalt sends light back to where it came from, so the road gets more than its angle gives
+vec3 b_=(uCarInv*vec4(tvW,1.)).xyz; float f_=-b_.z-uBeam.w; if(f_>.05&&f_<140.){ float y_=(b_.y-uBeam.y)/f_, r2_=f_*f_+b_.x*b_.x+(b_.y-uBeam.y)*(b_.y-uBeam.y); vec2 h_=vec2(b_.x-uBeam.z,b_.x+uBeam.z)/f_, w_=exp(-h_*h_*4.), n_=exp(-h_*h_*42.); float c_=smoothstep(.055,-.004,y_), k_=(w_.x+w_.y)*(.30*c_*exp(-y_*y_*55.)+.030)+(n_.x+n_.y)*exp(-(y_+.006)*(y_+.006)*900.);
+vec3 l_=normalize(transpose(mat3(uCarInv))*vec3(-b_.x,uBeam.y-b_.y,f_)); float d_=max(dot(tvN,l_),0.), u_=smoothstep(.55,.9,tvN.y); reflectedLight.directDiffuse+=vec3(1.,.90,.70)*uBeam.x*k_*(d_*mix(.16,.8,u_)+mix(.012,.34,u_)*smoothstep(.0,.004,d_))/(r2_+90.)*smoothstep(140.,60.,f_)*mix(.45,1.,tvAo)*material.diffuseContribution*.318; } }
+#endif
 directLight.direction=normalize((viewMatrix*vec4(uSun,0.)).xyz); directLight.visible=true; directLight.color=uSunCol*tvE.sun;
 RE_Direct(directLight,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);
 #ifdef TV_LAMPS

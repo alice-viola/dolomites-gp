@@ -1,4 +1,5 @@
 // The engines of the game, one description each. Everything the sound code has to know about an engine stands here; engine-dsp.js, voice-dsp.js and mixer-dsp.js hold only the method.
+// kind: 'stroke' (two-stroke) or 'rotor': an engine that fires every turn, see engine-dsp.js; without it a four-stroke with valves.
 // Lengths in metres, areas in m2, volumes in m3, angles in tenths of a degree of the crank. Lists with one value per cylinder go bank by bank.
 export const ENGINES = {
   // ---- the car: 3.0 litre 72-degree V10, 97 x 40.6 mm, compression 13.2, 950 hp, limiter near 19,250 rpm
@@ -43,6 +44,58 @@ export const ENGINES = {
       cockpit: { far: .56, lag: .02, width: .14, corner: 2000, form: 5.5, weight: 0, air: 1.1, top: 13500, inn: .72, inC: 4600, refl: .18, body: .15, mech: .22, lf: .85, hf: .42, wet: .55, car: .6 },
       trackside: { far: .72, lag: .02, corner: 2800, inn: .22, car: .6 },
       menu: { far: .80, lag: .03, inn: .30, inC: 1600 },
+    },
+  },
+  // ---- the 500: two-stroke V4, 498 cc, 80 degrees, 56 x 50.6 mm, 177 hp at the wheel at 12,500 rpm, limiter 13,300. Every cylinder fires every turn, all four within 68 degrees, then nothing for the rest of the turn ("big bang": a drone at rpm / 60 with hard harmonics, no clean scream).
+  // Each cylinder has its own expansion chamber; the two that fire together share a bank here, with the belly twice as wide. The narrow end of the chamber throws the wave back with its sign (echo below 0), and at 11,500 rpm it arrives just before the port closes
+  gp: {
+    kind: 'stroke', turns: 1, banks: 2, per: 2, fires: [0, 0, 680, 680],
+    crank: 25.3, rod: 110, vc: 1 / 13.5, evo: 820, evd: 1960, ivo: 1640, ivd: 1900, casing: 2.2,      // the port opens 82 degrees after firing for 196 degrees; the crankcase draws from 164 degrees after that for 190; its volume in strokes
+    swept: 1.246e-4, port: 1.2e-3, throat: 1.02e-3, runner: .14, hot: [470, 95],
+    spread: [.07, -.05, -.065, .045], skew: [0, 46, -30, 24], reach: [.008, -.012, .014, -.009],
+    seat: [0, 3, 1, 2], seats: 4, side: [1, -1, 1, -1],
+    box: [[265, 2, .5], [390, 3, .4], [820, 3, .6], [610, 3.5, -.4], [1450, 3, -.5], [1180, 3, .5], [520, 2.6, -1], [2300, 3, -.5], [980, 3.5, .8], [3400, 2.5, .5], [2700, 2.5, .7]],
+    k: { vary: 1, noise: .6, hiss: .8, steep: 1.35, look: 1.6e-4, smear: 3200, back: .9, echo: -.92, end: 1500, blow: 7.5, valve: .85, prim: .33, tail: .37, rt: 10, spread: 2.4, uneven: 2, low: 1, scatter: 1, flutter: .06, drift: .004, turb: .1, wide: .4, pop: .8, whine: .7, rattle: 1.2, rock: .8 },
+    pull: [[1500, .24], [4000, .30], [6000, .40], [8000, .54], [8600, .62], [9400, .88], [10500, .97], [11500, 1], [12800, .97], [13400, .86]],      // what a cylinder burns over the revs: the jump is the moment the chambers begin to help
+    wash: [.10, .92, .60], gas: .9, pops: [1.0, 9, 1.1],                                      // how well it cleans itself: closed, more at full throttle; the share of old gas that puts the fire out. Seconds the fuel film lasts; crackle on the over-run: always, with film, strength
+    dry: .012, ring: [[640, 14, 1], [985, 18, -1], [1420, 20, .9], [2130, 24, -.8], [2890, 26, .8], [3950, 28, .6]],      // dry clutch; sheet metal of the chambers
+    ve: [3000, 11000], up: [5000, 9000], bite: 1.6, miss: .1, taps: 1,
+    shake: [13300, .8, .3], teeth: [40, 80, 34, 17], mesh: [6.4, 6.4, 7.4, 8.3, 9.1, 9.8, 10.4], roll: 2.0,
+    idle: 2800, over: 5000, low: [4400, 3000], rest: [.13, .05], torque: 100, cuts: 8, dim: .4, hard: .1, crack: 8000, gap: .030,
+    scale: 19250 / 13300, form: [900, 1, 1900], pres: [3000, 1], deep: 3, firm: 3, open: .8, lag: .018, blip: .8, quick: 1, slip: .03, sway: [.12, .12], thin: 0, mute: 1,
+    tin: [[1900, 9, 1], [2750, 11, 1], [3900, 12, .9], [5600, 12, .8]], cab: [[90, 2.5, .8], [160, 3, 1], [280, 3.5, .9], [450, 4, .6]],
+    level: [[0, -40], [1500, -30], [2600, -26.5], [4000, -24.4], [6000, -21.6], [8000, -19], [8600, -18], [9400, -14.2], [10500, -13], [12000, -11.9], [13300, -11.2], [14200, -11]],
+    views: {
+      chase: { far: .80, lag: .03, width: .16, corner: 3000, form: 3, weight: 3, inn: .30, inC: 3600, refl: .28, body: .10, car: .7 },
+      tcam: { far: .74, lag: .02, width: .16, corner: 3000, form: 3, weight: 1, inn: .42, inC: 5200, refl: .30, body: .14, mech: .12, lf: .60, hf: .50, car: .6 },
+      cockpit: { far: .74, lag: .02, width: .14, corner: 2300, form: 3, weight: 1, air: 1.1, top: 13500, inn: .52, inC: 4600, refl: .18, body: .15, mech: .16, lf: .85, hf: .42, wet: .55, car: .6 },
+      trackside: { far: .84, lag: .02, corner: 3200, inn: .16, car: .6 },
+      menu: { far: .86, lag: .03, inn: .20, inC: 1600, shell: .7 },
+    },
+  },
+  // ---- the Le Mans car: four rotors of 654 cc with ports in the housing, 690 hp at 9,000 rpm, 608 Nm at 6,500, limiter 9,300, open pipe. One rotor fires every 90 degrees of the shaft: a pure tone at 4 x rpm / 60, 600 Hz at 9,000 rpm; what the rotors differ gives the growl of orders 1 and 2
+  rotary: {
+    kind: 'rotor', turns: 1, banks: 1, per: 4, fires: [0, 1800, 900, 2700],
+    vc: 1 / 9, evo: 1950, evd: 3300, ivo: 100, ivd: 3300, snap: 260,                          // the port opens 75 degrees before the end of the stroke, within 26 degrees, and is hardly ever closed
+    swept: 6.54e-4, port: 2.1e-3, throat: 2.4e-3, runner: .32, hot: [560, 130],
+    spread: [.07, -.055, -.03, .05], skew: [10, -14, 8, -6], reach: [.012, -.018, .02, -.012],
+    seat: [0, 2, 1, 3], seats: 4, side: [1, -1, 1, -1],
+    box: [[180, 2, .5], [310, 3, .5], [640, 2.6, .8], [480, 3.5, -.5], [1150, 2.8, -.6], [900, 3, .6], [400, 2.6, -.8], [1900, 3, -.5], [760, 3.5, .7], [2800, 2.5, .4], [2300, 2.5, .6]],
+    k: { vary: 1, noise: .9, hiss: 1, steep: 1.35, look: 1.6e-4, smear: 3600, back: .45, echo: 1, blow: 8.5, valve: 1, prim: .52, tail: .80, rt: 2.4, spread: 3, uneven: 2.4, low: 1, scatter: 1, flutter: .07, drift: .004, turb: .12, wide: .45, pop: 1.3, whine: 1, rattle: .7, rock: .6 },
+    pull: [[1000, .5], [2500, .62], [4000, .80], [5500, .94], [6500, 1], [8000, .97], [9000, .92], [9500, .84]], wash: [.30, .72, .66], gas: 1.6, pops: [2.2, 14, 1.5],
+    chop: [2600, 4600, .085, .06],                                                           // below the first and gone above the second: how long the rotors run together and how long they are down, in seconds
+    ve: [2000, 6500], up: [3000, 6500], bite: 1.4, miss: .1, taps: 1,
+    shake: [9300, .5, .25], teeth: [47, 94, 31, 19], mesh: [16, 16, 19, 22, 24, 26], roll: 2.23,
+    idle: 2000, over: 3600, low: [3600, 2300], rest: [.20, .06], torque: 610, cuts: 4, dim: .2, hard: .05, crack: 4500, gap: .10, bangs: 3, boom: 1.4,
+    scale: 19250 / 9300, form: [1200, 1.2, 1800], pres: [3000, 1], deep: 3, firm: 0, open: .6, lag: .035, blip: .85, quick: 0, slip: .015, sway: [.2, .2], thin: .2, mute: 1.05,
+    tin: [[1500, 7, 1], [2300, 9, 1], [3300, 9, .9], [4700, 8, .7]], cab: [[62, 2.5, 1], [104, 3, 1], [171, 3, .9], [288, 3.5, .7]],
+    level: [[0, -40], [1000, -29], [1800, -24.5], [2600, -22.6], [4000, -19.2], [5500, -16.2], [7000, -13.8], [8000, -12.6], [9000, -11.3], [9500, -11]],
+    views: {
+      chase: { width: .18, corner: 3000, form: 2, weight: 1, inn: .26, inC: 3200, refl: .34, body: .10, shell: 0 },
+      tcam: { width: .18, corner: 3000, form: 2, weight: 0, inn: .36, inC: 4600, refl: .40, body: .12, mech: .14, lf: .45, hf: .40, shell: 0 },
+      cockpit: { width: .08, corner: 1300, air: .55, top: 6200, form: 2, pres: 2, weight: 4, inn: .34, inC: 1900, refl: .55, body: .55, mech: .55, clat: .25, roar: .2, lf: .30, hf: .05, wet: .25, car: 1.1, out: .12, pat: 1, gain: -.4, shell: 0 },
+      trackside: { corner: 3400, inn: .12, shell: 0 },
+      menu: { inn: .12, inC: 1200, shell: 0 },
     },
   },
 };

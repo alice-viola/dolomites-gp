@@ -43,7 +43,7 @@ export class Voice {
     this.da = f(1024); this.db = f(1024); this.dw = 0; this.F = f(3).fill(1); this.far = .4; this.asp = 0; this.sway = 0;
     this.m = f(MAX); this.s = f(MAX); this.l = f(MAX); this.r = f(MAX); this.cx = f(MAX); this.cb = f(MAX); this.nz = f(MAX); this.z = f(24); this.q = f(8); this.q[3] = this.q[7] = 1;
     this.lv = 1e-4; this.gate = 1; this.g = 0; this.o = 0; this.kick = 0; this.wasCut = 0; this.pw = .5;
-    this.eq = Array.from({ length: 6 }, () => new Biquad(sr)); this.tin = new Modes(sr, spec.tin); this.cab = new Modes(sr, spec.cab);
+    this.eq = Array.from({ length: 6 }, () => new Biquad(sr)); this.tin = new Modes(sr, spec.tin); this.cab = new Modes(sr, spec.cab); this.shell = spec.ring ? new Modes(sr, spec.ring) : null;      // shell: the thin sheet of expansion chambers rings with every pulse, most of all when the throttle is closed
   }
   // p: values of the view (names in VIEWS), asp: 0 = seen from the front or back, 1 = from the side, bark: 0..1 the throttle has just opened
   run(n, eng, p, rpm, v, asp, eL, eR, bark = 0) {
@@ -64,7 +64,7 @@ export class Voice {
     for (let i = 0; i < n; i++) { l[i] = m[i] + s[i]; r[i] = m[i] - s[i]; } this.body.run(m, l, r, n, p.refl, v);
     // what the chassis carries: torque pulses, gears, valve train; and the roar of the jet, a low rumble without pitch
     const gb = p.body * .5, gm = p.mech * .5, gr = p.clat * .22 * (1 + 1.5 * smooth(8500, 4800, R) * (1 - load)), kr = pole(240, sr), kr2 = pole(70, sr), rum = p.roar * eng.flow * eng.flow * 9; for (let i = 0; i < n; i++) { cx[i] = body[i] * gb; cb[i] = mech[i] * gm + clat[i] * .35 * gr; }
-    cab.mix(cx, cb, n, 1.6); tin.mix(clat, cb, n, gr); rng.fill(nz, n);
+    cab.mix(cx, cb, n, 1.6); tin.mix(clat, cb, n, gr); if (this.shell) this.shell.mix(m, cb, n, p.shell * lerp(1.5, .8, load)); rng.fill(nz, n);
     const sc = .35 + .65 * Math.sqrt(load), [e0, e1, e2, e3, e4, e5] = this.eq; const ff = lerp(spec.form[0], spec.form[2], smooth(11500, 17500, R)); e0.peak(ff, spec.form[1], p.form * sc).run(l, n); e1.peak(ff, spec.form[1], p.form * sc).run(r, n); e2.peak(...spec.pres, p.pres * sc).run(l, n); e3.peak(...spec.pres, p.pres * sc).run(r, n); const deep = p.weight + spec.deep * load * smooth(14500, 10500, R) + spec.firm * load * smooth(12000, 16500, R); e4.low(620, deep).run(l, n); e5.low(620, deep).run(r, n);      // more throat in the middle of the range, more scream at the top
     // microphone: gain control that holds still while the ignition is cut, so the pause of a gear change stays a pause; the torque comes back with a kick
     const cut = eng.cutAll > .5 ? 1 : 0; if (this.wasCut && !cut) this.kick = 1; this.wasCut = cut; this.kick *= Math.exp(-dt / .075);

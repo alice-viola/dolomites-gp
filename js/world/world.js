@@ -21,11 +21,20 @@ export async function buildWorld(P, { onProgress = () => { } } = {}) {
     const T = W.track, p = [], I = []; for (const [a, b, k] of T.meta.structures) if (k === 'tunnel') for (const s0 of [a - 3, b - 7]) for (let s = s0; s < s0 + 10; s += 2) { const o = p.length / 3; for (const q of [s, s + 2]) for (const d of [-T.f('bl', q) - 3, T.f('br', q) + 3]) { const v = T.pos(q, d, -.06, {}); p.push(v.x, v.y, v.z); } I.push(o, o + 1, o + 2, o + 1, o + 3, o + 2, o, o + 2, o + 1, o + 1, o + 2, o + 3); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(I); W.groundRoad.push(new THREE.Mesh(g)); }
   const top = (...list) => { const s = new THREE.Scene(); s.matrixWorldAutoUpdate = false; for (const m of list) { const q = m.isInstancedMesh ? Object.assign(new THREE.InstancedMesh(m.geometry, heightMat, 1), { instanceMatrix: m.instanceMatrix, count: m.count }) : new THREE.Mesh(m.geometry, heightMat); q.frustumCulled = ROAD; q.matrixWorld.copy(m.matrixWorld); q.matrixAutoUpdate = false; s.add(q); } return c => r.render(s, c); };
-  const low = [...W.terrain.group.children, ...W.groundRoad], solid = [...low, ...W.city.roofs, ...W.landmarks.map(l => l.low)]; P.setupLight({ x: X0, z: Z0, size: SIZE, blocks: ROAD ? await load('assets/blocks.json') : null, drawGround: top(...low), drawSolid: top(...solid), drawAll: top(...solid, ...[W.trees.crown].flat()) });
+  const low = [...W.terrain.group.children, ...W.groundRoad], solid = [...low, ...W.city.roofs, ...W.landmarks.map(l => l.low)]; P.setupLight({ x: X0, z: Z0, size: SIZE, blocks: ROAD ? await load('assets/blocks.json') : null, drawGround: top(...low), drawSolid: top(...solid), drawAll: top(...solid, ...[W.trees.crown].flat()), drawTunnels: GARDA ? top(tunnelLight(W.track)) : null });
   W.cut = cutTunnels(W.terrain.group, W.track); P.under = W.track.meta.structures.flatMap(([a, b, k]) => k === 'tunnel' ? Array.from({ length: (b - a) * 17 }, (_, k) => { const i = a + 1 + Math.floor(k / 17), d = k % 17 - 8, y = W.track.yaw[i]; return [W.track.x[i] + Math.cos(y) * d, W.track.z[i] + Math.sin(y) * d]; }) : []); // ground plan of the tunnels, for the night light
   return W;
 }
 
+// How much of a tunnel each spot is: 1 deep inside, falling to 0 at the mouths, and low on the open side of the galleries, so that daylight fades in and out. Written as height 1 + share into its own map.
+// Measured from the hill above, as on the other races, the light would follow the ragged edge of the rock
+function tunnelLight(T) {
+  const p = [], I = [], sm = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+  for (const [a, b, k] of T.meta.structures) if (k === 'tunnel') { const W = T.meta.windows.filter(([u, v]) => u >= a && v <= b), s0 = a > 1 ? a - 3.4 : 0, s1 = b + 3.4, n = Math.ceil(s1 - s0), o = p.length / 3, Q = [0, .2, .4, .6, .8, 1];
+    for (let i = 0; i <= n; i++) { const s = s0 + (s1 - s0) * i / n, w = Math.max(0, ...W.map(([u, v]) => sm(-3, 4, s - u) * sm(-3, 4, v - s))), l = -T.f('bl', s) - 1.2, r = T.f('br', s) + .9 + 1.2 * (w > .5 ? 1 : 0), m = (a > 1 ? sm(0, 17, s - s0) : 1) * sm(0, 17, s1 - s); for (const q of Q) { const v = T.pos(s, l + (r - l) * q, 0, {}); p.push(v.x, 1 + m * (1 - w * (.85 - .5 * sm(0, 1, 1 - q))), v.z); } }
+    for (let i = 0; i < n; i++) for (let j = 0; j < 5; j++) { const c = o + i * 6 + j; I.push(c, c + 1, c + 7, c, c + 7, c + 6); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(I); return new THREE.Mesh(g);
+}
 // hand-made buildings: full model near the camera, simple one far away and for shadows
 async function landmarks(P, W) {
   if (GARDA) return W.sets = {}, []; // Trento's buildings are 30 km away

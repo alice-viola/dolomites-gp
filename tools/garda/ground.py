@@ -18,8 +18,21 @@ def prep(a):
         else: H = F
     G = grid.arr('gnd', np.float32, 1., 1); s = np.s_[i0 - r0:i0 - r0 + 513, j0 - c0:j0 - c0 + 513]; w = np.asarray(grid.arr('lake', np.uint8, 1., 1)[i0:i0 + 513, j0:j0 + 513]) / 4.; Q = H[s]; Q = np.where(w > 0, 64.9 - np.clip(.12 + .33 * w, 0, 12), np.maximum(Q, 65.05)); G[i0:i0 + 513, j0:j0 + 513] = Q - Y0; return float(v[s].mean())
 def smooth(b):
-    i0, j0, m = b[0] * 512, b[1] * 512, 8; r0, c0 = max(0, i0 - m), max(0, j0 - m); G = grid.arr('gnd', np.float32, 1., 1)[r0:i0 + 513 + m, c0:j0 + 513 + m]; E = 99 - grid.arr('edge', np.float32, 1., 1)[r0:i0 + 513 + m, c0:j0 + 513 + m]; DT = grid.arr('dist', np.float32, 1., 1)[r0:i0 + 513 + m, c0:j0 + 513 + m]
-    ok = G != 0; S = nd.gaussian_filter(np.where(ok, G, 0), 1.6) / np.maximum(nd.gaussian_filter(ok.astype(np.float32), 1.6), 1e-3); w = np.clip((DT - 30) / 60, 0, 1); w[E < 14] = 0; q = G * (1 - w) + S * w; q[~ok] = 0; O = grid.arr('gs', np.float32, 1., 1); s = np.s_[i0 - r0:i0 - r0 + 513, j0 - c0:j0 - c0 + 513]; O[i0:i0 + 513, j0:j0 + 513] = q[s]
+    i0, j0, m = b[0] * 512, b[1] * 512, 16; r0, c0 = max(0, i0 - m), max(0, j0 - m); G = grid.arr('gnd', np.float32, 1., 1)[r0:i0 + 513 + m, c0:j0 + 513 + m]; E = 99 - grid.arr('edge', np.float32, 1., 1)[r0:i0 + 513 + m, c0:j0 + 513 + m]; DT = grid.arr('dist', np.float32, 1., 1)[r0:i0 + 513 + m, c0:j0 + 513 + m]
+    ok = G != 0; S = nd.gaussian_filter(np.where(ok, G, 0), 1.6) / np.maximum(nd.gaussian_filter(ok.astype(np.float32), 1.6), 1e-3); w = np.clip((DT - 30) / 60, 0, 1); w[E < 14] = 0; q = G * (1 - w) + S * w
+    # cliffs: the scan has one height per square metre, so the edge of a wall jumps from cell to cell and leaves grooves as high as the wall. Smoothed behind the barrier, not beside it
+    gy, gx = np.gradient(np.where(ok, G, 0)); c = nd.gaussian_filter(np.clip((np.hypot(gx, gy) - 1.) / 1.2, 0, 1), 1.2); away = np.clip((E - 1.4) / 1.6, 0, 1)
+    for a, b_, k in meta['structures']: # the last metres before a tunnel: the front stands 4 m before the rock and the game cuts the tube free, so the rock may be smoothed there too
+        if k != 'tunnel': continue
+        for i, sg in ((a, -1), (b_, 1)):
+            u, v = p[i, 1] - Z0 - r0, p[i, 0] - X0 - c0
+            if i < 2 or not (-20 < u < G.shape[0] + 20 and -20 < v < G.shape[1] + 20): continue
+            R, C = np.ogrid[:G.shape[0], :G.shape[1]]; dx, dz = C - v, R - u; al = (dx * t_[i, 0] + dz * t_[i, 1]) * sg; dd = dx * nr[i, 0] + dz * nr[i, 1]; away = np.maximum(away, np.clip((4.4 - al) / 3, 0, 1) * (al > -14) * np.clip((np.where(dd < 0, bl[i], br[i]) + 5 - np.abs(dd)) / 2, 0, 1))
+    for a, b_, k in meta['structures']: # bridges: the ground below stays as measured
+        if k != 'bridge': continue
+        q0 = p[a:b_ + 1:2] - [X0 + c0, Z0 + r0]; q0 = q0[(q0 > -12).all(1) & (q0[:, 1] < G.shape[0] + 12) & (q0[:, 0] < G.shape[1] + 12)]
+        if len(q0): R, C = np.mgrid[:G.shape[0], :G.shape[1]]; m_ = np.ones(G.shape, bool); i_ = np.round(q0).astype(int); ok_ = (i_ >= 0).all(1) & (i_[:, 1] < G.shape[0]) & (i_[:, 0] < G.shape[1]); m_[i_[ok_][:, 1], i_[ok_][:, 0]] = False; away *= np.clip((nd.distance_transform_edt(m_) - 9) / 3, 0, 1) if ok_.any() else 1
+    c = np.clip(c * 1.6, 0, 1) * away; hi = np.clip((nd.maximum_filter(G, 5) - nd.minimum_filter(G, 5) - 10) / 14, 0, 1); hi = nd.gaussian_filter(hi, 2.); S3 = nd.gaussian_filter(np.where(ok, G, 0), 2.6) / np.maximum(nd.gaussian_filter(ok.astype(np.float32), 2.6), 1e-3); q = q * (1 - c) + (S * (1 - hi) + S3 * hi) * c; q[~ok] = 0; O = grid.arr('gs', np.float32, 1., 1); s = np.s_[i0 - r0:i0 - r0 + 513, j0 - c0:j0 - c0 + 513]; O[i0:i0 + 513, j0:j0 + 513] = q[s]
 def dist(b):
     i0, j0 = b[0] * 512, b[1] * 512; x = np.arange(0, 521, 4); q, r = np.meshgrid(x + j0 + X0, x + i0 + Z0); d = cKDTree(p).query(np.c_[q.ravel(), r.ravel()])[0].reshape(q.shape); f = nd.zoom(d, 521 / 131, order=1, grid_mode=False)[:513, :513]
     u = np.arange(513) / 4; d = nd.map_coordinates(d, np.meshgrid(u, u, indexing='ij'), order=1); grid.arr('dist', np.float32, 1., 1)[i0:i0 + 513, j0:j0 + 513] = d
@@ -29,18 +42,21 @@ def mesh(a):
     i0, j0, m = bi * 512, bj * 512, 256; r0, c0 = max(0, i0 - m), max(0, j0 - m); r1, c1 = min(NZ, i0 + 512 + m), min(NX, j0 + 512 + m); s = np.s_[r0:r1 + 1, c0:c1 + 1]; G = grid.arr('gs', np.float32, 1., 1)[s].astype(np.float64); E = 99 - grid.arr('edge', np.float32, 1., 1)[s]; DT = grid.arr('dist', np.float32, 1., 1)[s]; N = 1025; none = G == 0
     def full(q, v): o = np.full((N, N), v, q.dtype); u, w = r0 - (i0 - m), c0 - (j0 - m); o[u:u + q.shape[0], w:w + q.shape[1]] = q; return o
     G, E, DT, none = full(G, 0.), full(E, 99.), full(np.asarray(DT), 9999.), full(none, True); tol = np.interp(DT, [0, 12, 30, 60, 200, 600, 1500], [.04, .07, .18, .45, 1.1, 2.2, 4.0]); tol[E < -.9] = .5; tol[none] = 1e9
-    hole = np.zeros((N, N), bool); q = g['h'] - [i0 - m, j0 - m]; q = q[(q >= 0).all(1) & (q < N).all(1)]; hole[q[:, 0], q[:, 1]] = True; e = g['e'](G, tol, hole); gy, gx = np.gradient(G); L = np.sqrt(gx * gx + gy * gy + 1); nx, nz, ny = -gx / L, -gy / L, 1 / L; st = np.zeros((4096, 6), np.int64); R = []; have = {tuple(b) for b in B}
+    hole = np.zeros((N, N), bool); q = g['h'] - [i0 - m, j0 - m]; q = q[(q >= 0).all(1) & (q < N).all(1)]; hole[q[:, 0], q[:, 1]] = True; e = g['e'](G, tol, hole); gy, gx = np.gradient(G); L = np.sqrt(gx * gx + gy * gy + 1); nx, nz, ny = -gx / L, -gy / L, 1 / L
+    sy, sx = np.gradient(nd.gaussian_filter(G, 1.)); l = np.sqrt(sx * sx + sy * sy + 1); k = np.clip((.80 - 1 / l) / .2, 0, 1) * np.clip((E - 1.) / 1.5, 0, 1); nx, nz, ny = nx * (1 - k) - sx / l * k, nz * (1 - k) - sy / l * k, ny * (1 - k) + k / l; l = np.sqrt(nx * nx + ny * ny + nz * nz); nx, ny, nz = nx / l, ny / l, nz / l # calm light on the cliffs
+    sy, sx = np.gradient(nd.gaussian_filter(G, 1.7)); slope = 1 / np.sqrt(sx * sx + sy * sy + 1) # wide slope, fourth number of the normal: rock or soil is chosen from it, not triangle by triangle
+    st = np.zeros((4096, 6), np.int64); R = []; have = {tuple(b) for b in B}
     for j in range(2):
         for i in range(2):
             x0, y0 = m + i * 256, m + j * 256; out = np.zeros((140000, 6), np.int64); k = g['t'](e, x0, y0, None, out, st); t = out[:k].reshape(-1, 3, 2); X, Y = t[..., 0] + x0, t[..., 1] + y0; drop = (E[Y, X] < -.95).all(1); t = t[~drop] # the mouths of the tunnels stay closed here: the game cuts them out exactly (cutTunnels), dropped triangles would tear holes into the cliff above
             if not len(t): continue
             key = t[..., 1] * 257 + t[..., 0]; u, inv = np.unique(key, return_inverse=True); inv = inv.reshape(-1, 3); v = np.c_[u % 257, u // 257]; a_, b_, c_ = v[inv[:, 0]], v[inv[:, 1]], v[inv[:, 2]]; ar = (b_[:, 0] - a_[:, 0]) * (c_[:, 1] - a_[:, 1]) - (b_[:, 1] - a_[:, 1]) * (c_[:, 0] - a_[:, 0]); inv[ar > 0] = inv[ar > 0][:, ::-1]
-            X, Y = v[:, 0] + x0, v[:, 1] + y0; h = G[Y, X].astype('<f4'); nq = np.round(np.c_[nx[Y, X], ny[Y, X], nz[Y, X]] * 127).astype('<i1')
+            X, Y = v[:, 0] + x0, v[:, 1] + y0; h = G[Y, X].astype('<f4'); nq = np.round(np.c_[nx[Y, X], ny[Y, X], nz[Y, X], slope[Y, X]] * 127).astype('<i1')
             # skirt where no other near block follows: hides the step to the coarser ground of the valley
             for sd, (di, dj) in enumerate(((0, -1), (0, 1), (-1, 0), (1, 0))):
                 if (sd < 2 and i != dj * .5 + .5) or (sd > 1 and j != di * .5 + .5) or (bi + di, bj + dj) in have: continue
                 on = np.where((v[:, 0] == (0 if dj < 0 else 256)) if sd < 2 else (v[:, 1] == (0 if di < 0 else 256)))[0]; on = on[np.argsort(v[on, 1 if sd < 2 else 0])]; o = len(v); v = np.r_[v, v[on]]; h = np.r_[h, h[on] - 9.]; nq = np.r_[nq, nq[on]]; a0, a1 = on[:-1], on[1:]; b0, b1 = o + np.arange(len(on) - 1), o + 1 + np.arange(len(on) - 1); f = np.r_[np.c_[a0, b0, b1], np.c_[a0, b1, a1]]; f = f if sd in (1, 2) else f[:, ::-1]; inv = np.r_[inv, f]
-            I = inv.astype('<u4' if len(v) > 65535 else '<u2').tobytes(); I += b'\0' * (-len(I) % 4); R.append(((j0 + i * 256 + X0, i0 + j * 256 + Z0, len(v), len(inv) * 3, 0, round(float(h.min()), 1), round(float(h.max()), 1), 1 if len(v) > 65535 else 0), v.astype('<u2').tobytes() + h.astype('<f4').tobytes() + np.c_[nq, np.zeros(len(v), '<i1')].astype('<i1').tobytes() + I))
+            I = inv.astype('<u4' if len(v) > 65535 else '<u2').tobytes(); I += b'\0' * (-len(I) % 4); R.append(((j0 + i * 256 + X0, i0 + j * 256 + Z0, len(v), len(inv) * 3, 0, round(float(h.min()), 1), round(float(h.max()), 1), 1 if len(v) > 65535 else 0), v.astype('<u2').tobytes() + h.astype('<f4').tobytes() + nq.tobytes() + I))
     return R
 def main():
     R = 260

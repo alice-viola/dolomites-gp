@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { adopt } from '../gfx/lib.js'; import { ROAD } from './place.js'; import { bakeSurfaces, G as GL } from '../gfx/bake.js'; import { SURF_PARS } from '../gfx/surface.js';
 // rock faces near the long road: real rock at two scales (30 m and 155 m) seen from the side; a photo from above is only stretched there
-const ROCK = /* glsl */` { bool ax=abs(fN.x)>abs(fN.z); vec3 wx=dFdx(wp), wy=dFdy(wp); if(cliff>.02){ vec2 mu=ax?wp.zy:wp.xy, dx=ax?wx.zy:wx.xy, dy=ax?wy.zy:wy.xy; const mat2 R=mat2(.956,.292,-.292,.956); Surf a=surfTex(R*mu*.23+3.3,${GL.cliff}.,R*dx*.23,R*dy*.23), b=surfTex(mu*.045+.7,${GL.cliff}.,dx*.045,dy*.045);
+const ROCK = /* glsl */` { bool ax=abs(fN.x)>abs(fN.z); vec3 wx=dFdx(wp), wy=dFdy(wp); cliff=max(cliff,smoothstep(.56,.42,abs(normalize(cross(wx,wy)).y))); if(cliff>.02){ vec2 mu=ax?wp.zy:wp.xy, dx=ax?wx.zy:wx.xy, dy=ax?wy.zy:wy.xy; const mat2 R=mat2(.956,.292,-.292,.956); Surf a=surfTex(R*mu*.23+3.3,${GL.cliff}.,R*dx*.23,R*dy*.23), b=surfTex(mu*.045+.7,${GL.cliff}.,dx*.045,dy*.045);
   float pa=sNoise(mu*.011+2.), st=smoothstep(.50,.85,sNoise(vec2(mu.x*.10,mu.y*.011)+9.)), ye=smoothstep(.5,.8,sNoise(mu*vec2(.028,.015)+30.)); vec3 rc=vec3(.262,.247,.222)*(a.c/.8)*(b.c/.8)*(.74+.62*pa); rc=mix(rc,rc*vec3(1.16,.91,.66),ye*.8)*(1.-.36*st); rc*=mix(.6,1.,a.ao*b.ao); float ld=smoothstep(.50,.72,fN.y+(b.h-.5)*.55+(a.h-.5)*.3); rc=mix(rc,vec3(.052,.068,.028)*(.6+.8*a.h),ld*.85*step(.001,green+.4)); rk=rc; vec3 q=vec3(0.,a.n.y*.55+b.n.y*.75,0.); float h_=a.n.x*.55+b.n.x*.75; if(ax) q.z=h_; else q.x=h_; rkN=q*cliff; } }`;
 export async function buildFar(P, load) {
   const J = await load('assets/far.json'), group = new THREE.Group();

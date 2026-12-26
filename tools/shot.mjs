@@ -16,6 +16,7 @@ try {
   ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id) { pend.get(d.id)?.(d); pend.delete(d.id); return; }
     if (d.method === 'Fetch.requestPaused') { const f = swap.find(([u]) => new URL(d.params.request.url).pathname === '/' + u); cmd(f ? 'Fetch.fulfillRequest' : 'Fetch.continueRequest', f ? { requestId: d.params.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'text/javascript' }], body: readFileSync(f[1]).toString('base64') } : { requestId: d.params.requestId }); return; }
     if (d.method === 'Runtime.exceptionThrown') { bad++; const e = d.params.exceptionDetails; console.log('EXCEPTION', (e.exception?.description || e.text).slice(0, 1500), e.url || '', e.lineNumber); }
+    if (d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error' && /Error/.test(d.params.args.map(x => x.value ?? x.description ?? '').join(' '))) bad++; // a page that failed to load never gets ready: stop waiting
     if (d.method === 'Runtime.consoleAPICalled' && (log || ['error', 'warning'].includes(d.params.type))) console.log('[' + d.params.type + ']', d.params.args.map(x => x.value ?? x.description ?? '').join(' ').slice(0, 2500));
     if (d.method === 'Log.entryAdded' && d.params.entry.level === 'error') console.log('[log]', d.params.entry.text, d.params.entry.url || ''); };
   const cmd = (method, params = {}) => new Promise(r => { const i = ++id; pend.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });

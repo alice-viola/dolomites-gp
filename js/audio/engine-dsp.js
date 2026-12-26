@@ -58,7 +58,7 @@ export class Engine {
     this.IF = f64(nc * 256); this.IB = f64(nc * 256); this.Pi = f64(nc).fill(1); this.li = f64(nc); const row = (a, m) => Float64Array.from(a, k => Math.cos(m * Math.PI * (k + .5) / spec.seats)); this.row1 = row(spec.seat, 1); this.row2 = row(spec.seat, 2); this.side = Float64Array.from(spec.side);
     this.box = new Modes(sr, spec.box);      // even modes hear all trumpets (2 and 4 also their place along the box), odd ones the difference between the halves
     // controls
-    this.thr = 0; this.fill = 0; this.cut = 0; this.cutAll = 0; this.load = 0; this.over = 0; this.drive = 0; this.wheel = 0; this.mesh = 21; this.dither = 0; this.missed = f64(2); this.soft = false; this.stale = f64(nc); this.dry = 0; this.well = 1; this.sick = false; this.turnAt = .8;
+    this.thr = 0; this.fill = 0; this.cut = 0; this.cutAll = 0; this.load = 0; this.over = 0; this.drive = 0; this.wheel = 0; this.mesh = 21; this.dither = 0; this.missed = f64(2); this.foot = 0; this.soft = false; this.stale = f64(nc); this.dry = 0; this.well = 1; this.sick = false; this.turnAt = .8;
     // mechanical
     this.ph = f64(6); this.jit = f64(6); this.rat = 0; this.rz = f64(4); this.hx = f64(9); this.hz = f64(2); this.hy = f64(2); this.tz = 0;
     this.exA = new Float32Array(128); this.exB = new Float32Array(128); this.inM = new Float32Array(128); this.inS = new Float32Array(128); this.mech = new Float32Array(128); this.clat = new Float32Array(128); this.body = new Float32Array(128);
@@ -84,21 +84,22 @@ export class Engine {
   // The same for engines that fire every turn. They clean themselves badly: at low load much of what a cylinder has burnt stays inside and spoils the next charge. It skips turns until enough fresh gas has come in and then fires all the harder,
   // the burble of a two-stroke on part throttle. With spec.chop the rotors also spoil each other's charge through their common pipe at idle: together they give up and come back, several times a second.
   turn(i) {
-    const { rpm, fill: f, missed, film, k, spec, nb, stale } = this, b = this.bank[i], every = this.beat / this.nc / Math.max(rpm, 1000), all = this.cutAll > .5; if (k.scatter) this.late[i] = Math.round((this.rand() + this.rand()) * 24 * k.scatter * this.up);
+    const { rpm, fill: f, missed, film, k, spec, nb, stale } = this, b = this.bank[i], every = this.beat / this.nc / Math.max(rpm, 1000), all = this.cutAll > .5, off = spec.wake ? 1 - smooth(spec.wake.rpm[0], spec.wake.rpm[1], rpm) : 0, even = spec.wake ? 1 - (1 - spec.wake.even) * (1 - off) * f : 1; if (k.scatter) this.late[i] = Math.round((this.rand() + this.rand()) * 24 * k.scatter * even * this.up);      // on the pipe every stroke burns alike
     let ve = spec.pull.at(-1)[1]; for (let j = 1; j < spec.pull.length; j++) if (rpm <= spec.pull[j][0]) { const [p, q] = [spec.pull[j - 1], spec.pull[j]]; ve = lerp(p[1], q[1], clamp((rpm - p[0]) / (q[0] - p[0]))); break; }
     let lit = rpm > 700 && !all, tc = false, weak = 1; if (lit && this.cut > .01) { this.dither += this.cut * (1 + .02 * this.rand() * k.vary); if (this.dither >= 1) { this.dither -= 1; lit = false; tc = true; } }
-    if (spec.chop) { const [r0, r1, on, off] = spec.chop, q = smooth(r1, r0, rpm) * smooth(.5, .2, f); this.well += ((this.sick ? 0 : 1) - this.well) * (1 - Math.exp(-every / (this.sick ? off : on))); if (this.sick ? this.well < this.turnAt : this.well > this.turnAt) { this.sick = !this.sick; this.turnAt = (this.sick ? .24 : .78) + .13 * this.rand(); } if (this.sick) { weak = 1 - .82 * q; if (Math.abs(this.rand()) < .55 * q) lit = false; } }
-    const s = stale[i] * (1 - clamp(spec.wash[0] + spec.wash[1] * f ** .7 * (.45 + .55 * ve), 0, .97)); if (s > spec.wash[2] + .07 * this.rand() * k.vary) lit = false; stale[i] = lit ? 1 : s;
-    const e = f * ve * weak * (1 - .8 * s) * (1 + spec.spread[i] * k.vary * this.odd) * (1 + this.rand() * k.vary * (k.flutter + .35 * Math.exp(-f * 8)));
-    if (all || tc) missed[b] = Math.min(3, missed[b] + (tc ? 0 : .25) * (f + .1)); else if (lit && missed[b] > .25 + 1.2 * Math.abs(this.rand())) { this.bang(b, (.35 + .42 * missed[b]) * (.75 + .35 * this.rand()) * (this.soft ? .45 : 1)); missed[b] = 0; }
-    film[b] += (f - film[b]) * (1 - Math.exp(-nb * every / (f > film[b] ? .08 : spec.gas))); if (this.over > .5 && Math.abs(this.rand()) < every * (spec.pops[0] + spec.pops[1] * Math.max(0, film[b] - .1))) this.bang(b, .2 + spec.pops[2] * Math.abs(this.rand()) ** 2.5);
+    if (spec.chop) { const [r0, r1, on, off] = spec.chop, q = smooth(r1, r0, rpm) * smooth(.75, .4, f); this.well += ((this.sick ? 0 : 1) - this.well) * (1 - Math.exp(-every / (this.sick ? off : on))); if (this.sick ? this.well < this.turnAt : this.well > this.turnAt) { this.sick = !this.sick; this.turnAt = (this.sick ? .24 : .78) + .07 * this.rand(); } if (this.sick) { weak = 1 - .85 * q; if (Math.abs(this.rand()) < .7 * q) lit = false; } else weak = 1 + spec.chop[4] * q; }
+    const s = stale[i] * (1 - clamp(spec.wash[0] + spec.wash[1] * f ** .7 * (.45 + .55 * ve), 0, .97)); if (s > spec.wash[2] + .07 * this.rand() * k.vary) lit = false; if (off && Math.abs(this.rand()) < spec.wake.miss * off * k.vary) lit = false; if (this.foot > .5 && Math.abs(this.rand()) < spec.foot.miss) lit = false; stale[i] = lit ? 1 : s;
+    // the throttle of a two-stroke changes how well the cylinder is washed, not how full it is: a stroke that burns at idle burns hard
+    const full = spec.kind === 'stroke' ? lerp(Math.sqrt(ve), ve, f) : (.3 + .7 * f) * ve, e = full * (1 - s) * weak * (1 + spec.spread[i] * k.vary * this.odd) * (1 + this.rand() * k.vary * (k.flutter * (1 + 3 * off) * even + .35 * Math.exp(-f * 8)));
+    if (all || tc) missed[b] = Math.min(3, missed[b] + (tc ? 0 : .25) * (f + .1)); else if (lit && missed[b] > .25 + 1.2 * Math.abs(this.rand())) { this.bang(b, (.35 + .42 * missed[b]) * (.75 + .35 * this.rand()) * (this.soft ? .45 : 1) * spec.after); missed[b] = 0; }
+    film[b] += (f - film[b]) * (1 - Math.exp(-nb * every / (f > film[b] ? .08 : spec.gas))); if (this.over > .5 && Math.abs(this.rand()) < every * (spec.pops[0] + spec.pops[1] * Math.max(0, film[b] - .1))) this.bang(b, spec.pops[2] + spec.pops[3] * Math.abs(this.rand()) ** 2.5);
     this.burn[i] = lit ? Math.max(.03, e) : tc ? e * (this.soft ? spec.hard : spec.dim) : 0;
   }
-  bang(b, a) { b %= this.nb; this.popv[b] += a * this.k.pop; this.popd[b] = Math.exp(-1 / (this.fs * (.0004 + .0011 * Math.abs(this.rand())))); }
+  bang(b, a) { b %= this.nb; this.popv[b] += a * this.k.pop; const [d0, d1] = this.spec.bang || [.0004, .0011]; this.popd[b] = Math.exp(-1 / (this.fs * (d0 + d1 * Math.abs(this.rand())))); }
 
   // Renders n (up to 128) samples while the crank speed moves linearly from the last value to rpm.
   run(n, rpm) {
-    const { os, fs, sr, k, F, B, TF, TB, D, P, fy, lb, ty, lt, uz, off, pop, popv, popd, nz, nl, burn, IF, IB, Pi, li, box, exA, exB, inM, inS, mech, clat, body, hz, hy, ph, jit, rz, hx, fs_, fd, ts, td, fm, tm, lb2, spec, nb, nc, bank, own, off0, late, row1, row2, side, u: U, pace } = this, { VOL, DVOL, AEX, AIN, TRQ, VIN, DVIN } = this.tab, { per, bite, teeth, kind } = spec, EVD = spec.evd * U, IVO = spec.ivo * U, IVD = spec.ivd * U, FIRE = CYC - spec.evo * U, reeds = kind === 'stroke', lull = reeds ? .95 : .66 + .6 * this.fill, [h0, h1] = spec.hot || [530, 160], dt = 1 / fs, dA = this.dec[0], dB = this.dec[1];
+    const { os, fs, sr, k, F, B, TF, TB, D, P, fy, lb, ty, lt, uz, off, pop, popv, popd, nz, nl, burn, IF, IB, Pi, li, box, exA, exB, inM, inS, mech, clat, body, hz, hy, ph, jit, rz, hx, fs_, fd, ts, td, fm, tm, lb2, spec, nb, nc, bank, own, off0, late, row1, row2, side, u: U, pace } = this, { VOL, DVOL, AEX, AIN, TRQ, VIN, DVIN } = this.tab, { per, bite, teeth, kind } = spec, EVD = spec.evd * U, IVO = spec.ivo * U, IVD = spec.ivd * U, FIRE = CYC - spec.evo * U, inner = !!kind && FIRE < EVD, reeds = kind === 'stroke', lull = spec.lull || .66 + .6 * this.fill, [h0, h1] = spec.hot || [530, 160], dt = 1 / fs, dA = this.dec[0], dB = this.dec[1];
     let { th, w, wi, rng, flow } = this, r = this.rpm; const dr = (rpm - r) / (n * os);
     // gas temperature follows the load
     this.cg += (h0 + h1 * Math.sqrt(this.load) - this.cg) * (1 - Math.exp(-n / sr / .22));
@@ -108,7 +109,7 @@ export class Engine {
     const rt = k.rt, cj = 2 / (per + rt), kl = pole(k.smear, fs), kr = pole(k.end || 3400, fs), kn = pole(3000, fs), kn2 = pole(450, fs), kp = pole(1800, fs), steep = .877 * k.steep, refl = clamp(.93 - .55 * flow, .45, .93) * k.echo, gn = .16 * k.noise, back_ = k.back, vmax = 3 * os, vmin = 1 / vmax, look = Math.round(k.look * fs), look2 = Math.round(k.look * .5 * fs), khz = pole(2600 + 9000 * k.wide, fs), khz2 = pole(4200 + 14000 * k.wide, fs), gv = k.hiss * lerp(.8, k.turb, this.load);
     // intake constants
     const isr = 1 / sr, ikq = 345 * spec.throat / spec.swept * isr, il = spec.runner / 345 * sr, ib = Math.round(il), kim = pole(3000, sr), ath = .02 + .75 * this.thr ** 1.4, bn = box.n, bb = box.b, ba = box.a1, bc = box.a2, by = box.y1, bz = box.y2;
-    const kt = pole(420, sr), kr1 = pole(5200, sr), kr2 = pole(1500, sr), rd = Math.exp(-1 / (sr * .0005)), wh = this.wheel, me = this.mesh, dv = this.drive, nzin = .35 * this.thr * (1 - this.thr) * 4, gap = CYC / nc / (spec.taps || 2), dry = this.dry, [full, s1, s2] = spec.shake, rock = .3 * k.rock * (rpm / full) ** 2 * (.26 + .74 * this.load), [t2, t3, t4, t5] = teeth;
+    const kt = pole(420, sr), kr1 = pole(5200, sr), kr2 = pole(1500, sr), rd = Math.exp(-1 / (sr * .0005)), wh = this.wheel, me = this.mesh, dv = this.drive, nzin = .35 * this.thr * (1 - this.thr) * 4, gap = CYC / nc / (spec.taps || 2), dry = this.dry, loose = CYC * .45, [full, s1, s2] = spec.shake, rock = .3 * k.rock * (rpm / full) ** 2 * (.26 + .74 * this.load), [t2, t3, t4, t5] = teeth;
     let uz0 = hx[6], uz1 = hx[7], by0 = hx[8], rat = this.rat, tz = this.tz, rz0 = rz[0], rz1 = rz[1], fl = 0;
     for (let s = 0; s < n; s++) {
       for (let o = 0; o < os; o++) {
@@ -143,6 +144,7 @@ export class Engine {
             else { const g = .7 * ar * ar; q = (g - Math.sqrt(g * g - 4 * g * dl)) * .5; }
             P[i] = p - (1.33 * p * dv_ * st + kq * q) / v; pf = pm + q * (1 + (dl > 0 ? hy[bank[i]] * gv * (dl > 1 ? 1 : dl) : 0));     // blow-down hisses through the valve gap
           } else if (j >= FIRE && j < FIRE + st) { this.rng = rng; this.rpm = r; if (kind) this.turn(i); else this.ignite(i); rng = this.rng; }
+          if (inner && j >= FIRE && j < FIRE + st) { this.rng = rng; this.rpm = r; this.turn(i); rng = this.rng; }      // a rotor lights its next face while the last one still blows out
           F[i * N + w] = pf;
         }
         w = (w + 1) & M;
@@ -175,7 +177,7 @@ export class Engine {
 
       // Structure-borne: torque pulses, the first and second order shaking of the crank drive, gears and valve train.
       tz += kt * (tq - tz); const q1 = th * (4096 / 3600); body[s] = tz + rock * (s1 * SINE[q1 & 4095] + s2 * SINE[q1 * 2 + 700 & 4095]);
-      rat = rat * rd; { const x = th % gap; if (x < st) rat += .55 + .45 * wn; if (dry && wn > 1 - dry) rat += 1.1; }  // four valves per cylinder: two closing events per cylinder and cycle; dry: the plates of a dry clutch rattle while it is open
+      rat = rat * rd; { const x = th % gap; if (x < st) rat += .55 + .45 * wn; if (dry && th < loose && wn > 1 - dry) rat += k.plates * (.3 + .7 * ((wn - 1 + dry) / dry) ** 3); }  // four valves per cylinder: two closing events per cylinder and cycle; dry: the plates of a dry clutch knock together while it is open, most of them just after the strokes that push the crank
       rz0 += kr1 * (wn * rat - rz0); rz1 += kr2 * (rz0 - rz1);
       let g = 0; const fc = r / 60;
       for (let i = 0; i < 6; i++) {

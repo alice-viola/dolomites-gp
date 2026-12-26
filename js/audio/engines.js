@@ -55,16 +55,17 @@ export const ENGINES = {
     spread: [.07, -.05, -.065, .045], skew: [0, 46, -30, 24], reach: [.008, -.012, .014, -.009],
     seat: [0, 3, 1, 2], seats: 4, side: [1, -1, 1, -1],
     box: [[265, 2, .5], [390, 3, .4], [820, 3, .6], [610, 3.5, -.4], [1450, 3, -.5], [1180, 3, .5], [520, 2.6, -1], [2300, 3, -.5], [980, 3.5, .8], [3400, 2.5, .5], [2700, 2.5, .7]],
-    k: { vary: 1, noise: .6, hiss: .8, steep: 1.35, look: 1.6e-4, smear: 3200, back: .9, echo: -.92, end: 1500, blow: 7.5, valve: .85, prim: .33, tail: .37, rt: 10, spread: 2.4, uneven: 2, low: 1, scatter: 1, flutter: .06, drift: .004, turb: .1, wide: .4, pop: .8, whine: .7, rattle: 1.2, rock: .8 },
+    k: { vary: 1, noise: .6, hiss: .8, steep: 1.35, look: 1.6e-4, smear: 3200, back: .82, echo: -.92, end: 1500, blow: 7.5, valve: .85, prim: .33, tail: .37, rt: 10, spread: 2.4, uneven: 2, low: 1, scatter: 1, flutter: .06, drift: .004, turb: .1, wide: .4, pop: .8, whine: .7, rattle: 1.2, plates: 18, rock: .8 },
     pull: [[1500, .24], [4000, .30], [6000, .40], [8000, .54], [8600, .62], [9400, .88], [10500, .97], [11500, 1], [12800, .97], [13400, .86]],      // what a cylinder burns over the revs: the jump is the moment the chambers begin to help
-    wash: [.10, .92, .60], gas: .9, pops: [1.0, 9, 1.1],                                      // how well it cleans itself: closed, more at full throttle; the share of old gas that puts the fire out. Seconds the fuel film lasts; crackle on the over-run: always, with film, strength
+    wash: [.10, .92, .60], gas: .9, pops: [1.4, 9, .2, 2.0], after: .6,                                      // how well it cleans itself: closed, more at full throttle; the share of old gas that puts the fire out. Seconds the fuel film lasts; crackle on the over-run: always, with film, strength
+    wake: { rpm: [8450, 9450], miss: .16, even: .45, air: [.45, 1.35], pres: [-6, 2.5], top: [.26, 1] }, ease: .12, calm: [3200, 5200], head: .06, lull: .95, raise: 20,      // where the chambers begin to help: share of strokes that fail below it even at full throttle; treble, presence (dB) and roll-off below and above. Seconds the microphone needs to open up again
     dry: .012, ring: [[640, 14, 1], [985, 18, -1], [1420, 20, .9], [2130, 24, -.8], [2890, 26, .8], [3950, 28, .6]],      // dry clutch; sheet metal of the chambers
     ve: [3000, 11000], up: [5000, 9000], bite: 1.6, miss: .1, taps: 1,
     shake: [13300, .8, .3], teeth: [40, 80, 34, 17], mesh: [6.4, 6.4, 7.4, 8.3, 9.1, 9.8, 10.4], roll: 2.0,
-    idle: 2800, over: 5000, low: [4400, 3000], rest: [.13, .05], torque: 100, cuts: 8, dim: .4, hard: .1, crack: 8000, gap: .030,
+    idle: 2800, over: 5000, low: [4400, 3000], rest: [.13, .05], torque: 100, cuts: 8, dim: .4, hard: .1, crack: 8000, gap: .042, bangs: 0,
     scale: 19250 / 13300, form: [900, 1, 1900], pres: [3000, 1], deep: 3, firm: 3, open: .8, lag: .018, blip: .8, quick: 1, slip: .03, sway: [.12, .12], thin: 0, mute: 1,
     tin: [[1900, 9, 1], [2750, 11, 1], [3900, 12, .9], [5600, 12, .8]], cab: [[90, 2.5, .8], [160, 3, 1], [280, 3.5, .9], [450, 4, .6]],
-    level: [[0, -40], [1500, -30], [2600, -26.5], [4000, -24.4], [6000, -21.6], [8000, -19], [8600, -18], [9400, -14.2], [10500, -13], [12000, -11.9], [13300, -11.2], [14200, -11]],
+    level: [[0, -40], [1500, -30], [2600, -26.5], [4000, -24.4], [6000, -21.6], [8000, -19], [8600, -18], [9400, -14.2], [10500, -13.3], [11500, -11.9], [12500, -11.3], [13300, -10.9], [14200, -10.7]],
     views: {
       chase: { far: .80, lag: .03, width: .16, corner: 3000, form: 3, weight: 3, inn: .30, inC: 3600, refl: .28, body: .10, car: .7 },
       tcam: { far: .74, lag: .02, width: .16, corner: 3000, form: 3, weight: 1, inn: .42, inC: 5200, refl: .30, body: .14, mech: .12, lf: .60, hf: .50, car: .6 },
@@ -81,20 +82,21 @@ export const ENGINES = {
     spread: [.07, -.055, -.03, .05], skew: [10, -14, 8, -6], reach: [.012, -.018, .02, -.012],
     seat: [0, 2, 1, 3], seats: 4, side: [1, -1, 1, -1],
     box: [[180, 2, .5], [310, 3, .5], [640, 2.6, .8], [480, 3.5, -.5], [1150, 2.8, -.6], [900, 3, .6], [400, 2.6, -.8], [1900, 3, -.5], [760, 3.5, .7], [2800, 2.5, .4], [2300, 2.5, .6]],
-    k: { vary: 1, noise: .9, hiss: 1, steep: 1.35, look: 1.6e-4, smear: 3600, back: .45, echo: 1, blow: 8.5, valve: 1, prim: .52, tail: .80, rt: 2.4, spread: 3, uneven: 2.4, low: 1, scatter: 1, flutter: .07, drift: .004, turb: .12, wide: .45, pop: 1.3, whine: 1, rattle: .7, rock: .6 },
-    pull: [[1000, .5], [2500, .62], [4000, .80], [5500, .94], [6500, 1], [8000, .97], [9000, .92], [9500, .84]], wash: [.30, .72, .66], gas: 1.6, pops: [2.2, 14, 1.5],
-    chop: [2600, 4600, .085, .06],                                                           // below the first and gone above the second: how long the rotors run together and how long they are down, in seconds
+    k: { vary: 1, noise: .7, hiss: .8, steep: .85, look: 1.6e-4, smear: 3600, back: .30, echo: .6, blow: 4.5, valve: 1, prim: .56, tail: 1.1, rt: 2.4, spread: 3, uneven: 2.4, low: 1, scatter: .3, flutter: .07, drift: .004, turb: .12, wide: .45, pop: 1.3, whine: 1, rattle: .15, rock: .6 },
+    pull: [[1000, .5], [2500, .62], [4000, .80], [5500, .94], [6500, 1], [8000, .97], [9000, .92], [9500, .84]], wash: [.30, .72, .66], gas: 1.6, pops: [2.2, 13, .04, .08], after: .06, bang: [.0009, .0024],
+    ease: .15, shut: .3, calm: [2600, 4200], head: .015, part: [4.2, .4, .16], lull: .92, raise: 14, chop: [2600, 4600, .105, .075, 1.6],                                                           // below the first and gone above the second: how long the rotors run together and how long they are down, in seconds
     ve: [2000, 6500], up: [3000, 6500], bite: 1.4, miss: .1, taps: 1,
-    shake: [9300, .5, .25], teeth: [47, 94, 31, 19], mesh: [16, 16, 19, 22, 24, 26], roll: 2.23,
-    idle: 2000, over: 3600, low: [3600, 2300], rest: [.20, .06], torque: 610, cuts: 4, dim: .2, hard: .05, crack: 4500, gap: .10, bangs: 3, boom: 1.4,
-    scale: 19250 / 9300, form: [1200, 1.2, 1800], pres: [3000, 1], deep: 3, firm: 0, open: .6, lag: .035, blip: .85, quick: 0, slip: .015, sway: [.2, .2], thin: .2, mute: 1.05,
+    shake: [9300, .5, .25], teeth: [47, 94, 31, 19], mesh: [11.4, 11.4, 13.7, 16.6, 19.3, 21.7], roll: 2.23,
+    idle: 2000, over: 3600, low: [3600, 2300], rest: [.34, .05], torque: 610, cuts: 4, dim: .2, hard: .05, crack: 4500, gap: .108, late: .2, foot: { close: .003, open: .006, load: .016, miss: .15, raise: 15, gate: .55, kick: .3, crack: .04 },      // up-shift by hand, seconds the throttle takes to close and to open, for the load to come back, share of strokes that fail meanwhile, dB more exhaust, overload left, kick of the next gear, seconds until the crack that the game sends with it is heard
+    bangs: 0, boom: 1.4,
+    scale: 19250 / 9300, form: [1200, 1.2, 1800], pres: [3000, 1], deep: 3, firm: 0, open: .6, lag: .035, blip: .85, quick: 1, slip: .015, sway: [.2, .2], thin: .2, mute: 1.05,
     tin: [[1500, 7, 1], [2300, 9, 1], [3300, 9, .9], [4700, 8, .7]], cab: [[62, 2.5, 1], [104, 3, 1], [171, 3, .9], [288, 3.5, .7]],
-    level: [[0, -40], [1000, -29], [1800, -24.5], [2600, -22.6], [4000, -19.2], [5500, -16.2], [7000, -13.8], [8000, -12.6], [9000, -11.3], [9500, -11]],
+    level: [[0, -40], [1000, -29], [1800, -24.5], [2600, -22.6], [4000, -18.8], [5500, -15.4], [7000, -12.8], [8000, -11.5], [9000, -10.1], [9500, -9.8]],
     views: {
-      chase: { width: .18, corner: 3000, form: 2, weight: 1, inn: .26, inC: 3200, refl: .34, body: .10, shell: 0 },
-      tcam: { width: .18, corner: 3000, form: 2, weight: 0, inn: .36, inC: 4600, refl: .40, body: .12, mech: .14, lf: .45, hf: .40, shell: 0 },
-      cockpit: { width: .08, corner: 1300, air: .55, top: 6200, form: 2, pres: 2, weight: 4, inn: .34, inC: 1900, refl: .55, body: .55, mech: .55, clat: .25, roar: .2, lf: .30, hf: .05, wet: .25, car: 1.1, out: .12, pat: 1, gain: -.4, shell: 0 },
-      trackside: { corner: 3400, inn: .12, shell: 0 },
+      chase: { width: .18, corner: 3000, air: .15, top: 13000, form: 2, pres: 1, weight: 4, clat: .06, inn: .26, inC: 3200, refl: .34, body: .06, shell: 0 },
+      tcam: { width: .18, corner: 3000, air: .25, top: 14000, form: 2, pres: 1.5, weight: 3, clat: .08, inn: .36, inC: 4600, refl: .40, body: .12, mech: .14, lf: .45, hf: .40, shell: 0 },
+      cockpit: { width: .08, corner: 750, air: .12, top: 3000, form: 1, pres: -2, weight: 7, inn: .34, inC: 1500, refl: .55, body: .42, mech: .2, clat: .25, roar: .2, lf: .30, hf: .05, wet: .25, car: 1.1, out: .12, pat: 1, gain: 1.2, shell: 0 },
+      trackside: { corner: 3400, air: .3, top: 14000, pres: 1.5, weight: 2, clat: .05, inn: .12, gain: 1.7, shell: 0 },
       menu: { inn: .12, inC: 1200, shell: 0 },
     },
   },

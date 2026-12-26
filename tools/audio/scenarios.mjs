@@ -1,6 +1,6 @@
 // Test runs for the sound, shared by render.mjs (node) and dev/audio.html (browser), so both play exactly the same thing.
 import { FIELDS, pack } from '../../js/audio/mixer-dsp.js';
-import { Driver, LapDemo, VMAX, BIKE } from './driver.mjs';
+import { Driver, LapDemo, VMAX, BIKE, GP, ROTARY } from './driver.mjs';
 
 const clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, ramp = (t, a, b) => clamp((t - a) / (b - a));
 const base = { rpm: 4500, throttle: 0, torque: 0, cut: 0, limiter: false, shifting: false, gear: 0, clutch: 1, speed: 0, slipLong: 0, slipLat: 0, tyreLoad: 1, surface: 'asphalt', roughness: .1, wallL: 60, wallR: 60, height: 0, tunnel: 0, crowd: 0, river: 0, trackside: null };
@@ -50,12 +50,36 @@ Object.assign(SCENARIOS, Object.fromEntries(Object.entries({
   flyby: { len: 9, view: 'trackside', f: (t => t)(flyby(6, 70)) },
 }).map(([k, v]) => ['four_' + k, { ...v, engine: 'four' }])));
 
+// ---- the 500 two-stroke and the four rotors: the same programme for both, M: what the driver holds at the start, how far a blip goes, the speed of the fly-by, revs from and to
+const NEW = { gp: { K: GP, hold: 10500, blip: 9500, pass: 78, lo: 2800, hi: 13400, half: 7500, tq: 100, drag: -4, stop: .95 }, rotary: { K: ROTARY, hold: 6800, blip: 6300, pass: 84, lo: 2000, hi: 9400, half: 5000, tq: 580, drag: -60, stop: .4, crack: true } };
+for (const [name, M] of Object.entries(NEW)) {
+  const { K, lo, hi, tq, drag } = M, b = { ...base, rpm: K.idle }, top = K.vmax.length - 1, span = (t, x, y) => x + (y - x) * ramp(t, .5, 9.5), swp = t => ({ s: { ...b, rpm: span(t, lo, hi), throttle: 1, torque: tq, gear: 3, speed: 45 } });
+  const slow = (v, gear, to, o) => { let d, out; return (t, dt) => { if (t === 0) { d = new Driver({ kind: K, v, gear, rpm: v / K.vmax[gear] * K.max }); out = false; } d.ev.length = 0; for (let k = 0; k < 4; k++) { out ||= d.v < to; d.step(dt / 4, t < .8 || out ? 1 : 0, t > .9 && !out ? 1 : 0); } return { s: d.state(dt, o), ev: d.ev }; }; };
+  // the cracks with a flame that the game sends while the rotors are pushed along above 5,200 rpm and at gear changes
+  const crack = f => { if (!M.crack) return f; let left, seed; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647; return (t, dt) => { if (t === 0) { left = .07; seed = 5; } const q = f(t, dt), r = q.s.rpm, ev = [...q.ev || []]; if (q.ev?.some(e => e === 'upshift' && r > 7600 || e === 'downshift' && r > 5200)) ev.push(['backfire', .5 + .4 * rnd()]); if (q.s.throttle < .06 && r > 5200) { if ((left -= dt) <= 0) { ev.push(['backfire', .25 + .6 * rnd() * Math.min(1, r / 9000)]); left = .11 * (.35 + 1.5 * rnd()); } } else left = .07; return { ...q, ev }; }; };
+  // twenty seconds to listen to: idle, two blips, away, up through the gears, then the brakes and down again to idle
+  const run = o => { let d; return (t, dt) => { if (t === 0) d = new Driver({ kind: K }); d.ev.length = 0; const T = t - 3.2; if (T < 0) { const r = [.9, 1.75].map(a => t - a).filter(x => x >= 0 && x < .85).at(-1), a = r === undefined ? 0 : clamp(r / .24) ** .75 * (1 - clamp((r - .24) / .6)) ** 1.5; d.rpm = t > 2.6 ? d.rpm + (M.hold - d.rpm) * (1 - Math.exp(-dt / .12)) : K.idle + (M.blip - K.idle) * a; return { s: { ...b, rpm: d.rpm, throttle: t > 2.6 ? .5 : r !== undefined && r < .24 ? 1 : 0, torque: 0, gear: 0, clutch: 0, ...o }, ev: [] }; } const stop = T > 10.6; for (let k = 0; k < 4; k++) d.step(dt / 4, stop ? 0 : 1, stop && d.v > 12 ? M.stop : 0); return { s: d.state(dt, o), ev: d.ev }; }; };
+  Object.assign(SCENARIOS, Object.fromEntries(Object.entries({
+    idle: { len: 5, f: () => ({ s: { ...b, clutch: 0 } }) }, idle_menu: { len: 5, view: 'menu', f: () => ({ s: { ...b, clutch: 0 } }) },
+    blips: { len: 6, f: t => { const k = t % 1.7, on = t > .5 && t < 5.4 && k > .5 && k < .76, r = t > .5 ? k - .5 : -1, a = clamp(r / .28), c = clamp((r - .28) / .8); return { s: { ...b, throttle: on ? 1 : 0, rpm: r < 0 ? K.idle : K.idle + (M.blip - K.idle) * a ** .75 * (1 - c) ** 1.5, torque: on ? tq * .8 : drag } }; } },
+    launch: { len: 16, f: launch({}, K, M.hold) }, launch_tcam: { len: 16, view: 'tcam', f: launch({}, K, M.hold) }, launch_cockpit: { len: 16, view: 'cockpit', f: launch({}, K, M.hold) }, launch_street: { len: 12, f: launch(STREET, K, M.hold) }, rain: { len: 10, f: launch({ ...STREET, rain: 1 }, K, M.hold) },
+    brake: { len: 9, f: slow(K.vmax[top] * .93, top, 17, STREET) }, brake_tcam: { len: 9, view: 'tcam', f: slow(K.vmax[top] * .93, top, 17, STREET) }, brake_cockpit: { len: 9, view: 'cockpit', f: slow(K.vmax[top] * .93, top, 17, {}) },
+    sweep: { len: 10, f: swp }, sweep_tcam: { len: 10, view: 'tcam', f: swp }, sweep_cockpit: { len: 10, view: 'cockpit', f: swp }, sweep_off: { len: 10, f: t => ({ s: { ...b, rpm: span(t, hi, lo), throttle: 0, torque: drag, gear: 3, speed: 45 } }) }, sweep_part: { len: 10, f: t => ({ s: { ...b, rpm: span(t, lo, hi), throttle: .3, torque: tq * .25, gear: 3, speed: 45 } }) },
+    limiter: { len: 4, f: t => ({ s: { ...b, rpm: K.max * (.9 + .1 * ramp(t, 0, 1)), throttle: 1, torque: tq, limiter: t > 1, gear: top, speed: K.vmax[top] } }) },
+    tc: { len: 5, f: t => ({ s: { ...b, rpm: K.max * (.5 + .45 * ramp(t, .4, 4.6)), throttle: .2 + .8 * ramp(t, .3, 1), torque: tq * .8, cut: .16 * ramp(t, .6, 1) * (1 - ramp(t, 3, 4.2)), slipLong: .5 * ramp(t, .6, 1) * (1 - ramp(t, 3, 4.2)), gear: 2, speed: 18 + 22 * ramp(t, .4, 4.6), ...STREET } }) },
+    open: { len: 4, f: t => { const on = t % 1.3 > .6; return { s: { ...b, rpm: M.half + (on ? .1 * K.max * (t % 1.3 - .6) : 0), throttle: on ? 1 : 0, torque: on ? tq : drag, gear: 3, speed: 32 } }; } },
+    lift: { len: 5, f: t => ({ s: { ...b, rpm: t < 1.2 ? K.max * .95 : Math.max(K.max * .35, K.max * .95 * Math.exp(-(t - 1.2) / 3)), throttle: t < 1.2 ? 1 : 0, torque: t < 1.2 ? tq : drag, gear: 3, speed: 50 } }) },
+    flyby: { len: 9, view: 'trackside', f: (f => t => { const q = f(t); q.s.rpm = K.max * (.9 + .006 * t); q.s.torque = tq; q.s.gear = top; return q; })(flyby(6, M.pass)) },
+    run: { len: 20, f: run(STREET) }, run_tcam: { len: 20, view: 'tcam', f: run(STREET) }, run_cockpit: { len: 20, view: 'cockpit', f: run(STREET) },
+  }).map(([k, v]) => [name + '_' + k, { ...v, f: crack(v.f), engine: name }])));
+}
+
 // Samples a scenario at a slightly irregular 60 Hz, like a real game: { sec, view, times, states (packed), events: [index of the state, name, strength, pan] }.
 export function script(name, sr = 48000) {
   const { len, f, view = 'chase', engine = 'v10' } = SCENARIOS[name], times = [], packed = [], events = []; let next = 0, prev = 0, jit = 0;
   for (let i = 0; i < len * sr; i += 128) {
     const t = i / sr; if (t < next) continue; const first = next === 0, dt = first ? 1 / 60 : t - prev, { s, ev } = f(first ? 0 : t, dt);
-    for (const e of ev || []) events.push([times.length, e, 1, 0]); times.push(t); packed.push(pack({ ...s, dt }, new Float32Array(FIELDS.length))); prev = t; jit = (jit * 16807 + 11) % 2147483647; next += 1 / 60 + (jit / 2147483647 - .5) * .004;
+    for (const e of ev || []) events.push(Array.isArray(e) ? [times.length, e[0], e[1], 0] : [times.length, e, 1, 0]); times.push(t); packed.push(pack({ ...s, dt }, new Float32Array(FIELDS.length))); prev = t; jit = (jit * 16807 + 11) % 2147483647; next += 1 / 60 + (jit / 2147483647 - .5) * .004;
   }
   const states = new Float32Array(packed.length * FIELDS.length); packed.forEach((p, i) => states.set(p, i * FIELDS.length)); return { name, sec: len, view, engine, times, states, events };
 }

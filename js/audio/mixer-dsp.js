@@ -39,7 +39,7 @@ export class GameSound {
     this.cur = f(FIELDS.length); this.tgt = f(FIELDS.length); this.stp = f(FIELDS.length); this.left = 0; this.dt = 1 / 60; this.quiet = 1e9; this.live = 0;
     const idle = pack({ rpm: 0 }, new Float32Array(FIELDS.length)); this.cur.set(idle); this.tgt.set(idle);
     this.v = table('chase', this.spec); this.vt = table('chase', this.spec); this.view = 'chase'; this.vol = { master: 1, engine: 1, effects: 1, ambience: 1 }; this.vs = { ...this.vol };
-    this.t = 0; this.tick = 3; this.tsD = 60; this.sgn = 1; this.cutTo = 0; this.rpm = 0; this.blip = 0; this.blipT = 0; this.shiftT = 0; this.sinceUp = 9; this.sinceDown = 9; this.lim = 0; this.osc = 0; this.oscP = 0; this.hunt = 0; this.surge = 0; this.jit = 0; this.bump = 0; this.bumpV = 0; this.tcP = 0; this.over = 0; this.pops = 0; this.tcJ_ = 0; this.limJ = 0; this.limD = 0; this.live_ = 0; this.wasShift = false; this.wasCut = 0; this.open = 0; this.slow = 0;
+    this.t = 0; this.tick = 3; this.tsD = 60; this.sgn = 1; this.cutTo = 0; this.rpm = 0; this.blip = 0; this.blipT = 0; this.shiftT = 0; this.sinceUp = 9; this.sinceDown = 9; this.lim = 0; this.osc = 0; this.oscP = 0; this.hunt = 0; this.surge = 0; this.jit = 0; this.bump = 0; this.bumpV = 0; this.tcP = 0; this.over = 0; this.pops = 0; this.tcJ_ = 0; this.limJ = 0; this.limD = 0; this.live_ = 0; this.pedal = 1; this.held = null; this.wasShift = false; this.wasCut = 0; this.open = 0; this.slow = 0;
     this.L = b(); this.R = b(); this.S = b(); this.eL = b(); this.eR = b(); this.fL = b(); this.fR = b(); this.aL = b(); this.aR = b(); this.nil = b(); this.X = b(); for (const k of ['l', 'r', 'il', 'ir', 'cx', 'cb', 'nz']) this[k] = f(CH);
     this.asp = 0; this.z = f(24); this.duck = 0;
     this.hp = [new Biquad(sr).hp(38), new Biquad(sr).hp(38)]; this.top = [new Biquad(sr).lp(16500, .6), new Biquad(sr).lp(16500, .6)];
@@ -73,8 +73,8 @@ export class GameSound {
     const { shots: s, amb, eng, rng } = this, r = () => .85 + .3 * rng.uni();
     switch (name) {
       case 'upshift': this.shiftT = this.spec.gap || .034; this.sinceUp = 0; s.hit('clunk', .7 * g, 0); break;
-      case 'downshift': this.sinceDown = 0; this.blipT = .1; s.hit('clunk', 1 * g, 0); this.pops = 3 + (rng.uni() * 4 | 0) + (this.spec.bangs || 0); break;
-      case 'backfire': eng.bang(rng.uni() < .5 ? 0 : 1, 2.2 * g * r()); eng.bang(rng.uni() < .5 ? 0 : 1, 1.2 * g * r()); s.hit('boom', .55 * g * (this.spec.boom || 1), pan); break;
+      case 'downshift': this.sinceDown = 0; this.blipT = .1; s.hit('clunk', 1 * g, 0); this.pops = (3 + (rng.uni() * 4 | 0)) * (this.spec.bangs ?? 1); break;
+      case 'backfire': if (this.spec.foot && this.shiftT > this.spec.gap - .02 && !this.held) { this.held = [g, pan]; break; } this.held = null; eng.bang(rng.uni() < .5 ? 0 : 1, 2.2 * g * r()); eng.bang(rng.uni() < .5 ? 0 : 1, 1.2 * g * r()); s.hit('boom', .55 * g * (this.spec.boom || 1), pan); break;
       case 'wall': s.hit('wall', g * r(), pan); if (g > .6) s.hit('scrape', g * .5, pan); break;
       case 'scrape': case 'bottom': case 'kerbhit': s.hit(name, g * r(), pan); break;
       case 'land': s.hit('land', g * r(), pan); if (g > .7) s.hit('bottom', g * .5, pan); break;
@@ -128,18 +128,20 @@ export class GameSound {
     const { cur, eng, rng, spec } = this; this.sinceUp += dt; this.sinceDown += dt;
     // auto-blip: rev match on a downshift even if the game keeps the throttle closed
     if (this.blipT > 0) this.blipT -= dt; this.blip += ((this.blipT > 0 ? spec.blip : 0) - this.blip) * (1 - Math.exp(-dt / (this.blipT > 0 ? .008 : .022)));
-    const thr = clamp(Math.max(thr0, this.blip)); this.shiftT -= dt;
-    const down = spec.quick && this.sinceDown < .25, shift = this.shiftT > 0 || (cur[F.shifting] && this.sinceUp > .12 && !down);      // the bike changes down without a pause: its throttle opens by itself and the ignition stays on
-    if (!shift && this.wasShift) { this.osc = 1; this.oscP = 0; } this.wasShift = shift;      // the drivetrain winds up when the torque comes back
+    const thr1 = clamp(Math.max(thr0, this.blip)); this.shiftT -= dt;
+    const down = spec.quick && this.sinceDown < .25, pause = this.shiftT > 0 || (cur[F.shifting] && this.sinceUp > (spec.late || .12) && !down);      // quick: changes down without a pause, the throttle opens by itself and the ignition stays on
+    // foot: gears changed by hand, without an ignition cut. The driver closes the throttle for the length of the pause and the engine burbles on while its revs fall
+    const H = spec.foot; if (H && this.held && this.shiftT < spec.gap - H.crack) this.event('backfire', ...this.held); const lift = H && pause, shift = pause && !lift; if (H) this.pedal += ((lift ? 0 : 1) - this.pedal) * (1 - Math.exp(-dt / (lift ? H.close : H.open))); const thr = H ? thr1 * this.pedal : thr1; eng.foot = H ? 1 - this.pedal : 0;
+    if (!pause && this.wasShift) { this.osc = 1; this.oscP = 0; } this.wasShift = pause;      // the drivetrain winds up when the torque comes back
     this.osc *= Math.exp(-dt / .075); this.oscP += dt * 17;
     // hard limiter: whole-engine cuts at about 19 Hz, never quite regular
     let cutAll = shift ? 1 : 0; if (cur[F.limiter] && !lost) { this.lim -= dt; if (this.lim < -.021 * (1 + .25 * this.limJ)) { this.limJ = rng.next(); this.lim = .03 * (1 + .25 * rng.next()); } } else { this.lim = .01; this.limJ = 0; }
     this.limD += ((cur[F.limiter] && this.lim < 0 ? 1 : 0) - this.limD) * (1 - Math.exp(-dt / .012));
     // traction control: whole cylinders are cut in patterns that hold for a few engine cycles, alternating between hard and soft about 20 times a second. That is the growling stutter.
-    const cut = lost || down ? 0 : cur[F.cut]; this.tcP += dt * (21 + 6 * this.tcJ_); if (this.tcP >= 1) { this.tcP -= 1; this.tcJ_ = rng.next(); } const limOn = cur[F.limiter] && !lost, tc = limOn ? (this.lim < 0 ? .5 : .1) : cut > .01 ? Math.round(spec.cuts * clamp(cut * (this.tcP < .5 ? 1.35 : .65) + .03)) / spec.cuts : 0; eng.soft = !!cur[F.limiter]; if (spec.dry) eng.dry = spec.dry * (cur[F.gear] < 1 || lost ? 1 : 1 - cur[F.clutch]);
+    const cut = lost || down || lift ? 0 : cur[F.cut]; this.tcP += dt * (21 + 6 * this.tcJ_); if (this.tcP >= 1) { this.tcP -= 1; this.tcJ_ = rng.next(); } const limOn = cur[F.limiter] && !lost, tc = limOn ? (this.lim < 0 ? .5 : .1) : cut > .01 ? Math.round(spec.cuts * clamp(cut * (this.tcP < .5 ? 1.35 : .65) + .03)) / spec.cuts : 0; eng.soft = !!cur[F.limiter]; if (spec.dry) eng.dry = spec.dry * (cur[F.gear] < 1 || lost ? 1 : 1 - cur[F.clutch]);
     const over = thr < .035 && rpm0 > spec.over; this.over += ((over ? 1 : 0) - this.over) * (1 - Math.exp(-dt / .012));
     const idle = smooth(spec.low[0], spec.low[1], rpm0), ft = Math.max(thr ** .85, (spec.rest[0] + spec.rest[1] * this.hunt) * idle, over ? .06 : .1); eng.fill += (ft - eng.fill) * (1 - Math.exp(-dt * Math.max(rpm0, 1500) / 26));
-    eng.thr = Math.max(thr, .06 * idle); eng.load += (eng.fill - eng.load) * (1 - Math.exp(-dt / spec.lag)); eng.cut = tc; eng.cutAll = cutAll; eng.over = this.over;
+    eng.thr = Math.max(thr, .06 * idle); eng.load += (eng.fill - eng.load) * (1 - Math.exp(-dt / (H && eng.fill > eng.load ? H.load : spec.lag))); eng.cut = tc; eng.cutAll = cutAll; eng.over = this.over;
     eng.drive = clamp(.18 + Math.abs(cur[F.torque]) / spec.torque * (.25 + .75 * cur[F.clutch]), .18, 1.1) * smooth(300, 3000, rpm0); eng.wheel = spd / spec.roll; eng.mesh = spec.mesh[clamp(cur[F.gear], 0, 7) | 0] || spec.mesh[0];
     if (spec.open) { this.slow += (thr0 - this.slow) * (1 - Math.exp(-dt / .16)); this.open = clamp((thr0 - this.slow) * 1.3) * spec.open; }      // the first gulps after the throttle opens are the loudest: the bark of the intake
     this.hunt += (rng.next() * 2.6 - this.hunt) * (1 - Math.exp(-dt / .1)); this.surge += (rng.next() * 9 - this.surge) * (1 - Math.exp(-dt / .4)); this.jit += (rng.next() * 3 - this.jit) * (1 - Math.exp(-dt / .008));

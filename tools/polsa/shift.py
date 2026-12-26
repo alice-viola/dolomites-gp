@@ -1,7 +1,7 @@
 """House outlines of the street map are up to 4 m beside the measured roofs: find for every group of touching houses the shift that fits the heights best -> data/polsa/shift.json {house id: [dx, dz]}"""
 import sys, json, numpy as np; sys.path[:0] = ['tools', 'tools/polsa']; import grid, osm; from scipy import ndimage as nd; from scipy.spatial import cKDTree; from PIL import Image, ImageDraw
 P = np.load('data/polsa/centerline.npz')['p'] if len(sys.argv) < 2 else np.load('raw/polsa/route.npz')['p']; T = cKDTree(P[::10]); H = [h for h in osm.houses(raw=True) if T.query(h['o'][0].mean(0))[0] < 520]; n = len(H); BB = np.array([[*np.min([r.min(0) for r in h['o']], 0), *np.max([r.max(0) for r in h['o']], 0)] for h in H]); print(n, 'houses')
-A, B = grid.arr('dsm', np.uint16, .5), grid.arr('dtm', np.uint16, .5); C = .5
+A, B = grid.arr('dsm', np.uint32, .5), grid.arr('dtm', np.uint32, .5); C = .5
 # groups: outlines that touch (drawn with 0.5 m of thickness)
 par = list(range(n))
 def root(a):

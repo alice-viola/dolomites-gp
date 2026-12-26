@@ -15,7 +15,7 @@ def ortho():
 def refine(q, inside, W=5.5, hw=3.2):
     """centre the line on the road that the ground model and the photo show: flat, smooth and not green"""
     n = len(q); t = np.gradient(nd.gaussian_filter1d(q, 3, axis=0, mode='nearest'), axis=0); t /= np.hypot(*t.T)[:, None]; nr = np.c_[-t[:, 1], t[:, 0]]; o = np.arange(-W - hw, W + hw + .01, .25); X = q[:, 0][:, None] + nr[:, 0][:, None] * o; Z = q[:, 1][:, None] + nr[:, 1][:, None] * o
-    h = grid.sample(grid.arr('dtm', np.uint16, .5), X, Z, .5) / 100; h = nd.uniform_filter1d(h, 3, axis=0); c = ortho()(X, Z).astype(float); g = nd.uniform_filter1d(np.clip((2 * c[..., 1] - c[..., 0] - c[..., 2]) / (c.sum(-1) + 30) * 9 - .25, 0, 1), 5, axis=0)
+    h = grid.sample(grid.arr('dtm', np.uint32, .5), X, Z, .5) / 100; h = nd.uniform_filter1d(h, 3, axis=0); c = ortho()(X, Z).astype(float); g = nd.uniform_filter1d(np.clip((2 * c[..., 1] - c[..., 0] - c[..., 2]) / (c.sum(-1) + 30) * 9 - .25, 0, 1), 5, axis=0)
     k = int(hw / .25); D = np.arange(k, len(o) - k); cost = np.zeros((n, len(D))); w = np.arange(-k, k + 1) * .25
     for a, i in enumerate(D):
         H = h[:, i - k:i + k + 1]; m = H.mean(1, keepdims=True); b = np.clip(((H - m) * w).sum(1) / (w * w).sum(), -.07, .07)[:, None]; e = np.abs(H - m - b * w); cost[:, a] = np.minimum(e, .4).mean(1) / .08 + 1.3 * g[:, i - k:i + k + 1].mean(1)
@@ -38,7 +38,7 @@ for (x0, z0, x1, z1), (a0, b0, a1, b1) in grid.windows(own, 256, 60, 40):
     w, h = int((a1 - a0) * 2), int((b1 - b0) * 2); im = Image.new('L', (w, h)); dr = ImageDraw.Draw(im); f = lambda r: [((x - a0) * 2, (z - b0) * 2) for x, z in r]
     for k in np.where((BB[:, 0] < a1) & (BB[:, 2] > a0) & (BB[:, 1] < b1) & (BB[:, 3] > b0))[0]: [dr.polygon(f(r), fill=1) for r in B[k]['o']]; [dr.polygon(f(r), fill=0) for r in B[k]['h']]
     for r in isl: dr.polygon(f(r), fill=2)
-    a = np.array(im); i, j = grid.cell(a0, b0, .5); q = lambda n: grid.sample(grid.arr(n, np.uint16, .5), a0 + (np.arange(w) + .5)[None] * .5, b0 + (np.arange(h) + .5)[:, None] * .5, .5)
+    a = np.array(im); i, j = grid.cell(a0, b0, .5); q = lambda n: grid.sample(grid.arr(n, np.uint32, .5), a0 + (np.arange(w) + .5)[None] * .5, b0 + (np.arange(h) + .5)[:, None] * .5, .5)
     roof = (q('dsm') - q('dtm') > 260) & nd.binary_dilation(a == 1, iterations=5); a[roof & (a == 0)] = 1 # measured roofs next to the outlines
     s = a > 0; d = (np.minimum(nd.distance_transform_edt(~s), 80) - np.minimum(nd.distance_transform_edt(s), 80)) * .5; i, j = grid.cell(x0, z0, .5); u, v = int((z0 - b0) * 2), int((x0 - a0) * 2); DF[i:i + 512, j:j + 512] = d[u:u + 512, v:v + 512]; SOL[i:i + 512, j:j + 512] = a[u:u + 512, v:v + 512]
 def bend(b, R, w3=40., it=60, p=None, U=None):
@@ -60,7 +60,11 @@ def tight(b, R):
     p = u = None
     for r in np.arange(5., R, .5): p, q, u = bend(b, r, it=25, p=p, U=u)
     return bend(b, R, it=60, p=p, U=u)
-raw = own.copy(); own = tight(own, 7.)[0]; own = refine(own, np.zeros(len(own), bool), W=4.); base = resample(swing(own, RMIN + 1.5), 2.); n = len(base); need = 4.
+def cliff(p):
+    """2.27 to 2.51 km: the road is cut into the rock and the rock hangs over it, the heights show only its outer half. The line runs 3.7 m inside of the outer edge"""
+    q = resample(p, 1.); T = cKDTree(q); a, b = T.query([-10209.8, 27644.1])[1], T.query([-10413.2, 27479.])[1]; t = np.gradient(nd.gaussian_filter1d(q, 6, axis=0, mode='nearest'), axis=0); t /= np.hypot(*t.T)[:, None]; r = np.c_[-t[:, 1], t[:, 0]]; i = np.arange(a, b + 1); o = np.arange(-3, 5.1, .25); X = q[i][:, None] + r[i][:, None] * o[:, None]; h = grid.sample(grid.arr('dtm', np.uint32, .5), X[..., 0], X[..., 1], .5) / 100
+    lv = np.interp(i, [a, b], [h[:5, 12].mean(), h[-5:, 12].mean()]); on = h > lv[:, None] - .8; e = np.where(on.any(1), o[len(o) - 1 - on[:, ::-1].argmax(1)], 0); e = nd.gaussian_filter1d(nd.median_filter(e, 25, mode='nearest'), 8, mode='nearest'); m = nd.gaussian_filter1d(((np.arange(len(q)) > a) & (np.arange(len(q)) < b)).astype(float), 7); v = np.zeros(len(q)); v[:a], v[b:] = e[0] - 3.7, e[-1] - 3.7; v[a:b + 1] = e - 3.7; print('cliff: outer edge', e[::20].round(1)); return q + r * (np.minimum(v, 0) * m)[:, None]
+raw = own.copy(); own = tight(own, 7.)[0]; own = refine(own, np.zeros(len(own), bool), W=4.); own = cliff(own); base = resample(swing(own, RMIN + 1.5), 2.); n = len(base); need = 4.
 G = lambda q: np.c_[sm(DF, q + [.5, 0]) - sm(DF, q - [.5, 0]), sm(DF, q + [0, .5]) - sm(DF, q - [0, .5])]
 p, q, u = tight(base, RMIN); B0 = resample(base, .25); u0 = np.arange(len(B0)) * .25
 for it in range(12): # houses push the line away, the rest of it follows

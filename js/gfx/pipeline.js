@@ -101,6 +101,8 @@ export class Pipeline {
   begin(name) { if (!this.tq || !this.profile) return; const q = this.gl.createQuery(); this.gl.beginQuery(this.tq.TIME_ELAPSED_EXT, q); this.pending.push([name, q]); }
   end() { if (this.tq && this.profile) this.gl.endQuery(this.tq.TIME_ELAPSED_EXT); }
   poll() { const gl = this.gl; while (this.pending.length && gl.getQueryParameter(this.pending[0][1], gl.QUERY_RESULT_AVAILABLE)) { const [n, q] = this.pending.shift(), ms = gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6; if (!gl.getParameter(this.tq.GPU_DISJOINT_EXT)) this.times[n] = this.times[n] === undefined ? ms : this.times[n] * .9 + ms * .1; gl.deleteQuery(q); } }
+  // every material of the world, also what is not in sight yet: compiled together while the page loads, not one by one on the road
+  prepare() { const r = this.r; r.setRenderTarget(this.main); r.compile(this.scene, this.cam); r.setRenderTarget(this.sh); r.compile(this.shadow, this.cam); r.setRenderTarget(null); }
   render({ dt = 1 / 60, focus, dir, car = null }) { const r = this.r, U = this.U, c = this.cam; r.info.reset(); this.frame++; G.uFrame.value = this.frame; G.uTime.value += dt; const s = Math.min(this.scale, this.max), w = Math.round(this.iw * s / this.max), h = Math.round(this.ih * s / this.max); if (car) this.carM.copy(car);
     { const O = this.org.set(Math.round(c.position.x / FIELD) * FIELD, 0, Math.round(c.position.z / FIELD) * FIELD); G.uOrg.value.copy(O); this.TO.makeTranslation(O.x, 0, O.z); this.TB.makeTranslation(-O.x, 0, -O.z); G.uBlk.value.copy(G.uBlkW.value); G.uBlk.value.x -= O.x; G.uBlk.value.y -= O.z; }
     this.begin('shadow'); this.shadows(focus, dir); this.sm.forEach((m, i) => G.uSM.value[i].multiplyMatrices(m, this.TO)); this.end();

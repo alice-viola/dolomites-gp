@@ -1,5 +1,5 @@
 """Valley floor and mountains round the race: middle mesh (24.6 km, 8 m grid, heights measured near the road, elevation model beyond), far mesh (67 km, 66 m grid), colours, rivers -> assets/garda/{mid,far1}.*, mid_photo.bc1, water.bin, far.json"""
-import sys, json, glob, re, os, numpy as np; sys.path[:0] = ['tools', 'tools/garda']; import grid, far, bc1, osm, rtin, bld, tex, lake; from grid import D; from scipy import ndimage as nd; from scipy.spatial import cKDTree; from PIL import Image, ImageDraw; from concurrent.futures import ThreadPoolExecutor, ProcessPoolExecutor
+import sys, json, glob, re, os, numpy as np; sys.path[:0] = ['tools', 'tools/garda']; import grid, far, bc1, osm, rtin, bld, tex, lake, fill; from grid import D; from scipy import ndimage as nd; from scipy.spatial import cKDTree; from PIL import Image, ImageDraw; from concurrent.futures import ThreadPoolExecutor, ProcessPoolExecutor
 Y0 = 65.; O = 'assets/garda/'; MX, MZ, MS, MN = -32768, 10240, 8, 3073; FX, FZ = -20800, 22200; PX = 768
 def mosaic(kind, z):
     F = glob.glob(f'raw/garda/far/{kind}/{z}_*'); K = [tuple(map(int, re.findall(r'/\d+_(\d+)_(\d+)\.', f)[0])) for f in F]; x0, y0 = min(k[0] for k in K), min(k[1] for k in K); w, h = max(k[0] for k in K) - x0 + 1, max(k[1] for k in K) - y0 + 1; import imagecodecs; O_ = None
@@ -46,7 +46,7 @@ def normals(name, h, step): gz, gx = np.gradient(nd.gaussian_filter(h, .5), step
 def colour(name, x, z, size, px, zi): q = (np.arange(px) + .5) / px * size; X, Z = np.meshgrid(x + q, z + q); c = tone(lin(layers('s2', zi, X, Z))); open(O + name + '.bc1', 'wb').write(bc1.chain(enc(c))); return c
 def photo(a, C):
     """aerial photo of one 2048 m square, brought to the colours of the satellite picture on large scale"""
-    r, s = a; im = Image.open(f'raw/garda/ortho/m_{r}_{s}.jpg').convert('RGB').resize((PX, PX), Image.BOX); c = lin(np.asarray(im)); k = 2048 * 2048 // 24576; x, z = (s * 2048 - MX) * 2048 // 24576, (r * 2048 - MZ) * 2048 // 24576; q = (np.arange(PX) + .5) / PX * k - .5; far_ = np.stack([nd.map_coordinates(C[..., i], np.meshgrid(z + q, x + q, indexing='ij'), order=1, mode='nearest') for i in range(3)], -1)
+    r, s = a; im = Image.fromarray(fill.load(f'raw/garda/ortho/m_{r}_{s}.jpg', s * 2048, r * 2048, 2048)).resize((PX, PX), Image.BOX); c = lin(np.asarray(im)); k = 2048 * 2048 // 24576; x, z = (s * 2048 - MX) * 2048 // 24576, (r * 2048 - MZ) * 2048 // 24576; q = (np.arange(PX) + .5) / PX * k - .5; far_ = np.stack([nd.map_coordinates(C[..., i], np.meshgrid(z + q, x + q, indexing='ij'), order=1, mode='nearest') for i in range(3)], -1)
     g = lambda v: np.stack([nd.gaussian_filter(v[..., i], 45, mode='nearest') for i in range(3)], -1); return np.clip(c * np.clip(g(far_) / np.maximum(g(c), .004), .3, 1.6), 0, .5)
 def main():
     X, Z, H, DT = heights(); ins = inside(X, Z); np.savez_compressed(D + 'mid.npz', h=H.astype(np.float32), ins=ins.astype(np.float32)); Hm = H - np.clip(ins / MS, 0, 3) * MS * .10 - (ins > 0) * 2.

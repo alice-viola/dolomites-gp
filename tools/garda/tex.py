@@ -1,5 +1,5 @@
 """Small helpers for ground pictures: photo window, mip chain for 768 px squares, layout of a texture array"""
-import sys, os, numpy as np; sys.path[:0] = ['tools', 'tools/garda']; import grid, bc1; from PIL import Image
+import sys, os, numpy as np; sys.path[:0] = ['tools', 'tools/garda']; import grid, bc1, fill; from PIL import Image
 def chain(im):
     """768 px sRGB-like uint8 -> list of BC1 mip levels 768 ... 12"""
     a = im.astype(np.float32); out = []
@@ -12,11 +12,11 @@ def photo(i0, j0, m):
     for di in (-1, 0, 1):
         for dj in (-1, 0, 1):
             f = grid.photo(bi + di, bj + dj)
-            if os.path.exists(f): im = np.asarray(Image.open(f).convert('RGB'))
+            if os.path.exists(f): im = fill.load(f, grid.X0 + (bj + dj) * 512, grid.Z0 + (bi + di) * 512, 512)
             else:
                 x, z = grid.X0 + (bj + dj) * 512, grid.Z0 + (bi + di) * 512; g = f'raw/garda/ortho/m_{z // 2048}_{x // 2048}.jpg'
                 if not os.path.exists(g): im = np.zeros((768, 768, 3), np.uint8) + 70
-                else: u, v = (x % 2048) // 2, (z % 2048) // 2; im = np.asarray(Image.open(g).convert('RGB').crop((u, v, u + 256, v + 256)).resize((768, 768), Image.BICUBIC))
+                else: u, v = (x % 2048) // 2, (z % 2048) // 2; im = np.asarray(Image.fromarray(fill.load(g, x // 2048 * 2048, z // 2048 * 2048, 2048)).crop((u, v, u + 256, v + 256)).resize((768, 768), Image.BICUBIC))
             r, c = k + di * 768, k + dj * 768; a, b, e, h = max(r, 0), max(c, 0), min(r + 768, n), min(c + 768, n)
             if e > a and h > b: O[a:e, b:h] = im[a - r:e - r, b - c:h - c]
     return O

@@ -9,3 +9,5 @@ __pycache__/
 # GitHub gets these packed: sh tools/pack.sh
 /assets/*.bin
 /assets/*.bc1
+/assets/garda/*.bin
+/assets/garda/*.bc1

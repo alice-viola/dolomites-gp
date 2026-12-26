@@ -4,6 +4,7 @@ D, O = 'data/garda/', 'assets/garda/'; T = np.load(D + 'track.npz'); p, nr, y, c
 # minimum curvature inside the track limits; both ends are free
 D2 = sp.diags([1, -2, 1], [0, 1, 2], shape=(n - 2, n), format='csr'); D1 = sp.diags([-1, 1], [0, 1], shape=(n - 1, n), format='csr'); I = sp.identity(n, format='csr'); A = [D2 @ sp.diags(nr[:, 0]), D2 @ sp.diags(nr[:, 1])]; c = [D2 @ p[:, 0], D2 @ p[:, 1]]; Q = sum(a.T @ a for a in A) + 1e-5 * D1.T @ D1 + 1e-9 * I; q = sum(a.T @ b for a, b in zip(A, c))
 room = lambda b, w: np.where(b - w > .7, .75, 1.02); lo = np.minimum(-(wl - room(bl, wl)), -.2); hi = np.maximum(wr - room(br, wr), .2)
+lo[5570:5700] = np.minimum(lo[5570:5700] + .35, -.2); hi[5570:5700] = np.maximum(hi[5570:5700] - .35, .2) # Via Monte Oro, a bend of 25 degrees at 310 km/h between two barriers: the autopilot needs more air
 rho = 2e-4; K = sl.splu((Q + rho * I).tocsc()); z = np.zeros(n); u = np.zeros(n)
 for it in range(4500):
     x = K.solve(rho * (z - u) - q); z = np.clip(x + u, lo, hi); u += x - z

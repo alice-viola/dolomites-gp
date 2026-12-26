@@ -2,7 +2,7 @@
 const asked = globalThis.location ? new URLSearchParams(location.search).get('track') : globalThis.process?.env?.TRACK;
 export const RACES = [['lap', 'Trento lap, 13.5 km'], ['rovereto', 'Rovereto → Trento, 26 km'], ['garda', 'Gardesana → Torbole, 10.7 km']], TRACK = asked === 'rovereto' || asked === 'garda' ? asked : 'lap', ROAD = TRACK !== 'lap', GARDA = TRACK === 'garda'; // ROAD: one way, from a start to a finish
 // files that each race has for itself; the cars, leaves and so on are shared
-const OWN = /^assets\/(track|line|retain|terrain|ground_class|ground_albedo|blocks|props|city|landmarks|trees|street|vines|rail|water|far|far0|far1|far0_n|far1_n|mid|mid_n|mid_photo|acoustic|cams|rival)\./;
+const OWN = /^assets\/(track|line|retain|terrain|ground_class|ground_albedo|blocks|props|city|landmarks|trees|street|vines|rail|water|far|far0|far1|far0_n|far1_n|mid|mid_n|mid_photo|acoustic|cams|rival|sails)\./;
 export const own = u => ROAD ? u.replace(OWN, `assets/${TRACK}/$1.`) : u;
 // the texts and places of a race. places: keys 1-9 of the free drive; cameras: speed cameras, [metre, limit]; marks: ends of the first two sectors
 const lapZone = s => s < 1300 || s > 11900 || s >= 9190 && s < 10500 ? 2 : s < 2350 || s >= 10500 ? 1 : 0;

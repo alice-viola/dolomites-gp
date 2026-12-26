@@ -32,7 +32,7 @@ def mesh(a):
     hole = np.zeros((N, N), bool); q = g['h'] - [i0 - m, j0 - m]; q = q[(q >= 0).all(1) & (q < N).all(1)]; hole[q[:, 0], q[:, 1]] = True; e = g['e'](G, tol, hole); gy, gx = np.gradient(G); L = np.sqrt(gx * gx + gy * gy + 1); nx, nz, ny = -gx / L, -gy / L, 1 / L; st = np.zeros((4096, 6), np.int64); R = []; have = {tuple(b) for b in B}
     for j in range(2):
         for i in range(2):
-            x0, y0 = m + i * 256, m + j * 256; out = np.zeros((140000, 6), np.int64); k = g['t'](e, x0, y0, None, out, st); t = out[:k].reshape(-1, 3, 2); X, Y = t[..., 0] + x0, t[..., 1] + y0; drop = (E[Y, X] < -.95).all(1) | (hole[Y, X].any(1) & (np.ptp(G[Y, X], axis=1) > 1.2)); t = t[~drop]
+            x0, y0 = m + i * 256, m + j * 256; out = np.zeros((140000, 6), np.int64); k = g['t'](e, x0, y0, None, out, st); t = out[:k].reshape(-1, 3, 2); X, Y = t[..., 0] + x0, t[..., 1] + y0; drop = (E[Y, X] < -.95).all(1); t = t[~drop] # the mouths of the tunnels stay closed here: the game cuts them out exactly (cutTunnels), dropped triangles would tear holes into the cliff above
             if not len(t): continue
             key = t[..., 1] * 257 + t[..., 0]; u, inv = np.unique(key, return_inverse=True); inv = inv.reshape(-1, 3); v = np.c_[u % 257, u // 257]; a_, b_, c_ = v[inv[:, 0]], v[inv[:, 1]], v[inv[:, 2]]; ar = (b_[:, 0] - a_[:, 0]) * (c_[:, 1] - a_[:, 1]) - (b_[:, 1] - a_[:, 1]) * (c_[:, 0] - a_[:, 0]); inv[ar > 0] = inv[ar > 0][:, ::-1]
             X, Y = v[:, 0] + x0, v[:, 1] + y0; h = G[Y, X].astype('<f4'); nq = np.round(np.c_[nx[Y, X], ny[Y, X], nz[Y, X]] * 127).astype('<i1')

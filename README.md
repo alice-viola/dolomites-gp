@@ -1,4 +1,4 @@
-# Trento V10
+# TrentinoGP
 
 A 2000s Formula 1 car with a V10 engine on real roads: a closed 13.5 km lap through the streets of Trento, or 26 km one way from Rovereto to Trento.
 It runs in the browser: three.js, no build step.

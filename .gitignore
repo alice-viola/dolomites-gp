@@ -11,3 +11,5 @@ __pycache__/
 /assets/*.bc1
 /assets/rovereto/*.bin
 /assets/rovereto/*.bc1
+/assets/garda/*.bin
+/assets/garda/*.bc1

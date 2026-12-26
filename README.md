@@ -40,14 +40,14 @@ The 600 "Paganella 600" has the figures of a real racing 600: four cylinders, 11
 
 The race cars: eight cars of one V10-era shape (4.63 m long, 1.80 m wide, wheelbase 3.10 m), each with its own livery and a slightly different engine (936 to 965 hp, a little more pull at low or at high revs). Over a lap they are within a tenth of a second. Changed during a time attack, the new car comes with the restart. The address also accepts `?car=trento`; the names are in `js/car/cars.js`.
 
-**Weather** in the bar, also during a pause: Rainy (the default), Rainy night (neon signs, light strips on the barriers, holograms), Sunny. At night the road is lit by street lamps; the F1 cars and the motorbikes have no headlights. Grip is the same in all three, so best laps and the ghost are shared. The address also accepts `?weather=0`, `1` or `2`.
+**Weather** in the bar, also during a pause: Sunny (the default), Rainy, Rainy night (neon signs, light strips on the barriers, holograms). At night the road is lit by street lamps; the F1 cars and the motorbikes have no headlights. Grip is the same in all three, so best laps and the ghost are shared. The address also accepts `?weather=0`, `1` or `2`.
 
 ## Controls
 
 | Key | Action | Gamepad |
 |---|---|---|
 | ↑ ↓ ← → or W A S D | Drive | Triggers, left stick |
-| E / Q | Gear up / down | RB / LB |
+| E or . / Q or , | Gear up / down | RB / LB |
 | C | Camera: front (the default; the front wing on the F1 car), chase, far chase, above the driver, cockpit, TV | Y |
 | R | Back on track; hold to restart | Back |
 | B | Look back | B |
@@ -55,7 +55,7 @@ The race cars: eight cars of one V10-era shape (4.63 m long, 1.80 m wide, wheelb
 | V | Weather: sunny, rainy, rainy night | |
 | L | Afternoon, golden hour, morning (the rainy night has its own sky) | |
 | H / F | Hide display / full screen | |
-| Esc | Pause | Start |
+| Esc or P, or the Esc button at the top right | Pause | Start |
 
 The game adjusts its sharpness by itself: lower when pictures come late (other programs running, or a hot computer), full again about a minute after that. If it is still not smooth: Settings and controls → Picture quality → Fast.
 

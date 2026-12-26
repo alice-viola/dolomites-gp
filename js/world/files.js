@@ -32,6 +32,6 @@ export async function get(...urls) {
 }
 const names = u => { const a = at(own(u)).href; return !/\.(bin|bc1)$/.test(u) ? [a] : LOCAL ? [a, a + '.gz'] : [a + '.gz', a]; };
 /** Starts all big downloads together: the bar knows the whole size, and the later ones arrive while the first are being built. */
-const BIG = ['ground_albedo.bc1', 'ground_class.bin', 'city.bin', 'terrain.bin', 'track.bin', 'line.bin', 'retain.bin', 'trees.bin', 'people.bin', 'water.bin', ...ROAD ? ['mid.bin', 'mid.bc1', 'mid_photo.bc1', 'mid_n.bin', 'vines.bin', ...CLIFF ? [] : ['landmarks.bin']] : ['far0.bin', 'far0.bc1', 'far0_n.bin'], 'far1.bin', 'far1.bc1', 'far1_n.bin', 'acoustic.bin', 'rival.bin'];
-export function loadEarly() { for (const f of BIG) { const p = get(...names('assets/' + f)); p.catch(() => { }); early.set('assets/' + f, p); } }
+const BIG = ['ground_albedo.bc1', 'ground_class.bin', 'city.bin', 'terrain.bin', 'track.bin', 'line.bin', 'retain.bin', 'trees.bin', 'people.bin', 'water.bin', ...ROAD ? ['mid.bin', 'mid.bc1', 'mid_photo.bc1', 'mid_n.bin', 'vines.bin', ...CLIFF ? [] : ['landmarks.bin']] : ['far0.bin', 'far0.bc1', 'far0_n.bin'], 'far1.bin', 'far1.bc1', 'far1_n.bin', 'acoustic.bin'];
+export function loadEarly(rival) { for (const u of [...BIG.map(f => 'assets/' + f), rival]) { const p = get(...names(u)); p.catch(() => { }); early.set(u, p); } }
 export const load = (u, k = 'json') => { const p = early.get(u) || get(...names(u)); early.delete(u); return k === 'json' ? p.then(b => JSON.parse(new TextDecoder().decode(b))) : p; };

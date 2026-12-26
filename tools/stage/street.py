@@ -133,12 +133,17 @@ for i in np.flatnonzero(w):
             if ck.query(q)[0] < 2.1 or tk.query(q)[0] < .6 or lk.query(q)[0] < .45 or in_stand(q, .5): continue
             ppl.append([round(float(q[0]), 2), round(float(g(*q)[0]), 2), round(float(q[1]), 2), round(float((np.arctan2(-nr[i][0] * sd, nr[i][1] * sd) + rng.normal(0, .35)) % (2 * np.pi)), 2), int(rng.integers(0, 65536)), int(i)])
 # speed signs, flags, banners. In open country banners only outside of the corners: they would hide the fields
+lim = np.zeros(n, int) # the real limits, from the street map
+for e in WAYS:
+    v = e['tags'].get('maxspeed', '')
+    if v.isdigit(): q = osm.geom(e['geometry']); q = np.concatenate([a + (b - a) * np.linspace(0, 1, max(2, int(np.hypot(*(b - a)))))[:, None] for a, b in zip(q[:-1], q[1:])]); d_, k_ = track.query(q); lim[k_[d_ < 4]] = int(v)
+k_ = np.flatnonzero(lim); lim = lim[k_[np.clip(np.searchsorted(k_, np.arange(n), 'right') - 1, 0, None)]]; lim = np.where(np.isin(lim, [30, 50, 70, 90]), lim, 50); turn = np.flatnonzero(np.diff(lim)) + 2; print('limits', [(int(i), int(lim[i])) for i in turn if i < SH][:60])
 signs = []; i = 430
 while i < SH - 200:
     for k in range(0, 60, 3):
         q = i + k
-        if kind[q] == 0 and fd[1][q] > .9: signs.append([q, 1, 70 if rural[1, q] else int(rng.choice([50, 50, 30]))]); break
-    i += int(rng.uniform(520, 840))
+        if kind[q] == 0 and fd[1][q] > .9: signs.append([q, 1, int(lim[q])]); break
+    w_ = turn[turn > i + 90]; i = min(i + int(rng.uniform(620, 900)), int(w_[0]) if len(w_) else n)
 flags = [[i, j] for i in list(range(24, START + 330, 14)) + list(range(7560, 7900, 18)) + list(range(10010, 10260, 18)) for j in (0, 1) if fd[j][i] > 1.1 and kind[i] == 0 and not in_stand(p[i] + nr[i] * (1 if j else -1) * ((br if j else bl)[i] + .7), .6)]
 ads = []
 for a, m, b, sg, kmh in LI['corners']:

@@ -7,7 +7,7 @@ import numpy as np
 import cabin as C, pack
 from geo import *
 from wheels import bone
-FAST = '--fast' in sys.argv; OUT = os.path.join(HERE, '../../assets/car/cabin0.bin'); CACHE = os.path.join(tempfile.gettempdir(), 'lm-cabin'); os.makedirs(CACHE, exist_ok=True); T0 = time.time()
+FAST = '--fast' in sys.argv; OUT = os.path.join(os.environ.get('LM_OUT', os.path.join(HERE, '../../assets/car')), 'cabin0.bin'); CACHE = os.environ.get('LM_CCACHE', os.path.join(tempfile.gettempdir(), 'lm-cabin')); os.makedirs(CACHE, exist_ok=True); T0 = time.time()
 def say(*a): print('%6.1fs' % (time.time() - T0), *a, flush=True)
 text = lambda p: open(os.path.join(HERE, p)).read()
 SRC = {k: inspect.getsource(f) for k, f in C.PARTS.items()}; head = text('cabin.py')
@@ -30,8 +30,8 @@ def rest():
 def shell():
     """Roof, pillars, doors and floor as seen from inside, with the windows open: keeps the light out."""
     if C.ROUGH: W = []
-    else: W = list(C.SH.WINDOWS.values())
-    z = np.linspace(-1.07, C.D.WALL - .002, 56); a = np.linspace(0, 2 * np.pi, 72, endpoint=False); Z, A = np.meshgrid(z, a, indexing='ij'); d = np.stack([np.cos(A), np.sin(A), A * 0], -1).reshape(-1, 3); o = np.stack([Z * 0, np.interp(Z, [-1.07, -.85, -.5, 0, .4], [.30, .36, .50, .60, .60]), Z], -1).reshape(-1, 3); lo, hi = np.zeros(len(d)), np.full(len(d), 1.)
+    else: W = [C.SH.view, C.SH.WINDOWS['side']]
+    z = np.linspace(-1.07, C.D.C_WALL - .002, 56); a = np.linspace(0, 2 * np.pi, 72, endpoint=False); Z, A = np.meshgrid(z, a, indexing='ij'); d = np.stack([np.cos(A), np.sin(A), A * 0], -1).reshape(-1, 3); o = np.stack([Z * 0, np.interp(Z, [-1.07, -.85, -.5, 0, .4], [.30, .36, .50, .60, .60]), Z], -1).reshape(-1, 3); lo, hi = np.zeros(len(d)), np.full(len(d), 1.)
     for _ in range(18): m = (lo + hi) / 2; i = C.inside_(o + d * m[:, None]) < .010; lo = np.where(i, m, lo); hi = np.where(i, hi, m)
     m = grid((o + d * lo[:, None]).reshape(56, 72, 3), cv=True); c = m.v[m.f].mean(1); w = np.zeros(len(c), bool)
     for f in W: w |= f(c) > -.004

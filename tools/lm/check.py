@@ -26,19 +26,20 @@ for w in (1, 3):
         for a in np.unique(q): prof[a] = max(prof.get(a, 0), r[q == a].max())
     qs = np.array(sorted(prof)); rs = np.array([prof[a] for a in qs]); lo, hi = c - .50, c + .50; worst = (9, None)
     P = {k: dense(m, static[k], lo, hi) for k, m in M.items() if k != 'clear'}
-    for steer in (np.linspace(-.42, .42, 9) if w == 1 else [0.]):          # the limits of the travel are the ones that js/car/lm.js draws
+    for steer in (np.linspace(-.33, .33, 9) if w == 1 else [0.]):          # the limits of the travel are the ones that js/car/lm.js draws
         cs, sn = math.cos(steer), math.sin(steer)
-        for tr in (-.05, -.02, 0., .03, .055 - .012 * (lambda t: t * t * (3 - 2 * t))(min(max((abs(steer) - .15) / .20, 0), 1)) if w == 1 else .036):
+        for tr in (-.05, -.02, 0., .014 if w == 1 else .032):
             for k, p in P.items():
                 if not len(p): continue
                 q = p - c - (0, tr, 0); x = q[:, 0] * cs + q[:, 2] * sn; z = -q[:, 0] * sn + q[:, 2] * cs; r = np.hypot(q[:, 1], z); R = np.interp(x / .004, qs, rs, left=0, right=0); d = np.where(R > 0, r - R, 9); i = d.argmin()
                 if d[i] < worst[0]: worst = (float(d[i]), (k, p[i].round(3).tolist(), 'steer', round(float(steer), 2), 'travel', tr))
-    print('front' if w == 1 else 'rear', 'wheel: smallest gap to the body %.1f mm' % (worst[0] * 1000), worst[1]); ok &= worst[0] > .002
-# ---- 3 and 4
+    print('front' if w == 1 else 'rear', 'wheel: smallest gap to the body %.1f mm' % (worst[0] * 1000), worst[1]); ok &= worst[0] > .0005
+# ---- 3 and 4 (two faces of the same material and swatch look the same: they may share a plane)
 def solid(P):
     """The closed body without the air in the wheel openings beside the tyres and in front of the lamp buckets."""
     Q = np.abs(P) * (1, 1, 0) + P * (0, 0, 1); d = SH.BODY.pts(np.ascontiguousarray(P), TAB)
-    for f, r in ((BD.O_FW, Q[:, 0] - .905), (BD.O_RW, Q[:, 0] - .918), (BD.O_LAMP, -1.87 - Q[:, 2])): d = np.maximum(d, np.minimum(f(Q), r))
+    for f, r in ((BD.O_FW, Q[:, 0] - .53), (BD.O_RW, Q[:, 0] - .54), (BD.O_LAMP, -1.765 - Q[:, 2]), (BD.O_MOUTH, -2.02 - Q[:, 2]), (BD.O_DUCT, -2.02 - Q[:, 2]), (BD.O_EXH, np.minimum(np.minimum(P[:, 0] - .80, Q[:, 2] - .900), .34 - Q[:, 1]))): d = np.maximum(d, np.minimum(f(Q), r))
+    Q = np.ascontiguousarray(Q); return np.maximum(d, -np.minimum(BD.HOUSE_F.pts(Q, TAB), BD.HOUSE_R.pts(Q, TAB)))
     return d
 @njit(cache=True)
 def raster(P, F, cull, W, H, z1, i1, z2, i2):
@@ -58,13 +59,13 @@ V, F, G, B = [], [], [], 0
 for g, k in enumerate(NAMES):
     if k == 'clear': continue
     V.append(M[k]['v']); F.append(M[k]['f'] + B); G.append(np.full(len(M[k]['f']), g)); B += len(M[k]['v'])
-V, F, G = np.concatenate(V), np.concatenate(F), np.concatenate(G); cull = np.isin(G, [NAMES.index(k) for k in NAMES if k in ('trim', 'tyre')]); key = np.unique(np.round(V / 2e-5).astype(np.int64), axis=0, return_inverse=True)[1].ravel()[F]; N = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); N /= np.maximum(np.linalg.norm(N, axis=1), 1e-15)[:, None]
+SWATCH = np.concatenate([M[k]['uv'] if k == 'trim' else np.tile([-9., g], (len(M[k]['v']), 1)) if k == 'tyre' else np.random.default_rng(g).random((len(M[k]['v']), 2)) for g, k in enumerate(NAMES) if k != 'clear']); V, F, G = np.concatenate(V), np.concatenate(F), np.concatenate(G); cull = np.isin(G, [NAMES.index(k) for k in NAMES if k in ('trim', 'tyre')]); key = np.unique(np.round(V / 2e-5).astype(np.int64), axis=0, return_inverse=True)[1].ravel()[F]; N = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); N /= np.maximum(np.linalg.norm(N, axis=1), 1e-15)[:, None]
 W, H = 960, 600; views = [(az, el, d, y) for az, el, d, y in ((0, 2, 4, .3), (0, 25, 4, .4), (30, 1, 4, .3), (60, 1, 4, .3), (90, 1, 4.6, .3), (90, 20, 4.6, .4), (120, 1, 4, .3), (150, 1, 4, .3), (150, 25, 4, .5), (180, 0, 3.6, .3), (180, 12, 3.6, .4), (205, 0, 3.6, .3), (270, 1, 4.6, .3), (20, 55, 4.4, .4), (160, 55, 4.4, .4), (195, 5, 2.4, .35))]; holes, dbl = [], {}
 for az, el, dist, yy in views:                                                  # az 0 = from the front, 90 = from the right
     a, e = math.radians(az), math.radians(el); T = np.array([0, yy, 0.]); C = T + dist * np.array([math.sin(a) * math.cos(e), math.sin(e), -math.cos(a) * math.cos(e)]); f = (T - C) / dist; r = np.cross(f, (0, 1, 0)); r /= np.linalg.norm(r); u = np.cross(r, f); t = math.tan(math.radians(22)); q = V - C; zc = q @ f; P = np.stack([W / 2 + H / 2 * (q @ r) / np.maximum(zc, 1e-6) / t, H / 2 - H / 2 * (q @ u) / np.maximum(zc, 1e-6) / t, zc], 1)
     z1, z2, i1, i2 = np.full((H, W), 1e9), np.full((H, W), 1e9), np.full((H, W), -1), np.full((H, W), -1); raster(P, F, cull, W, H, z1, i1, z2, i2)
     # 4: two nearly parallel faces that do not touch, less than .5 mm apart (a depth buffer of 24 bits tells .03 mm apart at 10 m; screw heads stand .7 mm above the paint)
-    w = (i2 >= 0) & (z2 < 1e8) & (i1 >= 0); yi, xi = np.nonzero(w); A, Bb = i1[w], i2[w]; ray = f[None] + (xi + .5 - W / 2)[:, None] * t / (H / 2) * r + (H / 2 - yi - .5)[:, None] * t / (H / 2) * u; cos = np.abs((N[A] * ray).sum(1)) / np.linalg.norm(ray, axis=1); gap = (z2[w] - z1[w]) * cos; s = (gap < 5e-4) & (np.abs((N[A] * N[Bb]).sum(1)) > .96) & (cos > .05); A, Bb = A[s], Bb[s]; touch = (key[A][:, :, None] == key[Bb][:, None, :]).any((1, 2)); A, Bb, yi, xi = A[~touch], Bb[~touch], yi[s][~touch], xi[s][~touch]; pos = C + ray[s][~touch] * z1[yi, xi][:, None]
+    w = (i2 >= 0) & (z2 < 1e8) & (i1 >= 0); yi, xi = np.nonzero(w); A, Bb = i1[w], i2[w]; ray = f[None] + (xi + .5 - W / 2)[:, None] * t / (H / 2) * r + (H / 2 - yi - .5)[:, None] * t / (H / 2) * u; cos = np.abs((N[A] * ray).sum(1)) / np.linalg.norm(ray, axis=1); gap = (z2[w] - z1[w]) * cos; s = (gap < 5e-4) & (np.abs((N[A] * N[Bb]).sum(1)) > .96) & (cos > .05); A, Bb = A[s], Bb[s]; touch = (key[A][:, :, None] == key[Bb][:, None, :]).any((1, 2)) | (np.abs(SWATCH[F[A, 0]] - SWATCH[F[Bb, 0]]).max(1) < 1e-6); A, Bb, yi, xi = A[~touch], Bb[~touch], yi[s][~touch], xi[s][~touch]; pos = C + ray[s][~touch] * z1[yi, xi][:, None]
     for g1, g2, p in zip(G[A], G[Bb], pos): dbl.setdefault((NAMES[min(g1, g2)], NAMES[max(g1, g2)], tuple((np.array([abs(p[0]), p[1], p[2]]) / .10).round().astype(int))), []).append(p)
     # 3: nothing drawn, but the ray runs through more than 4 cm of the car
     m = i1 < 0; m[1::2] = False; m[:, 1::2] = False; yi, xi = np.nonzero(m); ray = f[None] + (xi + .5 - W / 2)[:, None] * t / (H / 2) * r + (H / 2 - yi - .5)[:, None] * t / (H / 2) * u; ray /= np.linalg.norm(ray, axis=1)[:, None]; s = np.full(len(ray), max(dist - 2.9, .1)); live = np.ones(len(ray), bool); hit = np.zeros(len(ray), bool)

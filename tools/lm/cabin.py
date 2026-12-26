@@ -9,7 +9,7 @@ from geo import *
 import trim, cockpit as CK, livery as CL, dims as D
 from wheels import bone
 
-RAD = math.pi / 180; X0 = D.EYE[0]; EYE = np.array(D.EYE, float); LOW = .028; SWC = np.array(D.SWC, float) - [0, LOW, 0]; WH = T4(SWC, rx=D.SWT * RAD)
+RAD = math.pi / 180; X0 = D.C_EYE[0]; EYE = np.array(D.C_EYE, float); LOW = .028; SWC = np.array(D.C_SWC, float) - [0, LOW, 0]; WH = T4(SWC, rx=D.SWT * RAD)
 B = dict(root=0, wheel=1, haL=2, haR=3, uaL=4, uaR=5, faL=6, faR=7, head=8, lever=9)
 HEAD = np.array([X0, .656, .125]); SHO = np.array([.176, .634, .118]); L1, L2 = .290, .262; POLE = np.array([.38, -1., .10])    # neck, shoulder (x counted from the driver), upper and lower arm
 RIM, TUBE, GRIP = .138, .0155, 9 * RAD                                                          # steering wheel: radius, thickness, height of the hands
@@ -25,14 +25,20 @@ REG = dict(lcd=(0, 192, 672, 224), glyph=(0, 416, 672, 84), leds=(0, 500, 672, 1
 def region(name, uv):
     x, y, w, h = REG[name]; uv = np.clip(np.asarray(uv, float), 0, 1); return np.stack([(x + 1.5 + uv[:, 0] * (w - 3)) / SIZE, 1 - (y + 1.5 + (1 - uv[:, 1]) * (h - 3)) / SIZE], 1)
 SUIT = dict(helm=('#e8630f', 0), helm2=('#0d6b3c', 0), helmsep=('#f1f1ec', 0), suit=('#c9c8c1', 0), suit1=('#d9580f', 0), suit2=('#0c6b3a', 0), belt=('#a01713', 0), suede=('#1d1e21', 0), glove=('#1a1b1f', 0), pad=('#141518', 0), suitdark=('#131316', 0))
-SLOTS = dict(CL.SLOT); SLOTS.update(SUIT); SLOTS.update(mark=('#e2a40c', 0), seat=('#1b1c20', 0), foam=('#101114', 0), glove2=('#d9580f', 0), shoe=('#17181b', 0)); PAL = {k: i for i, k in enumerate(SLOTS)}; PALETTE = [v[0] for v in SLOTS.values()]; METAL = [v[1] for v in SLOTS.values()]
+SLOTS = dict(CL.SLOT); SLOTS.update(SUIT); SLOTS.update(rubber=('#2a2b30', 0), mark=('#e2a40c', 0), seat=('#1b1c20', 0), foam=('#101114', 0), glove2=('#d9580f', 0), shoe=('#17181b', 0)); PAL = {k: i for i, k in enumerate(SLOTS)}; PALETTE = [v[0] for v in SLOTS.values()]; METAL = [v[1] for v in SLOTS.values()]
 
 # ------------------------------------------------------------------ the space inside the body: distance to its inner skin, negative inside (shape.py of the body; before it exists a rough one)
 def _rough(P):
     x, y, z = np.abs(P[:, 0]), P[:, 1], P[:, 2]; w = np.interp(y, [0, .56, .72, .86, .965, .99], [.62, .62, .555, .455, .33, .10]); t = np.clip((y - .655) / .30, 0, 1); front = -.905 + .60 * t ** 1.15 + .34 * (x / .56) ** 2.4 * (1 - t); front = np.where(y < .655, -1.05, front)
-    return np.maximum(np.maximum((x - w) * .9, y - (.985 - .16 * np.maximum(z - .1, 0))), np.maximum((front - z) * .55, z - D.WALL))
+    return np.maximum(np.maximum((x - w) * .9, y - (.985 - .16 * np.maximum(z - .1, 0))), np.maximum((front - z) * .55, z - D.C_WALL))
 try:
-    import shape as SH; inside_ = SH.cabin_in; ROUGH = False
+    import shape as BODY_; moved = lambda P: np.ascontiguousarray(np.asarray(P, float) + (0, 0, D.CABIN)); there = lambda f: staticmethod(lambda P: f(moved(P)))
+    class SH:
+        """The body, seen from the frame of the cabin."""
+        TAB = BODY_.TAB; cabin_in, screen, view = there(BODY_.cabin_in), there(BODY_.screen), there(BODY_.VIEW); WINDOWS = {k: (lambda f: lambda P: f(moved(P)))(f) for k, f in BODY_.WINDOWS.items()}
+        PILLAR = [(z - D.CABIN, y) for z, y in BODY_.PILLAR]; edge = staticmethod(lambda x: np.interp(np.abs(x), BODY_.EDGE[:, 0], BODY_.EDGE[:, 1]) - D.CABIN)
+        class BODY: pts = staticmethod(lambda P, T: BODY_.BODY.pts(moved(P), T))
+    inside_ = SH.cabin_in; ROUGH = False
 except Exception as e:
     if not isinstance(e, ImportError): print('shape.py cannot be used yet:', repr(e)[:200])
     inside_, ROUGH = _rough, True
@@ -152,19 +158,19 @@ def dial(M, u, v, k, r=.0215):
 LX = np.linspace(-.60, .60, 61)
 def sst_(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 def lip():
-    """Height of the front edge of the cover on the glass, over LX. From every place of the driver's head it hides the bonnet between the wings: that is seen so flat that it would be a thin flickering line below the road. On the wings it only covers the foot of the glass."""
+    """Height of the front edge of the cover on the glass, over LX: from every place of the driver's head it just covers the foot of the glass, and nothing of the road."""
     if ROUGH: return np.full(61, .634)
-    from scipy.ndimage import gaussian_filter1d, maximum_filter1d
+    from scipy.ndimage import gaussian_filter1d
     def top_(x, z):
-        a, b = np.full(x.shape, .10), np.full(x.shape, 1.)
-        for _ in range(19): m = (a + b) / 2; i = SH.BODY.pts(np.ascontiguousarray(np.stack([x, m, z], -1).reshape(-1, 3)), SH.TAB).reshape(x.shape) < 0; a = np.where(i, m, a); b = np.where(i, b, m)
+        a, b = np.full(x.shape, .10), np.full(x.shape, 1.1)
+        for _ in range(20): m = (a + b) / 2; i = SH.BODY.pts(np.ascontiguousarray(np.stack([x, m, z], -1).reshape(-1, 3)), SH.TAB).reshape(x.shape) < 0; a = np.where(i, m, a); b = np.where(i, b, m)
         return a
-    ph = np.arange(-44, 26.1, 2.) * RAD; n = np.arange(len(ph)); r = np.arange(.45, 2.36, .014); s = np.arange(.30, 1.40, .004); Q = []
+    ph = np.arange(-60, 32.1, 2.) * RAD; r = np.arange(.30, 1.20, .008); s = np.arange(.30, 1.40, .004); Q = []
     for d in ((0, 0), (.05, 0), (-.05, 0), (0, -.0605), (.036, -.043), (-.036, -.043), (0, .022), (.045, .010), (-.045, .010)):      # sideways in curves, forward when braking
-        e = EYE + [d[0], .004, d[1]]; A, R = np.meshgrid(ph, r, indexing='ij'); x, z = e[0] + R * np.sin(A), e[2] - R * np.cos(A); ok = (np.abs(x) < .98) & (z > -2.25); y = np.where(ok, top_(np.clip(x, -.98, .98), np.maximum(z, -2.25)), -1.); w = SH.screen(np.stack([x, y, z], -1).reshape(-1, 3)).reshape(x.shape); el = np.arctan2(y - e[1], R)
-        k = np.array([np.flatnonzero(q).max() + 1 for q in (w > 0) & (z < -.35)]); foot = el[n, k]; crest = np.array([el[i, k[i]:].max() for i in n]); up = crest - foot; t = np.maximum(np.where(up < np.where(n > up.argmin(), 1.45, .35) * RAD, crest, foot + .35 * RAD), foot + .0015) + .0012
-        P = np.stack([e[0] + s * np.sin(ph)[:, None], e[1] + s * np.tan(t)[:, None], e[2] - s * np.cos(ph)[:, None]], -1); g = inside_(P.reshape(-1, 3)).reshape(P.shape[:2]) + .0045; j = np.argmax((g > 0) & (P[..., 2] < -.35), 1); f = (g[n, j - 1] / (g[n, j - 1] - g[n, j]))[:, None]; Q.append(P[n, j - 1] * (1 - f) + P[n, j] * f)
-    Q = np.concatenate(Q); h = np.array([Q[np.abs(Q[:, 0] - x) < .03, 1].max(initial=0) for x in LX]); k = h > 0; h = gaussian_filter1d(maximum_filter1d(np.interp(LX, LX[k], h[k]), 3), 1.2, mode='nearest') + .001; return .634 + (h - .634) * (1 - sst_(.345, .455, LX))      # on the right it runs into the foot of the glass
+        e = EYE + [d[0], .004, d[1]]; A, R = np.meshgrid(ph, r, indexing='ij'); x, z = e[0] + R * np.sin(A), e[2] - R * np.cos(A); ok = (np.abs(x) < .60) & (z > -1.30); y = np.where(ok, top_(np.clip(x, -.60, .60), np.maximum(z, -1.30)), -1.); w = SH.screen(np.stack([x, y, z], -1).reshape(-1, 3)).reshape(x.shape); el = np.arctan2(y - e[1], R)
+        hit = (w > 0) & (z < -.35); q = hit.any(1); hit, el, a = hit[q], el[q], ph[q]; n = np.arange(len(a)); k = np.array([np.flatnonzero(i).max() + 1 for i in hit]); t = el[n, k] + .30 * RAD
+        P = np.stack([e[0] + s * np.sin(a)[:, None], e[1] + s * np.tan(t)[:, None], e[2] - s * np.cos(a)[:, None]], -1); g = inside_(P.reshape(-1, 3)).reshape(P.shape[:2]) + .0045; j = np.argmax((g > 0) & (P[..., 2] < -.35), 1); f = (g[n, j - 1] / (g[n, j - 1] - g[n, j]))[:, None]; Q.append(P[n, j - 1] * (1 - f) + P[n, j] * f)
+    Q = np.concatenate(Q); h = np.array([Q[np.abs(Q[:, 0] - x) < .022, 1].max(initial=0) for x in LX]); k = h > 0; h = gaussian_filter1d(np.interp(LX, LX[k], h[k]), 1.2, mode='nearest') + .001; return h
 def dash():
     m = sdf_mesh(DASH, NONE, (-.615, .505, -1.0), (.635, .715, -.530), .0050, err=5.5e-4, maxlen=.085); m, w = cut(within(m, .0035), lambda P: P[:, 2] + .742); m = m.pick(w); slope = lambda P: (lambda g: np.maximum(np.minimum(g[:, 1] / np.linalg.norm(g, axis=1) - .55, (P[:, 1] - .592) * 30), (P[:, 1] - .627) * 30))(grad(DASH, NONE, P, 1e-3)); m, lid = cut(m, slope); top, face = m.pick(lid), m.pick(~lid)
     # cover from the front of the dash to the glass: it rises to the edge lip() and then follows the glass down to its foot, so that nobody looks into the footwell from outside
@@ -239,7 +245,7 @@ def seat():
 
 # ------------------------------------------------------------------ tub of folded sheet, walls, floor
 def tub():
-    A, C, R = [], [], []; z0, z1, fl = -1.02, D.WALL - .004, .102; wx = lambda y: float(skin_x(y, 0., .003)); S = [(wx(.12) - .035, fl), (wx(.125), .125), (wx(.30), .300), (wx(.50) - .002, .500)]
+    A, C, R = [], [], []; z0, z1, fl = -1.02, D.C_WALL - .004, .102; wx = lambda y: float(skin_x(y, 0., .003)); S = [(wx(.12) - .035, fl), (wx(.125), .125), (wx(.30), .300), (wx(.50) - .002, .500)]
     A.append(facet([(-S[0][0], fl, z1), (S[0][0], fl, z1), (S[0][0], fl, z0), (-S[0][0], fl, z0)], .16, reg='brush'))
     for i in range(3):
         (a, b), (c, d) = S[i], S[i + 1]
@@ -256,7 +262,7 @@ def liner():
     m = grid((o + d * lo[:, None]).reshape(17, 17, 3)); m = m if m.n[len(m.n) // 2, 0] < 0 else m.flip(); m, w = cut(m, lambda P: SH.screen(P) + .004); m = m.pick(~w); m, w = cut(m, lambda P: np.maximum(.400 - P[:, 1], P[:, 1] - .690)); m = m.pick(~w); dye(m, 'interior'); return [('trim', join([m, m.mirror()]), 'root')]
 def wall():
     """Bulkhead behind the seats, ribs, label, harness bar brackets."""
-    z = D.WALL - .006; Y = np.r_[np.linspace(.103, .52, 6), np.linspace(.60, .985, 9)]; W = skin_x(Y, np.full(len(Y), z - .002), .003); Y, W = Y[W > .05], W[W > .05]; top = float(skin_y(0., z - .002, .003, .7)); Y = np.r_[Y, top] if top > Y[-1] + .004 else Y; W = np.r_[W, .05] if len(Y) > len(W) else W; U = np.linspace(-1, 1, 13); m = grid(np.stack([W[:, None] * U[None], np.repeat(Y[:, None], 13, 1), np.full((len(Y), 13), z)], -1)); m = m if m.n[0, 2] < 0 else m.flip(); m.n[:] = (0, 0, -1); m.at['uv'] = region('brush', np.stack([m.v[:, 0] / 1.4 + .5, (m.v[:, 1] - .05) / 1.0], 1))
+    z = D.C_WALL - .006; Y = np.r_[np.linspace(.103, .52, 6), np.linspace(.60, .985, 9)]; W = skin_x(Y, np.full(len(Y), z - .002), .003); Y, W = Y[W > .05], W[W > .05]; top = float(skin_y(0., z - .002, .003, .7)); Y = np.r_[Y, top] if top > Y[-1] + .004 else Y; W = np.r_[W, .05] if len(Y) > len(W) else W; U = np.linspace(-1, 1, 13); m = grid(np.stack([W[:, None] * U[None], np.repeat(Y[:, None], 13, 1), np.full((len(Y), 13), z)], -1)); m = m if m.n[0, 2] < 0 else m.flip(); m.n[:] = (0, 0, -1); m.at['uv'] = region('brush', np.stack([m.v[:, 0] / 1.4 + .5, (m.v[:, 1] - .05) / 1.0], 1))
     P = [m]; P += [dye(box(.014, .60, .010, .003, 1).xf(T4((x, .40, z - .005))), 'sheet') for x in (-.42, -.21, .0)]; P.append(dye(box(.95, .014, .010, .003, 1).xf(T4((0, .585, z - .005))), 'sheet')); P += [rivets((-.50, .60 + .0, z), (.50, .60, z), (0, 0, -1), .07), quad(.110, .080, T4((-.315, .690, z - .001), ry=math.pi), 'warn')]
     return [('trim', join(P), 'root')]
 
@@ -271,9 +277,9 @@ def inward(P, off):
         q = c * [0, 1, 0] + P * [0, 0, 1] - P; q /= np.linalg.norm(q, axis=1)[:, None]; P[m] += (q * np.minimum(d, .02)[:, None] * .7)[m]
     return P
 def cage():
-    T, F = [], []; off = R_C + .006; zh = D.WALL - .055; k = 34
+    T, F = [], []; off = R_C + .006; zh = D.C_WALL - .055; k = 34
     y = np.linspace(.10, .80, 9); xs = np.minimum(skin_x(y, np.full(9, zh), off), .560); a = np.linspace(.80, 1., 7)[1:]; hoop = np.r_[np.stack([xs, y, np.full(9, zh)], 1), inward(np.stack([.46 - .16 * np.linspace(0, 1, 5), .86 + .13 * np.linspace(0, 1, 5), np.full(5, zh)], 1), off)]; top = float(skin_y(0., zh, off)); hoop = np.r_[hoop, [[.10, float(skin_y(.10, zh, off)), zh], [0, top, zh]]]; full = np.r_[hoop, hoop[-2::-1] * [-1, 1, 1]]; T.append(pipe(full, R_C, 44, 10, 'cage', up=(0, 0, 1)))
-    front = pillar(off); full = np.r_[front, front[-2::-1] * [-1, 1, 1]]; q = smooth_path(full, 40); T.append(pipe(q[19:], R_C, 0, 10, 'cage', up=(.1, .3, 1))); F.append(pipe(q[:20], R_C + .003, 0, 12, up=(.1, .3, 1)))
+    front = pillar(off); full = np.r_[front, front[-2::-1] * [-1, 1, 1]]; q = smooth_path(full, 40); T.append(pipe(q, R_C, 0, 10, 'cage', up=(.1, .3, 1)))
     for s in (1, -1):
         p = front[-3] * [s, 1, 1]; q = hoop[-3] * [s, 1, 1]; r = np.stack([p + (q - p) * t for t in np.linspace(0, 1, 6)]); r = inward(r + [0, .02, 0], off); T.append(pipe(r, R_C, 12, 10, 'cage', up=(0, 1, 0)))
         if s > 0: F.append(pipe(r[1:], .0290, 10, 10, up=(0, 1, 0)))
@@ -293,7 +299,7 @@ def pillar(off):
 def doors():
     C, P, F = [], [], []
     for s in (1, -1):
-        z = np.linspace(-.500, D.WALL - .015, 13); y = np.linspace(.500, sill_top(), 5); Z, Y = np.meshgrid(z, y, indexing='ij'); X = skin_x(Y, Z, .006); X -= .006 * np.sin(np.linspace(0, math.pi, 5))[None]; m = grid(np.stack([X, Y, Z], -1)); m = m if m.n[len(m.n) // 2, 0] < 0 else m.flip(); C.append(m if s > 0 else m.mirror())
+        z = np.linspace(-.500, D.C_WALL - .015, 13); y = np.linspace(.500, sill_top(), 5); Z, Y = np.meshgrid(z, y, indexing='ij'); X = skin_x(Y, Z, .006); X -= .006 * np.sin(np.linspace(0, math.pi, 5))[None]; m = grid(np.stack([X, Y, Z], -1)); m = m if m.n[len(m.n) // 2, 0] < 0 else m.flip(); C.append(m if s > 0 else m.mirror())
         x, h = float(skin_x(.575, .0, .010)), .575; q = [rod((x - .002, h, .040), (x - .032, h, .040), .0065, seg=8, name='blackalu'), dye(box(.012, .020, .105, .005, 1).xf(T4((x - .036, h, .000))), 'blackalu'), rod((x - .004, h + .024, .090), (x - .004, h + .024, .300), .0035, seg=6, name='steel'), *[rivets((float(skin_x(y, a, .0065)), y, a), (float(skin_x(y, b, .0065)), y, b), (-1, .1, 0), .06) for y, a, b in ((.530, -.40, -.05), (.530, .0, .30))]]
         q = join(q); P.append(q if s > 0 else q.mirror()); t = sweep(smooth_path([(x - .003, .580, -.300), (x - .030, .565, -.270), (x - .034, .560, -.215), (x - .003, .575, -.180)], 8), superring(.0014, .0130, 8, 5), up=(0, 1, 0)); F.append(t if s > 0 else t.mirror())
     return [('carbon', join(C), 'root'), ('trim', join(P), 'root'), ('cloth', cloth(join(F), 'pad'), 'root')]
@@ -313,7 +319,7 @@ def gear():
 
 # ------------------------------------------------------------------ roof, seen from inside: loom along the edge of the windscreen, two ribs, reading lamp
 def roof():
-    P = []; edge = lambda x, d=0.: np.stack([x, skin_y(x, -.318 + .42 * x * x + .034 + d, .0055), -.318 + .42 * x * x + .034 + d], -1); x = np.linspace(-.475, .475, 13); l = edge(x); l[[0, -1], 1] += .012; P.append(pipe(l, .0042, 20, 5, 'black')); P += [dye(box(.012, .008, .016, 0, 1).xf(T4(p)), 'blackalu') for p in edge(np.linspace(-.36, .36, 7))]; P += [rev(p, (0, -1, .12), [(.0034, 0), (.0026, .0016), (0, .0020)], 6, 'blackalu') for p in edge(np.linspace(-.40, .40, 13), .020) + [0, .004, 0]]
+    P = []; edge = lambda x, d=0.: (lambda z: np.stack([x, skin_y(x, z, .0055), z], -1))(SH.edge(x) + .030 + d); x = np.linspace(-.400, .400, 13); l = edge(x); l[[0, -1], 1] += .012; P.append(pipe(l, .0042, 20, 5, 'black')); P += [dye(box(.012, .008, .016, 0, 1).xf(T4(p)), 'blackalu') for p in edge(np.linspace(-.36, .36, 7))]; P += [rev(p, (0, -1, .12), [(.0034, 0), (.0026, .0016), (0, .0020)], 6, 'blackalu') for p in edge(np.linspace(-.40, .40, 13), .020) + [0, .004, 0]]
     for q in (.02, -.30): a = np.linspace(-.22, .30, 8); b = np.full(8, q); y = skin_y(b, a, .004); P.append(dye(sweep(np.stack([b, y, a], 1), superring(.013, .006, 3, 4), up=(0, 1, 0)), 'blackalu'))
     p = edge(np.array([-.02]), .045)[0]; P += [dye(box(.050, .016, .030, .004, 1).xf(T4(p - [0, .006, 0])), 'black'), rev(p + [.012, -.013, .0], (0, -1, .3), [(.0075, 0), (.0075, .004), (0, .006)], 10, 'lampoff')]
     return [('trim', join(P), 'root')]
@@ -321,12 +327,12 @@ def roof():
 def seal():
     """Rubber strip round the upper edge of the windscreen and down the pillars, on the inner skin: hides the joint between frame and skin."""
     if ROUGH: return []
-    a = np.radians(np.linspace(0, 90, 30)); z = np.linspace(-.62, .0, 156); A, Z = np.meshgrid(a, z, indexing='ij'); d = np.stack([np.cos(A), np.sin(A), A * 0], -1).reshape(-1, 3); o = np.stack([Z * 0, Z * 0 + .615, Z], -1).reshape(-1, 3); lo, hi = np.zeros(len(d)), np.full(len(d), .8)
+    a = np.radians(np.linspace(0, 90, 30)); z = np.linspace(-.72, .0, 181); A, Z = np.meshgrid(a, z, indexing='ij'); d = np.stack([np.cos(A), np.sin(A), A * 0], -1).reshape(-1, 3); o = np.stack([Z * 0, Z * 0 + .615, Z], -1).reshape(-1, 3); lo, hi = np.zeros(len(d)), np.full(len(d), .8)
     for _ in range(20): m = (lo + hi) / 2; i = inside_(o + d * m[:, None]) < -.0035; lo = np.where(i, m, lo); hi = np.where(i, hi, m)
-    P = (o + d * lo[:, None]).reshape(*A.shape, 3); F = SH.screen(P.reshape(-1, 3)).reshape(A.shape); G = []
+    P = (o + d * lo[:, None]).reshape(*A.shape, 3); F = SH.view(P.reshape(-1, 3)).reshape(A.shape); G = []
     for q in (-.004, -.016, -.030):
         k = np.array([np.flatnonzero(f >= q).max(initial=0) for f in F]).clip(0, len(z) - 2); i = np.arange(len(a)); f0, f1 = F[i, k], F[i, k + 1]; t = np.clip((f0 - q) / np.maximum(f0 - f1, 1e-9), 0, 1)[:, None]; G.append(P[i, k] * (1 - t) + P[i, k + 1] * t)
-    G = np.stack(G, 1); m = grid(G); c = np.array([0, .6, -.2]) - m.v; m = m if (m.n * c).sum(1).mean() > 0 else m.flip(); m = join([m, m.mirror()]); m.at['uv'] = np.stack([m.v[:, 2], m.v[:, 0]], 1); return [('cloth', cloth(m, 'foam'), 'root')]
+    G = np.stack(G, 1); m = grid(G); c = np.array([0, .6, -.2]) - m.v; m = m if (m.n * c).sum(1).mean() > 0 else m.flip(); m = join([m, m.mirror()]); m.at['uv'] = np.stack([m.v[:, 2], m.v[:, 0]], 1); return [('cloth', cloth(m, 'rubber'), 'root')]
 
 PARTS = dict(roof=roof, seal=seal, steering=steering, lever=lever, gate=gate, dash=dash, driver=driver, helmet=helmet, seat=seat, tub=tub, liner=liner, wall=wall, cage=cage, doors=doors, gear=gear)
 FIXED = ('steering', 'lever', 'driver', 'helmet')      # do not depend on the shape of the body

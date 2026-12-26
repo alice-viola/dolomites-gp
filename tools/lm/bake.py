@@ -23,9 +23,9 @@ def add(group, m, bn=0, both=True, glow=0):
         G[group].append(boxuv(x) if group == 'carbon' else x)
 dye = lambda m, n: (m.set('uv', sw(n)), m)[1]
 sk, studs = cached('skin' + F_, FB, lambda: BD.skin(FAST)); gl = cached('glass' + F_, FB, lambda: BD.glass(FAST)); li = cached('lining' + F_, FB, lambda: BD.lining(FAST)); ho = cached('houses' + F_, FB, lambda: BD.houses(FAST))
-sk = half(sk); painted = [sk, sk.mirror()]; add('trim', studs)
+sk = half(sk); painted = [BD.one_side(sk, True), BD.one_side(sk, False).mirror()]; add('trim', studs)          # the lower panels in front of the rear wheels differ
 for n, k in (('screen', 0.), ('side', 0.), ('cover', 2.)): gl[n].at['uv'] = np.tile([0., k], (len(gl[n].v), 1)); add('clear', gl[n])
-add('trim', dye(li, 'matt')); [add('trim', dye(m, 'interior')) for m in ho]
+add('trim', dye(li, 'liner')); [add('trim', dye(m, 'interior')) for m in ho]
 fit = cached('fittings' + F_, FB + [HERE + '/fittings.py'], lambda: FT.parts(FAST))
 for g, m, bn, glow, both, *col in fit:
     if g.startswith('paint'): m = FT.tint(m, col[0]); m.fa['part'] = np.full(len(m.f), CL.PART[g[6:]]); m = half(m) if both else m; painted.append(join([m, m.mirror()]) if both else m)
@@ -54,9 +54,9 @@ def save(name, M, keep, **head):
     for k, m in M.items(): m.at = {a: m.at[a] for a in keep[k]}; ms.append((k, weld(m)))
     p = os.path.join(OUT, name); raw, z = pack.write(p + '.tmp', ms, head); os.replace(p + '.tmp', p); say(name, raw, z, {k: (m.tris, len(m.v)) for k, m in ms}, 'total', sum(m.tris for _, m in ms))
 KEEP = dict(paint=('uv', 'ao', 'pl', 'ci', 'bone'), carbon=('uv', 'ao', 'bone'), trim=('uv', 'ao', 'pl', 'bone'), tyre=('uv', 'ao', 'bone'), clear=('uv', 'bone'), body=('ao', 'pl', 'ci', 'bone'))
-save('lm0.bin', M, KEEP, palette=[v[0] for v in BD.SLOT.values()], metal=[v[1] for v in BD.SLOT.values()], decals=CL.ATLAS, trim=dict(size=trim.SIZE, per=trim.PER, cell=trim.CELL, sw=trim.SW, reg=trim.REG, stk=trim.STK))
+save('lm0.bin', M, KEEP, palette=[v[0] for v in BD.SLOT.values()], metal=[v[1] for v in BD.SLOT.values()], decals=CL.ATLAS, cabin=D.CABIN, trim=dict(size=trim.SIZE, per=trim.PER, cell=trim.CELL, sw=trim.SW, reg=trim.REG, stk=trim.STK))
 
-pickle.dump({k: dict(v=m.v, f=m.f, n=m.n, bone=m.at['bone']) for k, m in M.items()}, open(CACHE + '/last.pkl.tmp', 'wb')); os.replace(CACHE + '/last.pkl.tmp', CACHE + '/last.pkl')      # for check.py
+pickle.dump({k: dict(v=m.v, f=m.f, n=m.n, bone=m.at['bone'], uv=m.at.get('uv')) for k, m in M.items()}, open(CACHE + '/last.pkl.tmp', 'wb')); os.replace(CACHE + '/last.pkl.tmp', CACHE + '/last.pkl')      # for check.py
 
 # ------------------------------------------------------------------ ghost
 import ghost as GH

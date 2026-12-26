@@ -1,11 +1,13 @@
 # Every ordinary building: real outline (OSM), real eaves/ridge/roof type (LiDAR 50 cm), roof colour (aerial photo). -> assets/city.bin + assets/city.json
 import sys,json,math; sys.path.insert(0,'tools'); import numpy as np, bld
 from multiprocessing import Pool; from PIL import Image,ImageDraw; from scipy import ndimage as nd; from scipy.spatial import cKDTree; from skeleton import faces
-C=.5; X0,Z0=-2000,-2500; Y0=190.; TR=np.load('data/track.npz'); P,NR,TT,bl,br=[TR[k] for k in('p','nr','t','bl','br')]; tree=cKDTree(P); RW=np.load('data/retain.npz')
+C=.5; X0,Z0=-2000,-2500; NI=NJ=9000; Y0=190.; DEEP=lambda dist: 1.4; TR=np.load('data/track.npz'); P,NR,TT,bl,br=[TR[k] for k in('p','nr','t','bl','br')]; tree=cKDTree(P); RW=np.load('data/retain.npz')
 G=np.load('data/ground.npy',mmap_mode='r'); dsm=np.load('raw/dsmf.npy',mmap_mode='r'); ortho=np.load('data/ortho_small.npy',mmap_mode='r')
+roofrgb=lambda X,Z: np.median(ortho[np.clip(((Z+2560)).astype(int),0,4607),np.clip(((X+2048)).astype(int),0,4607)],0)
 gnd=lambda x,z: float(G[min(max(int(round(z+2560)),0),4608),min(max(int(round(x+2048)),0),4608)])
 ar=lambda r: sum(r[j][0]*r[(j+1)%len(r)][1]-r[(j+1)%len(r)][0]*r[j][1] for j in range(len(r)))/2
 CENTRO=[(-715,-1500),(-560,-1590),(-330,-1660),(-150,-1560),(-55,-1440),(-60,-1250),(-150,-1040),(-480,-1010),(-650,-1190),(-725,-1380)]; OLD=[((-1160,-1525),130),((1890,-960),210),((1395,740),190),((845,1490),90),((-560,-1560),60)]
+isold=lambda c,id: bld.inside(c,np.array(CENTRO)) or any(math.dist(c,o)<R for o,R in OLD)
 def clean(r,eps=.12):
     q=[]
     for p in r:
@@ -47,7 +49,7 @@ def _one(b):
     trim(out['V']); return out if out['walls'] or out['V'] else None
 def part(b,t,kind,r,hs,mv,out):
     A=ar(r)+sum(ar(h) for h in hs); xy=np.array(r); lo,hi=xy.min(0)-1,xy.max(0)+1; j0,i0=int((lo[0]-X0)/C),int((lo[1]-Z0)/C); w,h=int((hi[0]-lo[0])/C)+3,int((hi[1]-lo[1])/C)+3; c=xy.mean(0); dist=float(tree.query(xy)[0].min()); rng=np.random.default_rng(abs(b['id'])%2**31)
-    g=[gnd(*p) for p in r]; gmin,gmax=min(g),max(g); ref=float(np.percentile(g,70)); inside=0<=i0 and 0<=j0 and i0+h<9000 and j0+w<9000
+    g=[gnd(*p) for p in r]; gmin,gmax=min(g),max(g); ref=float(np.percentile(g,70)); inside=0<=i0 and 0<=j0 and i0+h<NI and j0+w<NJ
     f=None
     for s in range(5):
         try: f=faces([r]+hs,s)
@@ -99,7 +101,7 @@ def part(b,t,kind,r,hs,mv,out):
                 yy,xx=np.where(zz); hgt=float(np.percentile(res[zz],70)); 
                 if typ=='flat' and cnt>5 and hgt<30: boxes.append(('unit',yy,xx,he+hgt))
                 elif typ=='hip' and cnt<7 and hgt<5: boxes.append(('chim',(xx.mean()+j0+.5)*C+X0,(yy.mean()+i0+.5)*C+Z0,min(hgt,2.2),float(fitted[int(yy.mean()),int(xx.mean())]) if np.isfinite(fitted[int(yy.mean()),int(xx.mean())]) else he))
-            oi=np.clip(((Z+2560)).astype(int),0,4607); oj=np.clip(((X+2048)).astype(int),0,4607); roofcol=np.median(ortho[oi,oj],0)
+            roofcol=roofrgb(X,Z)
     typ='flat' if slope==0 else 'hip'
     if he is None:
         lev=lev or {'house':2,'detached':2,'garage':1,'garages':1,'shed':1,'apartments':4,'church':4,'industrial':2}.get(kind,2.5 if A<350 else 3); he=ref+lev*3.1+.6
@@ -107,7 +109,7 @@ def part(b,t,kind,r,hs,mv,out):
         else: slope,typ=0.,'flat'
     if he-gmin<1.6: return      # nothing standing there in 2014
     if kind=='roof' or kind=='greenhouse' or kind=='parking' and he-ref<2.5: typ='flat'; slope=0
-    he=float(he); old=bld.inside(c,np.array(CENTRO)) or any(math.dist(c,o)<R for o,R in OLD); H=he-ref; red=roofcol is not None and roofcol[0]>roofcol[2]*1.18+4
+    he=float(he); old=isold(c,b['id']); H=he-ref; red=roofcol is not None and roofcol[0]>roofcol[2]*1.18+4
     # ---- style: 0 old town, 1 house, 2 condominium, 3 modern/office, 4 industrial, 5 church, 6 shed/garage, 7 canopy, 8 greenhouse
     st=2
     if kind=='roof': st=7
@@ -137,7 +139,7 @@ def part(b,t,kind,r,hs,mv,out):
                     tt=-(me[0]*p[0]+me[1]*p[1]-me[2])/den; px,pz=p[0]+dirx*tt,p[1]+dirz*tt; u=(px-a[0])*me[3]+(pz-a[1])*me[4]; dp=e0[0]*px+e0[1]*pz-e0[2]
                     if u<.12*L or u>.88*L or dp<=0: gab.discard(fi)
                     else: apex=(u/L,he+slope*dp,(px,pz))
-            out['walls'].append((a[0],a[1],bb[0],bb[1],min(ga,gb,gmin if dist>400 else 99)-1.4,he,ref,apex[1] if apex else he,apex[0] if apex else .5,st,seed,tint,(ga+gb)/2,nx,nz,near,ri,L,typ,b['id']))
+            out['walls'].append((a[0],a[1],bb[0],bb[1],min(ga,gb,gmin if dist>400 else 99)-DEEP(dist),he,ref,apex[1] if apex else he,apex[0] if apex else .5,st,seed,tint,(ga+gb)/2,nx,nz,near,ri,L,typ,b['id']))
             if apex: out.setdefault('apex',{})[(ri,i)]=apex
         base+=n
     roof(out,r,hs,f,E,he,slope,typ,gab,st,seed,rng,near,dist,red,roofcol,boxes,(j0,i0),A,H,kind,ref)
@@ -304,7 +306,7 @@ IDR=HER=None
 def NB(x,z,me,he):
     """does another building at least as tall stand at this point?"""
     j,i=int((x-X0)/C),int((z-Z0)/C)
-    if not(0<=i<9000 and 0<=j<9000): return False
+    if not(0<=i<NI and 0<=j<NJ): return False
     k=IDR[i,j]; return k>0 and IDS[k-1]!=me and HER[k-1]>he-1.2
 def init(ids,her): 
     global IDR,HER,IDS; IDR=np.load('data/idraster.npy',mmap_mode='r'); HER=her; IDS=ids
@@ -327,14 +329,16 @@ if __name__=='__main__':
     print('prepared',len(B),'buildings',round(time.time()-t0,1),'s')
     with Pool(5,init,(ids,her)) as pool: R=pool.map(one,B,chunksize=40)
     er=[r for r in R if isinstance(r,tuple)]; print('errors',len(er),er[:5]); R=[r for r in R if isinstance(r,dict)]; import pickle; pickle.dump(R,open('data/city.pkl','wb')); init(ids,her)
+    write(R,I,ids,her,'assets',t0)
+def write(R,I,ids,her,out_,t0):
     # ---- walls: hide shared ones, find the height below which a neighbour covers the wall
-    stats={}; W=[]; 
+    import time; stats={}; W=[]; 
     for q in R:
         for w in q['walls']:
             ax,az,bx,bz,y0,y1,ref,ya,ua,st,seed,tint,g,nx,nz,near,ri,L,typ,bid=w; cov=0; hh=[]
             for u in(.12,.37,.63,.88):
                 x,z=ax+(bx-ax)*u+nx*.55,az+(bz-az)*u+nz*.55; j,i=int((x-X0)/C),int((z-Z0)/C)
-                if 0<=i<9000 and 0<=j<9000 and I[i,j]>0 and ids[I[i,j]-1]!=bid: cov+=1; hh.append(her[I[i,j]-1])
+                if 0<=i<NI and 0<=j<NJ and I[i,j]>0 and ids[I[i,j]-1]!=bid: cov+=1; hh.append(her[I[i,j]-1])
             blind=-99.
             if cov>=3: blind=float(np.median(hh)); 
             if cov==4 and blind>ya+.3: continue
@@ -349,5 +353,5 @@ if __name__=='__main__':
         for q in w: buf+=np.array([*q[:10]],'<f4').tobytes()+bytes([int(q[10]*255),q[11],q[12],(1 if q[14] else 0)|(2 if q[15]=='hip' else 0)|(4 if q[15]=='unit' else 0)])+bytes(srgb(hexrgb(q[13]))+[255])
         o1=len(buf); v=np.array(v,float).reshape(-1,11); buf+=v[:,:3].astype('<f4').tobytes(); buf+=np.c_[np.round(v[:,3:6]*127).astype(np.int8).view(np.uint8),v[:,6].astype(np.uint8)].tobytes(); buf+=v[:,7:11].astype(np.uint8).tobytes(); o2=len(buf); f=np.array(f,int).reshape(-1,3); buf+=f.astype('<u4').tobytes()
         ys=[q[4] for q in w]+[q[7] for q in w]+(v[:,1].tolist() if len(v) else []); meta.append([i,j,len(w),o0,len(v),o1,len(f)*3,o2,round(min(ys),1),round(max(ys),1)])
-    open('assets/city.bin','wb').write(buf); json.dump(dict(stride=48,chunks=meta),open('assets/city.json','w')); print('buildings',len(R),'walls',len(W),'styles',stats,'roof tris',sum(m[6]//3 for m in meta),'chunks',len(meta),'MB',round(len(buf)/1e6,1),'time',round(time.time()-t0,1),'s')
-    import subprocess; subprocess.run(['node','tools/fix_double_walls.mjs'],check=True) # double walls flicker, open roofs need posts
+    open(out_+'/city.bin','wb').write(buf); json.dump(dict(stride=48,chunks=meta),open(out_+'/city.json','w')); print('buildings',len(R),'walls',len(W),'styles',stats,'roof tris',sum(m[6]//3 for m in meta),'chunks',len(meta),'MB',round(len(buf)/1e6,1),'time',round(time.time()-t0,1),'s')
+    import subprocess; subprocess.run(['node','tools/fix_double_walls.mjs',out_],check=True) # double walls flicker, open roofs need posts

@@ -15,7 +15,7 @@ python3 serve.py
 
 Open http://localhost:8791 in Chrome or Safari and click once (the browser starts sound only after a click).
 
-**Race** in the main menu opens the list of the three; the address also accepts `?track=rovereto` and `?track=garda`. Each race keeps its own best time and ghost.
+The start page offers **Free drive** and **Time attack**. The bar at the bottom holds the vehicle, the weather and the time of day. Mouse, arrow keys and gamepad reach everything. Each race has its own world, so a start on another road loads the page again; the address also accepts `?track=rovereto` and `?track=garda`. Each race keeps its own best time and ghost.
 
 | Race | Road |
 |---|---|
@@ -25,17 +25,17 @@ Open http://localhost:8791 in Chrome or Safari and click once (the browser start
 
 | Mode | What it does |
 |---|---|
-| Time attack | Standing start, three sectors, best lap saved, ghost car of your best lap (or of the autopilot) |
-| Free drive | The whole lap or road without a clock; keys 1–9 jump to nine places |
-| Watch a lap (a run) | The autopilot drives, TV cameras follow |
+| Free drive | No clock. Nine places on the map to start from; keys 1–9 jump to nine places of the same road |
+| Time attack | One of three routes, standing start, three sectors, best time saved, against the ghost of the autopilot, of your best run, or of nobody |
+| Just watch the autopilot drive it (in Time attack) | The autopilot drives, TV cameras follow |
 
-**Vehicle** in the main menu changes between the F1 car and the motorbike. Each has its own best times and its own ghost. The address also accepts `?vehicle=bike`.
+**Vehicle** in the bar goes through all cars and the motorbike; a click on its name opens the garage. Each type of vehicle has its own best times and its own ghost. A new type is one more entry in `js/game/vehicles.js`. The address also accepts `?vehicle=bike`.
 
 The motorbike has the figures of a real racing 600: four cylinders, 119 hp, 193 kg, 0–200 km/h in 9.7 s, 200 to 60 km/h in 126 m, about 260 km/h. ← → decide how far it leans, and the lean makes the turn. The game holds it upright, because keys cannot do that, but it never steers: without a key it goes straight on. With traction control off the front wheel comes up.
 
-**Car** in the main and pause menu: eight cars of one V10-era shape (4.63 m long, 1.80 m wide, wheelbase 3.10 m), each with its own livery and a slightly different engine (936 to 965 hp, a little more pull at low or at high revs). Over a lap they are within a tenth of a second. The address also accepts `?car=trento`; the names are in `js/car/cars.js`.
+The race cars: eight cars of one V10-era shape (4.63 m long, 1.80 m wide, wheelbase 3.10 m), each with its own livery and a slightly different engine (936 to 965 hp, a little more pull at low or at high revs). Over a lap they are within a tenth of a second. Changed during a time attack, the new car comes with the restart. The address also accepts `?car=trento`; the names are in `js/car/cars.js`.
 
-**Weather** in the main and pause menu: Rainy (the default), Rainy night (neon signs, light strips on the barriers, holograms), Sunny. At night the road is lit by street lamps; the car has no headlights. Grip is the same in all three, so best laps and the ghost are shared. The address also accepts `?weather=0`, `1` or `2`.
+**Weather** in the bar, also during a pause: Rainy (the default), Rainy night (neon signs, light strips on the barriers, holograms), Sunny. At night the road is lit by street lamps; the car has no headlights. Grip is the same in all three, so best laps and the ghost are shared. The address also accepts `?weather=0`, `1` or `2`.
 
 ## Controls
 
@@ -52,7 +52,7 @@ The motorbike has the figures of a real racing 600: four cylinders, 119 hp, 193 
 | H / F | Hide display / full screen | |
 | Esc | Pause | Start |
 
-The game adjusts its sharpness by itself: lower when pictures come late (other programs running, or a hot computer), full again about a minute after that. If it is still not smooth: Options → Quality → Fast.
+The game adjusts its sharpness by itself: lower when pictures come late (other programs running, or a hot computer), full again about a minute after that. If it is still not smooth: Settings and controls → Picture quality → Fast.
 
 Car and motorbike help with grip, brakes and wheelspin. They never steer for the driver.
 
@@ -85,7 +85,7 @@ node tools/bike_test.mjs
 node tools/audio/check.mjs
 ```
 
-`ui_test` drives the menus and modes of all three races with real key presses (`node tools/ui_test.mjs road` only the road from Rovereto, `lake` only the lake road), `timing_test` checks the lap clock and writes the autopilot's ghost lap, `bike_test` measures the motorbike (acceleration, brakes, lean, no turn without a key), rides the race with the autopilot and with a simulated player with keys, and writes its ghost (`TRACK=rovereto` or `TRACK=garda` for the other two; `node tools/bike_test.mjs .93 nowrite` only checks), `audio/check` measures the engine sound (clicks, loudness, the V10 chord of engine orders 2.5, 5, 7.5 and 10, the orders 2, 4 and 6 of the four-cylinder, the change between both engines, speed); it runs its parts side by side, one part alone is `node tools/audio/check.mjs tune`.
+`ui_test` drives the menus and modes of all three races with real key presses, mouse clicks and a made-up gamepad, three browsers at a time (`AT=2` for two; `node tools/ui_test.mjs menus mouse` runs only these tests, the names are in its first line), `timing_test` checks the lap clock and the autopilot times in the menu, and writes the autopilot's ghost lap, `bike_test` measures the motorbike (acceleration, brakes, lean, no turn without a key), rides the race with the autopilot and with a simulated player with keys, and writes its ghost (`TRACK=rovereto` or `TRACK=garda` for the other two; `node tools/bike_test.mjs .93 nowrite` only checks), `audio/check` measures the engine sound (clicks, loudness, the V10 chord of engine orders 2.5, 5, 7.5 and 10, the orders 2, 4 and 6 of the four-cylinder, the change between both engines, speed); it runs its parts side by side, one part alone is `node tools/audio/check.mjs tune`.
 
 `WEATHER=0` or `WEATHER=2` before `ui_test` runs its driving tests in sun or at night. `LIMIT=150` gives a slow or hot computer more seconds. `GAME=https://alice-viola.github.io/trento-v10/` tests the public page.
 
@@ -105,7 +105,7 @@ The public page updates one or two minutes after the push. Only the packed files
 
 | Folder | Content |
 |---|---|
-| `js/game` | Physics of the car (`physics.js`) and of the motorbike (`bike.js`), input, cameras, timing, ghost, display |
+| `js/game` | Physics of the car (`physics.js`) and of the motorbike (`bike.js`), input, cameras, timing, ghost, display, menu (`menu.js`), list of vehicles (`vehicles.js`) |
 | `js/car` | The car: `model.js`, `cars.js` (names and engines), `liveries.js` (colours, words and numbers of each car; all share one mesh). The motorbike: `bike.js`, `rider.js` (moves with lean, brakes and speed) |
 | `js/audio` | Engine and rain sound, computed live, no recordings: `engines.js` (the figures of the V10 and of the four-cylinder), `engine-dsp.js` (cylinders, valves, pipes), `voice-dsp.js` (what an overloaded microphone on the car records of it), `mixer-dsp.js` (views, street, limiter) |
 | `js/gfx` | Light, shadows, sky, reflections, sharpening, surfaces; `rain.js` (falling rain, splashes, glow around lamps), `night.js` (map of all coloured lights) |

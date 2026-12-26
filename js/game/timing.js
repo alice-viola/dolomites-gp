@@ -4,13 +4,14 @@ export const fmt = (t, d = 3) => { if (t == null || !isFinite(t)) return '-:--.'
 export const fmtD = t => (t < 0 ? '−' : '+') + (Math.abs(t) >= 60 ? fmt(Math.abs(t), 2) : Math.abs(t).toFixed(Math.abs(t) < 10 ? 3 : 2));
 const HZ = 12, NF = 8, STEP = 10, enc = a => { const b = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); }, dec = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Float32Array(u.buffer); };
 export class Timing {
-  constructor(T, store = null, key = 'trento-v10', marks = [4613, 9270]) { this.T = T; this.start = T.start ?? 70; this.marks = marks; this.key = key; this.store = store; this.L = T.open ? T.finish - this.start : T.len; this.N = Math.ceil(this.L / STEP) + 1; this.best = null; this.rival = null; this.last = null; this.laps = 0; this.load(); this.reset(); }
+  constructor(T, store = null, key = 'trento-v10', marks = [4613, 9270]) { this.T = T; this.start = T.start ?? 70; this.marks = marks; this.key = key; this.store = store; this.L = T.open ? T.finish - this.start : T.len; this.N = Math.ceil(this.L / STEP) + 1; this.best = null; this.rival = null; this.chase = 'me'; this.last = null; this.laps = 0; this.load(); this.reset(); }
   load() { try { const j = JSON.parse(this.store?.getItem(this.key + '.best') || 'null'); if (j && j.len === Math.round(this.T.len) && j.time > 0) this.best = { time: j.time, splits: j.splits, date: j.date, car: j.car, grid: dec(j.grid), rec: dec(j.rec) }; } catch { this.best = null; } }
   save() { const b = this.best; try { this.store?.setItem(this.key + '.best', JSON.stringify({ len: Math.round(this.T.len), time: b.time, splits: b.splits, date: b.date, car: b.car, grid: enc(b.grid), rec: enc(b.rec) })); } catch (e) { console.warn('Best lap not stored', e); } }
   clear() { this.best = null; this.last = null; this.store?.removeItem(this.key + '.best'); }
   reset() { this.on = false; this.t = 0; this.sector = 0; this.splits = []; this.rec = []; this.grid = new Float32Array(this.N).fill(NaN); this.gi = 0; this.k = 0; this.prev = null; this.laps = 0; }
   u(s) { return this.T.open ? s - this.start : this.T.wrap(s - this.start); }
-  get ref() { return this.best || this.rival; }
+  // the run to beat. chase: 'auto' the autopilot, 'me' your best run (the autopilot until there is one), 'none' your best run without its ghost
+  get ref() { return this.chase === 'auto' ? this.rival || this.best : this.best || (this.chase === 'me' ? this.rival : null); }
   state(c) { return [c.x, c.y, c.z, c.yaw, c.pitch, c.roll, c.steer, c.vx]; }
   begin(t0) { this.on = true; this.t = t0; this.sector = 0; this.splits = []; this.rec = []; this.grid = new Float32Array(this.N).fill(NaN); this.grid[0] = 0; this.gi = 0; this.k = 0; }
   // call once per frame after the car moved; returns events

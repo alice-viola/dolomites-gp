@@ -42,14 +42,14 @@ const EAGLE = (() => { const h = [[0, .92], [.10, .90], [.17, .80], [.30, .74], 
 
 // ---- shaders
 const ADD_V = /* glsl */`
-precision highp float; attribute vec3 aT; attribute vec4 aP,aC,aD; uniform vec4 uRes; uniform float uTime; varying vec2 vU; varying vec3 vW,vN; varying float vS; flat varying float vK; flat varying vec4 vC,vD;
+precision highp float; attribute vec3 aT; attribute vec4 aP,aC,aD; uniform vec4 uRes; uniform float uTime; uniform vec3 uOrg; varying vec2 vU; varying vec3 vW,vN; varying float vS; flat varying float vK; flat varying vec4 vC,vD;
 vec3 turn(vec3 v){ float a=uTime*aD.w+aD.x, c=cos(a), s=sin(a); v.xz=mat2(c,s,-s,c)*v.xz; return v; } vec3 spin(vec3 w){ vec3 o=vec3(aD.y,0.,aD.z); w=turn(w-o)+o; w.y+=.35*sin(uTime*.7+aD.x*3.); return w; }
 void main(){ vK=aP.x; vC=aC; vD=aD; vU=aP.yz; vS=aP.w; vN=aT; vec3 w=position; float p11=abs(projectionMatrix[1][1]), res=p11<1.005?160.:uRes.y;
   if(vK<.5||vK>3.5){ // tubes always turn their full width to the eye and are never thinner than a pixel; the light stays the same
     vec3 t=aT; float gain=1.; if(vK>3.5){ float q=fract(aP.w+uTime*aD.x), L=length(aT); t/=L; w+=aT*q+t*aD.y; gain=aD.z*smoothstep(0.,.05,q)*smoothstep(1.,.95,q); } else if(vK>.1){ t=turn(t); w=spin(w); }
     float z=max(-(viewMatrix*vec4(w,1.)).z,.1), hw=max(aP.z,1.3*z/(p11*res)); vec3 s=cross(t,cameraPosition-w); float l=length(s); s=l>1e-5?s/l:vec3(0.,1.,0.); vU=vec2(aP.y,gain*aP.z/hw); w+=s*aP.y*hw; }
   else if(vK>2.5){ w=spin(w); vN=turn(vN); }
-  vW=w; vec4 c=projectionMatrix*viewMatrix*vec4(w,1.); if(vK<2.5){ vec4 q=projectionMatrix*viewMatrix*vec4(w+normalize(cameraPosition-w)*.09,1.); c.z=q.z/q.w*c.w; } gl_Position=c; }`;
+  vW=w-uOrg; vec4 c=projectionMatrix*viewMatrix*vec4(w,1.); if(vK<2.5){ vec4 q=projectionMatrix*viewMatrix*vec4(w+normalize(cameraPosition-w)*.09,1.); c.z=q.z/q.w*c.w; } gl_Position=c; }`;
 const ADD_F = /* glsl */`
 precision highp float; precision highp int; varying vec2 vU; varying vec3 vW,vN; varying float vS; flat varying float vK; flat varying vec4 vC,vD; uniform sampler2D tA; ${LIB}
 void main(){ vec3 c=vec3(0.);
@@ -59,7 +59,7 @@ void main(){ vec3 c=vec3(0.);
   else { vec3 V=normalize(cameraPosition-vW), n=normalize(vN); float nv=abs(dot(n,V)), r=1.-nv, y=vW.y*2.6-uTime*.5, l=mix(.70+.30*sin(y*6.2832),.70,smoothstep(.12,.45,fwidth(y))), b=fract(vW.y*.045-uTime*.11)-.5; c=mix(vC.rgb,vec3(.75,.88,1.),.22*r*r)*vC.w*(.05+.80*r*r*r)*smoothstep(0.,1.8*fwidth(nv)+.002,nv)*l*(1.+1.2*exp(-b*b*260.)); }
   gl_FragColor=vec4(max(tvFog(c,vW)-tvFog(vec3(0.),vW),vec3(0.)),0.); }`;
 const SIGN_V = /* glsl */`
-precision highp float; attribute vec4 aM,aA,aC,aE; varying vec4 vM; varying vec3 vW; flat varying vec4 vA,vC,vE; void main(){ vM=aM; vA=aA; vC=aC; vE=aE; vW=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`;
+precision highp float; attribute vec4 aM,aA,aC,aE; uniform vec3 uOrg; varying vec4 vM; varying vec3 vW; flat varying vec4 vA,vC,vE; void main(){ vM=aM; vA=aA; vC=aC; vE=aE; vW=position-uOrg; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`;
 const SIGN_F = /* glsl */`
 precision highp float; precision highp int; varying vec4 vM; varying vec3 vW; flat varying vec4 vA,vC,vE; uniform sampler2D tA; ${LIB}
 float tube(float d,float f){ return smoothstep(max(.024,f*.9),0.,d)*min(1.,.05/(f+.03)); }

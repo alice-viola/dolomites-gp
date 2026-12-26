@@ -16,13 +16,13 @@ for e in E:
     if abs(d) < b + m and d0 < 30: sd = np.sign(d if d else 1); x, z = p[i] + nr[i] * sd * (b + m); yy = float(y[i] + cf[i] * sd * (b + m))
     else: yy = float(g(x, z)[0])
     if yy == yy: out[k].append([round(float(x), 2), round(yy, 2), round(float(z), 2), round(float(np.arctan2(p[i][0] - x, -(p[i][1] - z))), 2), round(float(d0), 1)])
-# lamps along village streets and at roundabouts where the map knows none: the night and the rain need light (never on open country road)
+# lamps where the map knows none: every 28 m on one side in the villages, every 52 m left and right in turn on the country road. In reality it is dark there, but at night nobody could see the road at 300 km/h
 L = np.array([q[:3] for q in out['lamps']]); near = cKDTree(L[:, [0, 2]]) if len(L) else None; sec = M['sections']; added = 0; last = -99
 for i in range(20, I0 - 40):
     name = next((k for a, b, k in sec if a <= i <= b), ''); town = not any(q in name for q in ('SS12', 'Tangenziale', 'Bypass'))
-    if i - last < 28 or not town or any(a - 6 <= i <= b + 6 for a, b, _ in M['structures']): continue
-    sd = 1 if (i // 400) % 2 else -1; b = br[i] if sd > 0 else bl[i]; q = p[i] + nr[i] * sd * (b + .62)
-    if near is not None and near.query(p[i])[0] < 26: continue
+    if i - last < (28 if town else 52) or any(a - 6 <= i <= b + 6 for a, b, k in M['structures'] if k == 'tunnel' or town): continue
+    sd = (1 if (i // 400) % 2 else -1) if town else 1 - added % 2 * 2; b = br[i] if sd > 0 else bl[i]; q = p[i] + nr[i] * sd * (b + .62)
+    if near is not None and near.query(p[i])[0] < (26 if town else 34): continue
     out['lamps'].append([round(float(q[0]), 2), round(float(y[i] + cf[i] * sd * (b + .62)), 2), round(float(q[1]), 2), round(float(np.arctan2(p[i][0] - q[0], -(p[i][1] - q[1]))), 2), round(float(b + .62), 1)]); last = i; added += 1
 # from the lap: everything close to the shared streets
 for k in ('lamps', 'signals', 'benches', 'bins', 'cabinets'):

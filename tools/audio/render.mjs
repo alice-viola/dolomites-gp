@@ -7,7 +7,7 @@ import { join } from 'node:path';
 
 export function render(name, { view, opt, sr = 48000 } = {}) {
   const s = script(name, sr), g = new GameSound(sr), n = s.sec * sr | 0, L = new Float32Array(n), R = new Float32Array(n), l = new Float32Array(128), r = new Float32Array(128), k = FIELDS.length;
-  g.setView(view || s.view, true); opt?.(g); let si = 0, ei = 0, busy = 0n;
+  g.setEngine(s.engine); g.setView(view || s.view, true); opt?.(g); let si = 0, ei = 0, busy = 0n;
   for (let i = 0; i < n; i += 128) {
     while (si < s.times.length && s.times[si] <= i / sr + 1e-9) { g.setState(s.states.slice(si * k, si * k + k)); while (ei < s.events.length && s.events[ei][0] === si) g.event(...s.events[ei++].slice(1)); si++; }
     const t0 = process.hrtime.bigint(); g.process(l, r, 128); busy += process.hrtime.bigint() - t0; const m = Math.min(128, n - i); L.set(l.subarray(0, m), i); R.set(r.subarray(0, m), i);

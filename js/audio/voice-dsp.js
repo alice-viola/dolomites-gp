@@ -1,9 +1,11 @@
 // From the engine's stems to what an overloaded microphone on or near the car records.
 // 1 Banks: every bank of a V10 fires evenly on its own, so it sings engine orders 2.5, 5, 7.5, 10 ... (a power chord). Added up equally, the two banks cancel 2.5 and 7.5 and only the thin order 5 is left.
 //   A real listener is never exactly in the middle: `far` is the level of the far bank, and it wanders a little with the gas flow and the angle of the car.
+//   The two pairs of the four sing orders 1, 2, 3, 4 ...; added up the odd ones almost cancel, and what is left of them is the rasp under the scream of 2, 4, 6.
 // 2 Body: about ninety early reflections in 16 ms from floor, wing, side pods and road. They give the irregular colour of a real recording: each harmonic swells and fades on its own while the revs climb.
 // 3 Microphone: a slow gain control, then hard saturation. A waveform that is pressed flat is what a very loud engine sounds like on tape; loudness itself is set by one curve over revs and load.
 import { clamp, lerp, smooth, db, pole, fade, Rng, Biquad, Modes } from './dsp.js';
+import { ENGINES } from './engines.js';
 
 const HIST = 4096, LONG = 16384, MAX = 128;
 
@@ -33,26 +35,25 @@ export class Body {
 const press = (q, o, x) => { const s0 = q[o], s1 = q[o + 1], s2 = q[o + 2], m = .5625 * (s1 + s2) - .0625 * (s0 + x), a = q[o + 3], b = Math.sqrt(1 + m * m), c = Math.sqrt(1 + s2 * s2); q[o] = s1; q[o + 1] = s2; q[o + 2] = x; q[o + 3] = c; return .5 * ((s1 + m) / (a + b) + (m + s2) / (b + c)); };
 
 // Level in dBFS (RMS) at full throttle over the revs: the engine always gets louder, all the way to the limiter.
-const LEVEL = [[0, -40], [3000, -28.5], [4500, -24.5], [7000, -18], [10000, -15.6], [13000, -13.8], [16000, -12.2], [18000, -11.2], [20000, -10.8]];
-export const levelAt = r => { for (let i = 1; i < LEVEL.length; i++) if (r <= LEVEL[i][0]) { const [a, b] = [LEVEL[i - 1], LEVEL[i]]; return lerp(a[1], b[1], (r - a[0]) / (b[0] - a[0])); } return LEVEL.at(-1)[1]; };
+export const levelAt = (r, LEVEL = ENGINES.v10.level) => { for (let i = 1; i < LEVEL.length; i++) if (r <= LEVEL[i][0]) { const [a, b] = [LEVEL[i - 1], LEVEL[i]]; return lerp(a[1], b[1], (r - a[0]) / (b[0] - a[0])); } return LEVEL.at(-1)[1]; };
 
 export class Voice {
-  constructor(sr, seed = 90) {
-    const f = n => new Float64Array(n); this.sr = sr; this.rng = new Rng(seed); this.body = new Body(sr);
+  constructor(sr, seed = 90, spec = ENGINES.v10) {
+    const f = n => new Float64Array(n); this.spec = spec; this.sr = sr; this.rng = new Rng(seed); this.body = new Body(sr);
     this.da = f(1024); this.db = f(1024); this.dw = 0; this.F = f(3).fill(1); this.far = .4; this.asp = 0; this.sway = 0;
     this.m = f(MAX); this.s = f(MAX); this.l = f(MAX); this.r = f(MAX); this.cx = f(MAX); this.cb = f(MAX); this.nz = f(MAX); this.z = f(24); this.q = f(8); this.q[3] = this.q[7] = 1;
     this.lv = 1e-4; this.gate = 1; this.g = 0; this.o = 0; this.kick = 0; this.wasCut = 0; this.pw = .5;
-    this.eq = Array.from({ length: 6 }, () => new Biquad(sr)); this.tin = new Modes(sr, [[1850, 7, 1], [2900, 9, 1], [4150, 9, .9], [5700, 8, .7]]); this.cab = new Modes(sr, [[78, 2.5, 1], [138, 3, .9], [226, 3.5, .8], [352, 4, .6]]);
+    this.eq = Array.from({ length: 6 }, () => new Biquad(sr)); this.tin = new Modes(sr, spec.tin); this.cab = new Modes(sr, spec.cab);
   }
-  // p: values of the view (names in VIEWS), asp: 0 = seen from the front or back, 1 = from the side, live: 0..1
-  run(n, eng, p, rpm, v, asp, eL, eR) {
-    const { sr, rng, da, db: db_, F, z, m, s, l, r, cx, cb, nz, q, tin, cab } = this, { exA, exB, inM, inS, mech, clat, body } = eng, load = eng.load, dt = n / sr; let w = this.dw;
+  // p: values of the view (names in VIEWS), asp: 0 = seen from the front or back, 1 = from the side, bark: 0..1 the throttle has just opened
+  run(n, eng, p, rpm, v, asp, eL, eR, bark = 0) {
+    const { spec, sr, rng, da, db: db_, F, z, m, s, l, r, cx, cb, nz, q, tin, cab } = this, { exA, exB, inM, inS, mech, clat, body } = eng, load = eng.load, R = rpm * spec.scale, dt = n / sr; let w = this.dw;
     // banks
     const kf = 1 - Math.exp(-dt / .035); F[0] += (1 + rng.next() * .5 - F[0]) * kf; F[1] += (1 + rng.next() * .5 - F[1]) * kf; F[2] += (1 + rng.next() * .5 - F[2]) * kf; this.sway += (rng.next() * 7 - this.sway) * (1 - Math.exp(-dt / .45));
-    const far = clamp(p.far * (1 + .3 * this.sway) * (1 - .45 * asp), 0, 1), f0 = this.far, df = (far - f0) / n; this.far = far;
-    const t1 = clamp(p.lag * (1 + .25 * this.sway) + .5 * asp, 0, 4) * sr / 1000 + 1, i1 = t1 | 0, f1 = t1 - i1, fa = F[0], fb = F[1], wd = p.width, ks = pole(p.corner, sr), air = 1 + p.air * (.25 + .75 * load), ki = pole(p.inC, sr), gi = p.inn * 1.15 * F[2] * (.15 + .85 * smooth(.03, .75, eng.thr)) * (1 - .45 * smooth(15500, 18000, rpm)), iw = p.width * .7;
+    const far = clamp(p.far * (1 + spec.sway[0] * this.sway) * (1 - spec.sway[1] * asp), 0, 1), f0 = this.far, df = (far - f0) / n; this.far = far;
+    const t1 = clamp(p.lag * (1 + .25 * this.sway) + .5 * asp, 0, 4) * sr / 1000 + 1, i1 = t1 | 0, f1 = t1 - i1, fa = F[0], fb = F[1], wd = p.width, ks = pole(p.corner, sr), air = spec.mute * (1 + p.air * (.25 + .75 * load)), ki = pole(p.inC, sr), gi = p.inn * 1.15 * F[2] * (.15 + .85 * smooth(.03, .75, eng.thr)) * (1 - spec.thin * smooth(15500, 18000, R)) * (1 + bark), iw = p.width * .7;
     // raw exhaust pressure climbs about 20 dB from 6,000 to 18,000 rpm and the intake only 8: bring them to one scale first, so the blend of the view stays the same at all revs
-    const lift = db(clamp(14 - (rpm - 6000) * .00135, -4, 14) * (.25 + .75 * load)) * 2.6 * p.ex;
+    const lift = db(clamp(14 - (R - 6000) * .00135, -4, 14) * (.25 + .75 * load)) * 2.6 * p.ex;
     for (let i = 0; i < n; i++) {
       const a = exA[i] * fa; da[w] = a; db_[w] = exB[i] * fb; const j = w - i1, b0 = db_[j & 1023], b = b0 + f1 * (db_[(j - 1) & 1023] - b0); w = (w + 1) & 1023;
       const g = f0 + df * i, x = (a + b * g) * lift, y = (a - b) * lift * wd; z[0] += ks * (x - z[0]); z[1] += ks * (y - z[1]);
@@ -62,14 +63,14 @@ export class Voice {
     // bodywork
     for (let i = 0; i < n; i++) { l[i] = m[i] + s[i]; r[i] = m[i] - s[i]; } this.body.run(m, l, r, n, p.refl, v);
     // what the chassis carries: torque pulses, gears, valve train; and the roar of the jet, a low rumble without pitch
-    const gb = p.body * .5, gm = p.mech * .5, gr = p.clat * .22 * (1 + 1.5 * smooth(8500, 4800, rpm) * (1 - load)), kr = pole(240, sr), kr2 = pole(70, sr), rum = p.roar * eng.flow * eng.flow * 9; for (let i = 0; i < n; i++) { cx[i] = body[i] * gb; cb[i] = mech[i] * gm + clat[i] * .35 * gr; }
+    const gb = p.body * .5, gm = p.mech * .5, gr = p.clat * .22 * (1 + 1.5 * smooth(8500, 4800, R) * (1 - load)), kr = pole(240, sr), kr2 = pole(70, sr), rum = p.roar * eng.flow * eng.flow * 9; for (let i = 0; i < n; i++) { cx[i] = body[i] * gb; cb[i] = mech[i] * gm + clat[i] * .35 * gr; }
     cab.mix(cx, cb, n, 1.6); tin.mix(clat, cb, n, gr); rng.fill(nz, n);
-    const sc = .35 + .65 * Math.sqrt(load), [e0, e1, e2, e3, e4, e5] = this.eq; e0.peak(1480, 1.5, p.form * sc).run(l, n); e1.peak(1480, 1.5, p.form * sc).run(r, n); e2.peak(3000, 1.1, p.pres * sc).run(l, n); e3.peak(3000, 1.1, p.pres * sc).run(r, n); const deep = p.weight + 4.5 * load * smooth(14500, 10500, rpm); e4.low(620, deep).run(l, n); e5.low(620, deep).run(r, n);      // more throat in the middle of the range, more scream at the top
+    const sc = .35 + .65 * Math.sqrt(load), [e0, e1, e2, e3, e4, e5] = this.eq; const ff = lerp(spec.form[0], spec.form[2], smooth(11500, 17500, R)); e0.peak(ff, spec.form[1], p.form * sc).run(l, n); e1.peak(ff, spec.form[1], p.form * sc).run(r, n); e2.peak(...spec.pres, p.pres * sc).run(l, n); e3.peak(...spec.pres, p.pres * sc).run(r, n); const deep = p.weight + spec.deep * load * smooth(14500, 10500, R) + spec.firm * load * smooth(12000, 16500, R); e4.low(620, deep).run(l, n); e5.low(620, deep).run(r, n);      // more throat in the middle of the range, more scream at the top
     // microphone: gain control that holds still while the ignition is cut, so the pause of a gear change stays a pause; the torque comes back with a kick
     const cut = eng.cutAll > .5 ? 1 : 0; if (this.wasCut && !cut) this.kick = 1; this.wasCut = cut; this.kick *= Math.exp(-dt / .075);
     const ka = cut ? 0 : fade(.035, sr), kq = cut ? 0 : fade(.3, sr), D = p.drive * (.3 + .7 * load) * (1 + .5 * this.kick), g1 = D / Math.sqrt(this.lv * .5 + 2e-7), g0 = this.g || g1, dg = (g1 - g0) / n;
     // level after the clip: what the curve asks for, whatever the drive is
-    const lev = levelAt(rpm) + p.gain - (1 - load) * lerp(3, p.off, smooth(6000, 13000, rpm)) + 3.6 * this.kick, o1 = db(lev) * Math.sqrt(1 + .8 * D * D) / D * (1 + .12 * D) , c0 = this.o || o1, dO = (o1 - c0) / n; let g = g0, o = c0, lv = this.lv; this.g = g1; this.o = o1;
+    const lev = levelAt(rpm, spec.level) + p.gain - (1 - load) * lerp(3, p.off, smooth(6000, 13000, R)) + 3.6 * this.kick + 3.5 * bark, o1 = db(lev) * Math.sqrt(1 + .8 * D * D) / D * (1 + .12 * D) , c0 = this.o || o1, dO = (o1 - c0) / n; let g = g0, o = c0, lv = this.lv; this.g = g1; this.o = o1;
     const kh = pole(55, sr), kt = pole(p.top, sr), gt = cut ? .05 : 1, kg = fade(cut ? .0025 : .0012, sr); let ga = this.gate;      // no ignition, no overload: the pause of a gear change is really quiet
     for (let i = 0; i < n; i++) {
       z[4] += kr * (nz[i] - z[4]); z[5] += kr2 * (z[4] - z[5]); const low = (z[4] - z[5]) * rum + cb[i]; let x = l[i] + low, y = r[i] + low; z[6] += kh * (x - z[6]); z[7] += kh * (y - z[7]); x -= z[6]; y -= z[7];

@@ -2,7 +2,7 @@
 //   const audio = await GameAudio.create(new AudioContext({ latencyHint: 'interactive', sampleRate: 48000 }));      // after a user gesture
 //   audio.update(state) every frame, audio.event('downshift'), audio.setView('tcam')
 // Without updates for half a second the sound fades out by itself, except in the 'menu' view, which idles on its own.
-import { FIELDS, VIEWS, pack } from './mixer-dsp.js';
+import { FIELDS, VIEWS, pack } from './mixer-dsp.js'; import { ENGINES } from './engines.js';
 
 export class GameAudio {
   static async create(ctx, options = {}) {
@@ -13,7 +13,7 @@ export class GameAudio {
   }
   start(processorOptions) {
     const n = this.node = new AudioWorkletNode(this.ctx, 'trento-sound', { numberOfInputs: 0, outputChannelCount: [2], processorOptions }); n.connect(this.out); this.onmeter = null; n.port.onmessage = e => this.onmeter?.(e.data);
-    n.onprocessorerror = () => { console.warn('Audio processor stopped, starting a new one'); n.disconnect(); if ((this.crashes = (this.crashes || 0) + 1) < 4) { this.start({}); this.setView(this.view, true); if (this.vol) this.setVolume(this.vol); } };
+    n.onprocessorerror = () => { console.warn('Audio processor stopped, starting a new one'); n.disconnect(); if ((this.crashes = (this.crashes || 0) + 1) < 4) { this.start({}); if (this.engine) this.setEngine(this.engine); this.setView(this.view, true); if (this.vol) this.setVolume(this.vol); } };
   }
   post(m) { if (this.ok) this.node.port.postMessage(m); }
   // s: see FIELDS and pack() in mixer-dsp.js; missing values get sensible defaults. trackside.radialSpeed is positive when the car moves away.
@@ -22,6 +22,7 @@ export class GameAudio {
   }
   event(name, strength = 1, pan = 0) { this.post({ event: name, strength, pan }); }
   setView(view, snap = false) { if (VIEWS[view]) { this.view = view; this.post({ view, snap }); } }
+  setEngine(name) { if (ENGINES[name]) { this.engine = name; this.post({ engine: name }); } }      // 'v10' (the car, default) or 'four' (the motorbike), see engines.js
   setVolume(volume) { this.vol = { ...this.vol, ...volume }; this.post({ volume }); }         // { master, engine, effects, ambience }, 0..1 (up to 2)
   tune(t) { this.post({ tune: t }); }                                                        // { k: engine constants, view: values of the current view }, see dev/audio.html
   meter(cb) { this.onmeter = cb; this.post({ meter: !!cb }); }                               // twice a second: { load } = share of one core

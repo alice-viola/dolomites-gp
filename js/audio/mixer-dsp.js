@@ -1,7 +1,8 @@
-// The whole game sound as one pure DSP object: control smoothing, V10, views (microphones), space, effects, ducking, compressor, limiter.
+// The whole game sound as one pure DSP object: control smoothing, engine, views (microphones), space, effects, ducking, compressor, limiter.
 // The same code runs in the AudioWorklet and in node (tools/audio/render.mjs).
 import { SINE, clamp, lerp, smooth, db, pole, fade, Rng, Biquad, Modes } from './dsp.js';
-import { V10 } from './engine-dsp.js';
+import { ENGINES } from './engines.js';
+import { Engine } from './engine-dsp.js';
 import { Voice } from './voice-dsp.js';
 import { Street, FlyBy } from './space-dsp.js';
 import { Road, Wind, Ambience, Shots, Rain } from './fx-dsp.js';
@@ -29,16 +30,16 @@ export const VIEWS = {
   trackside: { ex: 1,  far: 0.45, lag: .05, width: 0,   corner: 3600, air: 1.6, top: 16000, form: 1, pres: 5, weight: 0, refl: 0.35, inn: 0.15, inC: 4200, mech: .05, clat: .20, body: .10, roar: 0.08, drive: 6, off: 5, gain: 1, lf: .10, hf: .30, wet: .8, along: 10, car: .8, out: 1, pat: 0 },
   menu:      { ex: .8, far: 0.35,  lag: .10, width: .2,  corner: 1400, air: 0,  top: 4500,  form: 0, pres: 0, weight: 0, refl: 0.5, inn: .15, inC: 1200, mech: .03, clat: .20, body: .10, roar: 0.04, drive: 3, off: 4, gain: -3, lf: 0,  hf: 0,   wet: .9, along: 25, car: .4, out: 1, pat: 0 },
 };
-const VK = Object.keys(VIEWS.chase), V = Object.fromEntries(VK.map((k, i) => [k, i])), table = name => Float64Array.from(VK, k => VIEWS[name][k]), CH = 32, MESH = [15, 15, 17, 19, 21, 23, 24, 25];
+const VK = Object.keys(VIEWS.chase), V = Object.fromEntries(VK.map((k, i) => [k, i])), table = (name, spec) => Float64Array.from(VK, k => spec.views[name]?.[k] ?? VIEWS[name][k]), CH = 32;      // an engine may bring its own values for a view
 
 export class GameSound {
   constructor(sr, seed = 7) {
-    this.sr = sr; this.eng = new V10(sr, { seed }); this.street = new Street(sr); this.fly = new FlyBy(sr); this.road = new Road(sr); this.wind = new Wind(sr); this.amb = new Ambience(sr); this.rain = new Rain(sr); this.shots = new Shots(sr); this.rng = new Rng(seed + 90); this.mic = new Voice(sr, seed + 90); this.vp = { ...VIEWS.chase };
+    this.sr = sr; this.seed = seed; this.name = 'v10'; this.spec = ENGINES.v10; this.eco = false; this.next = null; this.eg = 1; this.eng = new Engine(sr, { spec: this.spec, seed }); this.street = new Street(sr); this.fly = new FlyBy(sr); this.road = new Road(sr); this.wind = new Wind(sr); this.amb = new Ambience(sr); this.rain = new Rain(sr); this.shots = new Shots(sr); this.rng = new Rng(seed + 90); this.mic = new Voice(sr, seed + 90); this.vp = { ...VIEWS.chase };
     const f = n => new Float64Array(n), b = () => new Float32Array(CH);
     this.cur = f(FIELDS.length); this.tgt = f(FIELDS.length); this.stp = f(FIELDS.length); this.left = 0; this.dt = 1 / 60; this.quiet = 1e9; this.live = 0;
     const idle = pack({ rpm: 0 }, new Float32Array(FIELDS.length)); this.cur.set(idle); this.tgt.set(idle);
-    this.v = table('chase'); this.vt = table('chase'); this.view = 'chase'; this.vol = { master: 1, engine: 1, effects: 1, ambience: 1 }; this.vs = { ...this.vol };
-    this.t = 0; this.tick = 3; this.tsD = 60; this.sgn = 1; this.cutTo = 0; this.rpm = 0; this.blip = 0; this.blipT = 0; this.shiftT = 0; this.sinceUp = 9; this.sinceDown = 9; this.lim = 0; this.osc = 0; this.oscP = 0; this.hunt = 0; this.surge = 0; this.jit = 0; this.bump = 0; this.bumpV = 0; this.tcP = 0; this.over = 0; this.pops = 0; this.tcJ_ = 0; this.limJ = 0; this.limD = 0; this.live_ = 0; this.wasShift = false; this.wasCut = 0;
+    this.v = table('chase', this.spec); this.vt = table('chase', this.spec); this.view = 'chase'; this.vol = { master: 1, engine: 1, effects: 1, ambience: 1 }; this.vs = { ...this.vol };
+    this.t = 0; this.tick = 3; this.tsD = 60; this.sgn = 1; this.cutTo = 0; this.rpm = 0; this.blip = 0; this.blipT = 0; this.shiftT = 0; this.sinceUp = 9; this.sinceDown = 9; this.lim = 0; this.osc = 0; this.oscP = 0; this.hunt = 0; this.surge = 0; this.jit = 0; this.bump = 0; this.bumpV = 0; this.tcP = 0; this.over = 0; this.pops = 0; this.tcJ_ = 0; this.limJ = 0; this.limD = 0; this.live_ = 0; this.wasShift = false; this.wasCut = 0; this.open = 0; this.slow = 0;
     this.L = b(); this.R = b(); this.S = b(); this.eL = b(); this.eR = b(); this.fL = b(); this.fR = b(); this.aL = b(); this.aR = b(); this.nil = b(); this.X = b(); for (const k of ['l', 'r', 'il', 'ir', 'cx', 'cb', 'nz']) this[k] = f(CH);
     this.asp = 0; this.z = f(24); this.duck = 0;
     this.hp = [new Biquad(sr).hp(38), new Biquad(sr).hp(38)]; this.top = [new Biquad(sr).lp(16500, .6), new Biquad(sr).lp(16500, .6)];
@@ -56,11 +57,17 @@ export class GameSound {
     }
     for (let i = 0; i < RAMPED; i++) { tgt[i] = p[i]; if (jump && i !== F.rpm) cur[i] = p[i]; stp[i] = (tgt[i] - cur[i]) / n; } for (let i = RAMPED; i < FIELDS.length; i++) cur[i] = tgt[i] = p[i]; this.left = n;
   }
-  setView(v, snap) { if (VIEWS[v]) { this.view = v; this.vt = table(v); if (snap) this.v.set(this.vt); } }
+  setView(v, snap) { if (VIEWS[v]) { this.view = v; this.vt = table(v, this.spec); if (snap) this.v.set(this.vt); } }
+  // another engine (a name in engines.js): the old one fades out within 30 ms, then the new one fades in. Before the first sound it is there at once.
+  setEngine(name, now = this.t === 0) {
+    if (!ENGINES[name] || name === (this.next?.name ?? this.name)) return; if (name === this.name) { this.next = null; return; } const { sr, seed } = this, spec = ENGINES[name];
+    this.next = { name, spec, eng: new Engine(sr, { spec, seed, ...(this.eco ? { os: this.eng.os } : {}) }), mic: new Voice(sr, seed + 90, spec) }; if (now) this.change(true);
+  }
+  change(snap = false) { const { name, spec, eng, mic } = this.next, a = this.eng; this.next = null; for (const q of ['fill', 'load', 'thr', 'wheel']) eng[q] = a[q]; Object.assign(this, { name, spec, eng, mic, rpm: 0, shiftT: 0, blip: 0, blipT: 0, pops: 0, osc: 0, open: 0, wasCut: 0, wasShift: false, sinceUp: 9, sinceDown: 9 }); this.setView(this.view, snap); }
   setVolume(o) { for (const k in this.vol) if (Number.isFinite(o[k])) this.vol[k] = clamp(o[k], 0, 2); }
   // Half the oversampling: a little more grit at the very top, almost half the engine's cost.
-  economy() { const a = this.eng; if (a.os < 3) return false; const b = this.eng = new V10(this.sr, { os: a.os / 2 }); Object.assign(b.k, a.k); for (const q of ['th', 'rpm', 'fill', 'load', 'thr', 'over', 'cg', 'drive', 'wheel', 'mesh']) b[q] = a[q]; return true; }
-  tune({ k, view }) { if (k) Object.assign(this.eng.k, k); if (view) { Object.assign(VIEWS[this.view], view); this.setView(this.view); } }
+  economy() { const a = this.eng; if (a.os < 3) return false; const b = this.eng = new Engine(this.sr, { spec: this.spec, os: a.os / 2 }); this.eco = true; Object.assign(b.k, a.k); for (const q of ['th', 'rpm', 'fill', 'load', 'thr', 'over', 'cg', 'drive', 'wheel', 'mesh']) b[q] = a[q]; return true; }
+  tune({ k, view }) { if (k) Object.assign(this.eng.k, k); if (view) { Object.assign(this.spec.views[this.view] ?? VIEWS[this.view], view); this.setView(this.view); } }
   event(name, g = 1, pan = 0) {
     g = Number.isFinite(g) ? clamp(g, 0, 2) : 1; pan = Number.isFinite(pan) ? clamp(pan, -1, 1) : 0;
     const { shots: s, amb, eng, rng } = this, r = () => .85 + .3 * rng.uni();
@@ -91,10 +98,10 @@ export class GameSound {
     { const k = 1 - Math.exp(-dt / .07), vt = this.vt, kv = 1 - Math.exp(-dt / .03); for (let i = 0; i < vt.length; i++) v[i] += (vt[i] - v[i]) * k; vs.master += (vol.master - vs.master) * kv; vs.engine += (vol.engine - vs.engine) * kv; vs.effects += (vol.effects - vs.effects) * kv; vs.ambience += (vol.ambience - vs.ambience) * kv; }
     const menu = this.view === 'menu', lost = this.quiet > .5;                              // no updates: idle in the menu, silence elsewhere (tab hidden, loading)
     const spd = lost ? 0 : cur[F.speed], thr0 = lost ? 0 : cur[F.throttle], ts = cur[F.track] && this.view === 'trackside' && !lost;
-    this.controls(dt, spd, thr0, lost && menu ? 4500 : lost ? 0 : cur[F.rpm], lost);
+    this.controls(dt, spd, thr0, lost && menu ? this.spec.idle : lost ? 0 : cur[F.rpm], lost);
     this.live_ += ((lost && !menu ? 0 : 1) - this.live_) * (1 - Math.exp(-dt / .12));
     { const q = ts ? clamp(cur[F.tsRadial] / Math.max(12, spd), -1, 1) : 1; this.asp += (Math.sqrt(1 - q * q) - this.asp) * (1 - Math.exp(-dt / .03)); }
-    eng.run(n, this.rpm); this.voice(n, spd);
+    eng.run(n, this.rpm); this.voice(n, spd); if (this.next || this.eg < 1) this.swap(n);
     L.fill(0); R.fill(0); fL.fill(0); fR.fill(0); aL.fill(0); aR.fill(0);
 
     // car effects
@@ -118,33 +125,36 @@ export class GameSound {
 
   // Driver aids and driveline: turns game state into what each cylinder does.
   controls(dt, spd, thr0, rpm0, lost) {
-    const { cur, eng, rng } = this; this.sinceUp += dt; this.sinceDown += dt;
+    const { cur, eng, rng, spec } = this; this.sinceUp += dt; this.sinceDown += dt;
     // auto-blip: rev match on a downshift even if the game keeps the throttle closed
-    if (this.blipT > 0) this.blipT -= dt; this.blip += ((this.blipT > 0 ? .8 : 0) - this.blip) * (1 - Math.exp(-dt / (this.blipT > 0 ? .008 : .022)));
+    if (this.blipT > 0) this.blipT -= dt; this.blip += ((this.blipT > 0 ? spec.blip : 0) - this.blip) * (1 - Math.exp(-dt / (this.blipT > 0 ? .008 : .022)));
     const thr = clamp(Math.max(thr0, this.blip)); this.shiftT -= dt;
-    const shift = this.shiftT > 0 || (cur[F.shifting] && this.sinceUp > .12);
+    const down = spec.quick && this.sinceDown < .25, shift = this.shiftT > 0 || (cur[F.shifting] && this.sinceUp > .12 && !down);      // the bike changes down without a pause: its throttle opens by itself and the ignition stays on
     if (!shift && this.wasShift) { this.osc = 1; this.oscP = 0; } this.wasShift = shift;      // the drivetrain winds up when the torque comes back
     this.osc *= Math.exp(-dt / .075); this.oscP += dt * 17;
     // hard limiter: whole-engine cuts at about 19 Hz, never quite regular
     let cutAll = shift ? 1 : 0; if (cur[F.limiter] && !lost) { this.lim -= dt; if (this.lim < -.021 * (1 + .25 * this.limJ)) { this.limJ = rng.next(); this.lim = .03 * (1 + .25 * rng.next()); } } else { this.lim = .01; this.limJ = 0; }
     this.limD += ((cur[F.limiter] && this.lim < 0 ? 1 : 0) - this.limD) * (1 - Math.exp(-dt / .012));
     // traction control: whole cylinders are cut in patterns that hold for a few engine cycles, alternating between hard and soft about 20 times a second. That is the growling stutter.
-    const cut = lost ? 0 : cur[F.cut]; this.tcP += dt * (21 + 6 * this.tcJ_); if (this.tcP >= 1) { this.tcP -= 1; this.tcJ_ = rng.next(); } const limOn = cur[F.limiter] && !lost, tc = limOn ? (this.lim < 0 ? .5 : .1) : cut > .01 ? Math.round(10 * clamp(cut * (this.tcP < .5 ? 1.35 : .65) + .03)) / 10 : 0; eng.soft = !!cur[F.limiter];
-    const over = thr < .035 && rpm0 > 6200; this.over += ((over ? 1 : 0) - this.over) * (1 - Math.exp(-dt / .012));
-    const idle = smooth(7000, 5200, rpm0), ft = Math.max(thr ** .85, (.15 + .06 * this.hunt) * idle, over ? .06 : .1); eng.fill += (ft - eng.fill) * (1 - Math.exp(-dt * Math.max(rpm0, 1500) / 26));
-    eng.thr = Math.max(thr, .06 * idle); eng.load += (eng.fill - eng.load) * (1 - Math.exp(-dt / .05)); eng.cut = tc; eng.cutAll = cutAll; eng.over = this.over;
-    eng.drive = clamp(.18 + Math.abs(cur[F.torque]) / 330 * (.25 + .75 * cur[F.clutch]), .18, 1.1) * smooth(300, 3000, rpm0); eng.wheel = spd / 2.073; eng.mesh = MESH[clamp(cur[F.gear], 0, 7) | 0] || 15;
+    const cut = lost || down ? 0 : cur[F.cut]; this.tcP += dt * (21 + 6 * this.tcJ_); if (this.tcP >= 1) { this.tcP -= 1; this.tcJ_ = rng.next(); } const limOn = cur[F.limiter] && !lost, tc = limOn ? (this.lim < 0 ? .5 : .1) : cut > .01 ? Math.round(spec.cuts * clamp(cut * (this.tcP < .5 ? 1.35 : .65) + .03)) / spec.cuts : 0; eng.soft = !!cur[F.limiter];
+    const over = thr < .035 && rpm0 > spec.over; this.over += ((over ? 1 : 0) - this.over) * (1 - Math.exp(-dt / .012));
+    const idle = smooth(spec.low[0], spec.low[1], rpm0), ft = Math.max(thr ** .85, (spec.rest[0] + spec.rest[1] * this.hunt) * idle, over ? .06 : .1); eng.fill += (ft - eng.fill) * (1 - Math.exp(-dt * Math.max(rpm0, 1500) / 26));
+    eng.thr = Math.max(thr, .06 * idle); eng.load += (eng.fill - eng.load) * (1 - Math.exp(-dt / spec.lag)); eng.cut = tc; eng.cutAll = cutAll; eng.over = this.over;
+    eng.drive = clamp(.18 + Math.abs(cur[F.torque]) / spec.torque * (.25 + .75 * cur[F.clutch]), .18, 1.1) * smooth(300, 3000, rpm0); eng.wheel = spd / spec.roll; eng.mesh = spec.mesh[clamp(cur[F.gear], 0, 7) | 0] || spec.mesh[0];
+    if (spec.open) { this.slow += (thr0 - this.slow) * (1 - Math.exp(-dt / .16)); this.open = clamp((thr0 - this.slow) * 1.3) * spec.open; }      // the first gulps after the throttle opens are the loudest: the bark of the intake
     this.hunt += (rng.next() * 2.6 - this.hunt) * (1 - Math.exp(-dt / .1)); this.surge += (rng.next() * 9 - this.surge) * (1 - Math.exp(-dt / .4)); this.jit += (rng.next() * 3 - this.jit) * (1 - Math.exp(-dt / .008));
     // the road shakes the rear wheels, and through the locked driveline the crankshaft: about 11 Hz, stronger on rough ground
     { const w = 2 * Math.PI * 11, push = rng.next() * w * w * .017 * Math.min(1, spd / 45) * (1 + 2.5 * cur[F.roughness]); this.bumpV += (push - w * w * this.bump - .55 * w * this.bumpV) * dt; this.bump += this.bumpV * dt; }
-    const wob = 1 + clamp(this.bump, -.006, .006) * cur[F.clutch] + (this.hunt * .02 + this.surge * .014) * idle + this.hunt * .0007 + this.jit * .00045 + this.osc * .011 * Math.sin(2 * Math.PI * this.oscP) - .014 * this.limD, tgt = rpm0 * wob;
+    const wob = 1 + clamp(this.bump, -.006, .006) * cur[F.clutch] + (this.hunt * .02 + this.surge * .014) * idle + this.hunt * .0007 + this.jit * .00045 + this.osc * .011 * Math.sin(2 * Math.PI * this.oscP) - .014 * this.limD + spec.slip * (1 - cur[F.clutch]) * (this.hunt + .5 * this.jit), tgt = rpm0 * wob;
     this.rpm += (tgt - this.rpm) * (1 - Math.exp(-dt / .0045));
     if (this.pops > 0 && this.sinceDown > .09 && rng.uni() < dt * 28) { this.pops--; eng.bang(rng.uni() < .5 ? 0 : 1, .7 + 1.5 * rng.uni()); if (rng.uni() < .4) this.shots.hit('boom', .22, 0); }
-    if (this.wasCut && !cutAll && this.sinceUp < .2 && rpm0 > 9000) this.shots.hit('boom', .3 + .25 * thr, 0); this.wasCut = cutAll;     // the crack of an upshift
+    if (this.wasCut && !cutAll && this.sinceUp < .2 && rpm0 > spec.crack) this.shots.hit('boom', .3 + .25 * thr, 0); this.wasCut = cutAll;     // the crack of an upshift
   }
 
   // Engine stems through the microphone of the current view: eL, eR.
-  voice(n, v) { const { v: t, vp } = this; for (let i = 0; i < VK.length; i++) vp[VK[i]] = t[i]; this.mic.run(n, this.eng, vp, this.rpm, v, this.asp, this.eL, this.eR); }
+  voice(n, v) { const { v: t, vp } = this; for (let i = 0; i < VK.length; i++) vp[VK[i]] = t[i]; this.mic.run(n, this.eng, vp, this.rpm, v, this.asp, this.eL, this.eR, this.open); }
+  // the change of engines, see setEngine
+  swap(n) { const { eL, eR, sr } = this, to = this.next ? 0 : 1, st = 1 / ((to ? .12 : .03) * sr); let g = this.eg; for (let i = 0; i < n; i++) { g = to ? Math.min(1, g + st) : Math.max(0, g - st); const q = g * g * (3 - 2 * g); eL[i] *= q; eR[i] *= q; } this.eg = g; if (!to && g === 0) this.change(); }
 
   // High-pass, gentle bus compressor, look-ahead limiter that also sees the peaks between the samples, soft clip as a safety net.
   master(n) {

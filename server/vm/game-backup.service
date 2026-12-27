@@ -1,0 +1,8 @@
+[Unit]
+Description=Nightly copy of names and times
+
+[Service]
+Type=oneshot
+User=game
+UMask=0077
+ExecStart=/bin/sh /srv/game/server/vm/backup.sh

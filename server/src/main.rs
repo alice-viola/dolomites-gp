@@ -10,7 +10,7 @@ use axum::{body::{Body, Bytes}, extract::{connect_info::Connected, ConnectInfo, 
 use db::{Checked, Db, Player};
 use serde_json::{json, Value};
 use std::{collections::HashMap, net::{IpAddr, SocketAddr}, path::{Path, PathBuf}, sync::{atomic::{AtomicU64, Ordering::Relaxed}, Arc, Mutex}, time::{Duration, Instant}};
-use tokio::{net::{TcpListener, TcpStream}, sync::mpsc};
+use tokio::{net::{TcpListener, TcpStream}, sync::{mpsc, watch}, io::AsyncReadExt};
 
 pub struct App {
     db: Arc<Db>,
@@ -225,8 +225,25 @@ async fn files(St(a): S, uri: Uri, h: HeaderMap) -> Response {
         "woff2" => "font/woff2",
         _ => "application/octet-stream",
     };
-    match tokio::fs::read(&f).await {
-        Ok(b) => (head, [(header::CONTENT_TYPE, kind)], b).into_response(),
+    let Ok(file) = tokio::fs::File::open(&f).await else { return StatusCode::NOT_FOUND.into_response() };
+    // in pieces: many players on slow lines must not hold whole files of 30 MB in the memory
+    let pieces = futures_util::stream::unfold(Some(file), |file| async move {
+        let (mut file, mut b) = (file?, Vec::with_capacity(128 * 1024));
+        match file.read_buf(&mut b).await {
+            Ok(0) => None,
+            Ok(_) => Some((Ok::<_, std::io::Error>(Bytes::from(b)), Some(file))),
+            Err(e) => Some((Err(e), None)),
+        }
+    });
+    (head, [(header::CONTENT_TYPE, kind.to_string()), (header::CONTENT_LENGTH, m.len().to_string())], Body::from_stream(pieces)).into_response()
+}
+/// The authority that gives out certificates asks here whether the name is ours; certbot puts the answers into the folder "acme" of the data.
+async fn acme(St(a): S, Part(n): Part<String>) -> Response {
+    if n.is_empty() || !n.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_') {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    match tokio::fs::read(a.data.join("acme/.well-known/acme-challenge").join(n)).await {
+        Ok(b) => ([(header::CONTENT_TYPE, "text/plain")], b).into_response(),
         Err(_) => StatusCode::NOT_FOUND.into_response(),
     }
 }
@@ -242,13 +259,26 @@ async fn cors(r: Request, next: Next) -> Response {
 async fn safe(St(a): S, r: Request, next: Next) -> Response {
     let host = r.headers().get(header::HOST).and_then(|h| h.to_str().ok()).unwrap_or("");
     let name = if host.starts_with('[') { host.split_inclusive(']').next().unwrap_or("") } else { host.split(':').next().unwrap_or("") };
-    if ["localhost", "127.0.0.1", "[::1]", ""].contains(&name) {
+    if ["localhost", "127.0.0.1", "[::1]", ""].contains(&name) || r.uri().path().starts_with("/.well-known/acme-challenge/") {
         return next.run(r).await;
     }
-    let to = format!("https://{name}:{}{}", a.https, r.uri().path_and_query().map_or("/", |p| p.as_str()));
+    let port = if a.https == 443 { String::new() } else { format!(":{}", a.https) };
+    let to = format!("https://{}{port}{}", name.strip_prefix("www.").unwrap_or(name), r.uri().path_and_query().map_or("/", |p| p.as_str()));
     match HeaderValue::from_str(&to) {
         Ok(v) => (StatusCode::TEMPORARY_REDIRECT, [(header::LOCATION, v)], Body::empty()).into_response(),
         Err(_) => StatusCode::BAD_REQUEST.into_response(),
+    }
+}
+
+/// One address for everybody: names and times are kept per address in the browser, so www.… goes to the name without it.
+async fn one_name(St(a): S, r: Request, next: Next) -> Response {
+    let host = r.headers().get(header::HOST).and_then(|h| h.to_str().ok()).unwrap_or("");
+    match host.strip_prefix("www.") {
+        Some(name) if a.pin.is_none() => match HeaderValue::from_str(&format!("https://{name}{}", r.uri().path_and_query().map_or("/", |p| p.as_str()))) {
+            Ok(v) => (StatusCode::PERMANENT_REDIRECT, [(header::LOCATION, v)], Body::empty()).into_response(),
+            Err(_) => StatusCode::BAD_REQUEST.into_response(),
+        },
+        _ => next.run(r).await,
     }
 }
 
@@ -258,15 +288,14 @@ struct Tls {
     at: SocketAddr,
 }
 impl Tls {
-    fn new(l: TcpListener, c: Arc<rustls::ServerConfig>) -> Self {
+    fn new(l: TcpListener, c: watch::Receiver<Arc<rustls::ServerConfig>>) -> Self {
         let (tx, rx) = mpsc::channel(64);
         let at = l.local_addr().unwrap();
-        let acceptor = tokio_rustls::TlsAcceptor::from(c);
         tokio::spawn(async move {
             loop {
                 let Ok((s, from)) = l.accept().await else { tokio::time::sleep(Duration::from_millis(50)).await; continue };
                 let _ = s.set_nodelay(true);
-                let (tx, acceptor) = (tx.clone(), acceptor.clone());
+                let (tx, acceptor) = (tx.clone(), tokio_rustls::TlsAcceptor::from(c.borrow().clone()));
                 tokio::spawn(async move {
                     if let Ok(Ok(s)) = tokio::time::timeout(Duration::from_secs(10), acceptor.accept(s)).await {
                         let _ = tx.send((s, from)).await;
@@ -367,7 +396,7 @@ async fn start() -> Result<(), String> {
     let port = |k: &str, d: u16| o.get(k).map_or(Ok(d), |v| v.parse::<u16>().map_err(|_| format!("--{k} is not a number")));
     let (http, https) = (port("http", 8810)?, port("https", 8811)?);
     let data = PathBuf::from(o.get("data").cloned().unwrap_or("data".into()));
-    for d in ["ghosts", "jobs", "tls"] {
+    for d in ["ghosts", "jobs", "tls", "acme/.well-known/acme-challenge"] {
         std::fs::create_dir_all(data.join(d)).map_err(|e| format!("{}: {e}", data.display()))?;
     }
     let data = data.canonicalize().map_err(|e| e.to_string())?;
@@ -383,9 +412,9 @@ async fn start() -> Result<(), String> {
             (c, Some(pin))
         }
     };
-    let config = |alpn: &[&[u8]]| -> Result<rustls::ServerConfig, String> {
+    let config = |chain: &Chain, alpn: &[u8]| -> Result<rustls::ServerConfig, String> {
         let mut c = rustls::ServerConfig::builder().with_no_client_auth().with_single_cert(chain.0.clone(), chain.1.clone_key()).map_err(|e| e.to_string())?;
-        c.alpn_protocols = alpn.iter().map(|a| a.to_vec()).collect();
+        c.alpn_protocols = vec![alpn.to_vec()];
         Ok(c)
     };
 
@@ -393,16 +422,45 @@ async fn start() -> Result<(), String> {
     let hub = live::Hub::new(db.clone());
     let app = Arc::new(App { db, hub: hub.clone(), judge: judge::Judge::new(script, data.join("ghosts")), game, data, http, https, pin, jobs: AtomicU64::new(0), calm: Default::default() });
     let api = Router::new().route("/hello", get(hello)).route("/players", post(sign_up)).route("/me", get(my_page).post(rename)).route("/friends", post(friend)).route("/runs", post(add_run).layer(DefaultBodyLimit::max(1_000_000))).route("/overview", get(overview)).route("/ranking", get(ranking)).route("/ghosts/{name}", get(ghost)).route("/groups", get(groups)).layer(middleware::from_fn(cors));
-    let all = Router::new().nest("/api", api).route("/live", get(socket)).fallback(files).with_state(app.clone());
+    let all = Router::new().nest("/api", api).route("/live", get(socket)).route("/.well-known/acme-challenge/{name}", get(acme)).fallback(files).with_state(app.clone()).layer(middleware::from_fn_with_state(app.clone(), one_name));
     let plain = all.clone().layer(middleware::from_fn_with_state(app.clone(), safe));
 
     // UDP: WebTransport
-    let mut quic = quinn::ServerConfig::with_crypto(Arc::new(quinn::crypto::rustls::QuicServerConfig::try_from(config(&[b"h3"])?).map_err(|e| e.to_string())?));
-    let mut t = quinn::TransportConfig::default();
-    t.max_idle_timeout(Some(Duration::from_secs(12).try_into().unwrap())).keep_alive_interval(Some(Duration::from_secs(4))).datagram_receive_buffer_size(Some(64 * 1024)).datagram_send_buffer_size(16 * 1024).max_concurrent_bidi_streams(4u8.into()).max_concurrent_uni_streams(8u8.into());
-    quic.transport_config(Arc::new(t));
+    let quic = move |chain: &Chain| -> Result<quinn::ServerConfig, String> {
+        let mut q = quinn::ServerConfig::with_crypto(Arc::new(quinn::crypto::rustls::QuicServerConfig::try_from(config(chain, b"h3")?).map_err(|e| e.to_string())?));
+        let mut t = quinn::TransportConfig::default();
+        t.max_idle_timeout(Some(Duration::from_secs(12).try_into().unwrap())).keep_alive_interval(Some(Duration::from_secs(4))).datagram_receive_buffer_size(Some(64 * 1024)).datagram_send_buffer_size(16 * 1024).max_concurrent_bidi_streams(4u8.into()).max_concurrent_uni_streams(8u8.into());
+        q.transport_config(Arc::new(t));
+        Ok(q)
+    };
     let any = |p: u16| SocketAddr::from(([0u16; 8], p));
-    let udp = quinn::Endpoint::server(quic, any(https)).map_err(|e| format!("UDP port {https}: {e}"))?;
+    let udp = quinn::Endpoint::server(quic(&chain)?, any(https)).map_err(|e| format!("UDP port {https}: {e}"))?;
+    let (tls_new, tls_now) = watch::channel(Arc::new(config(&chain, b"http/1.1")?));
+    if let (Some(c), Some(k)) = (o.get("cert").map(PathBuf::from), o.get("key").map(PathBuf::from)) {
+        // a renewed certificate counts for new connections, the running races go on
+        let udp = udp.clone();
+        tokio::spawn(async move {
+            let age = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+            let mut last = age(&c);
+            let mut t = tokio::time::interval(Duration::from_secs(60));
+            loop {
+                t.tick().await;
+                let now = age(&c);
+                if now == last {
+                    continue;
+                }
+                match pem(&c, &k).and_then(|n| Ok((quic(&n)?, config(&n, b"http/1.1")?))) {
+                    Ok((q, h)) => {
+                        udp.set_server_config(Some(q));
+                        let _ = tls_new.send(Arc::new(h));
+                        last = now;
+                        println!("new certificate");
+                    }
+                    Err(e) => eprintln!("new certificate: {e}"), // perhaps only half of it is written, the next minute decides
+                }
+            }
+        });
+    }
     let h = hub.clone();
     tokio::spawn(async move {
         while let Some(c) = udp.accept().await {
@@ -428,7 +486,7 @@ async fn start() -> Result<(), String> {
 
     let l80 = TcpListener::bind(any(http)).await.map_err(|e| format!("port {http}: {e}"))?;
     let l443 = TcpListener::bind(any(https)).await.map_err(|e| format!("port {https}: {e}"))?;
-    let tls = Tls::new(l443, Arc::new(config(&[b"http/1.1"])?));
+    let tls = Tls::new(l443, tls_now);
     println!("TrentinoGP on this computer: http://localhost:{http}");
     for (i, a) in addresses().iter().enumerate() {
         println!("{} http://{a}:{http}", if i == 0 { "on another computer in the same network:" } else { "  if that does not answer:" });

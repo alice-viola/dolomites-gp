@@ -121,6 +121,16 @@ It prints two addresses: one for this computer, one for the others in the same n
 - **Live.** Every browser drives its own vehicle and sends its place 30 times a second as a datagram over UDP (WebTransport). Where that is blocked, a WebSocket takes over. The others are drawn where they are now, carried on along the road from their last place (`js/net/place.js`).
 - **Sectors** are in `js/world/sectors.js`, written by `tools/sectors.mjs`.
 
+### On a VM
+
+One VM with Debian 13 carries everything: the page, names and rankings, and the live races. Two cores and 4 GB are enough to begin.
+
+1. Open the ports TCP 22, 80, 443 and UDP 443.
+2. Let the name and `www.` point to the VM, without a proxy in between (at Cloudflare: "DNS only"), because the races use UDP.
+3. `sh server/vm/send.sh root@<address> <name>` sends the game, builds the server there, starts it and gets the certificate. The same command brings a new version later.
+
+It starts again by itself after a fault or a restart, renews its certificate while races go on, and keeps 14 nightly copies of names and times. `sh server/vm/fetch.sh root@<address>` brings those copies to this computer.
+
 ## Publish a change
 
 GitHub Pages shows the `main` branch of this repository. Pack the big data files first (only needed when one of them changed), then commit and push:

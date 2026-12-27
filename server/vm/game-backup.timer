@@ -1,0 +1,9 @@
+[Unit]
+Description=Nightly copy of names and times
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

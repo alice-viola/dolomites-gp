@@ -123,7 +123,7 @@ It prints two addresses: one for this computer, one for the others in the same n
 
 ### On a VM
 
-One VM with Debian 13 carries everything: the page, names and rankings, and the live races. Two cores and 4 GB are enough to begin.
+One VM with Debian 13 carries everything: the page, names and rankings, and the live races. Two cores, 2 GB and a disk of 20 GB are enough to begin.
 
 1. Open the ports TCP 22, 80, 443 and UDP 443.
 2. Let the name and `www.` point to the VM, without a proxy in between (at Cloudflare: "DNS only"), because the races use UDP.

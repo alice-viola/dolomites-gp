@@ -3,6 +3,8 @@
 # Ports that must be open: TCP 22, 80, 443 and UDP 443. The name (and www.) must already point to this VM.
 set -e; NAME="$1"; [ -n "$NAME" ] && [ "$(id -u)" = 0 ] || { sed -n 2,3p "$0"; exit 1; }
 HERE=/srv/game/server/vm; DATA=/var/lib/game; export DEBIAN_FRONTEND=noninteractive
+# building the server needs up to 1.7 GB: a small VM gets 2 GB of its disk as a reserve
+if [ "$(awk '/MemTotal/ { print int($2 / 1024) }' /proc/meminfo)" -lt 3000 ] && ! [ -e /swapfile ]; then fallocate -l 2G /swapfile; chmod 600 /swapfile; mkswap /swapfile >/dev/null; swapon /swapfile; echo '/swapfile none swap sw 0 0' >> /etc/fstab; fi
 echo "1/5 programs"; apt-get -q update; apt-get -qy install build-essential certbot curl nodejs rustup sqlite3 unattended-upgrades
 printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "1";\n' > /etc/apt/apt.conf.d/20auto-upgrades
 printf 'net.core.rmem_default=4194304\nnet.core.rmem_max=4194304\nnet.core.wmem_max=4194304\n' > /etc/sysctl.d/60-game.conf; sysctl -q -p /etc/sysctl.d/60-game.conf

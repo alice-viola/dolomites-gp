@@ -12,7 +12,7 @@ if [ "$1" = first ]; then
 fi
 # Always with an Origin: Cloudflare keeps the answer, and one without it lacks the permission for the page
 cat > "$T" <<'S'
-f=$1 n=$2; ok() { curl -sI -m 30 -H 'Origin: https://dolomitesgp.com' "$U/$n" | tr -d '\r' | awk -v s="$(wc -c < "$f" | tr -d ' ')" 'tolower($1) == "content-length:" && $2 == s {l = 1} tolower($1) == "access-control-allow-origin:" {o = 1} /^HTTP.* 200/ {h = 1} END {exit !(h && l && o)}'; }
+f=$1 n=$2; ok() { curl -sI -m 30 --connect-timeout 6 --retry 3 --retry-all-errors -H 'Origin: https://dolomitesgp.com' "$U/$n" | tr -d '\r' | awk -v s="$(wc -c < "$f" | tr -d ' ')" 'tolower($1) == "content-length:" && $2 == s {l = 1} tolower($1) == "access-control-allow-origin:" {o = 1} /^HTTP.* 200/ {h = 1} END {exit !(h && l && o)}'; }
 [ -z "$ONLYSEND" ] && ok && { echo "there $n"; exit 0; }
 $W r2 object put "$B/$n" --file "$f" --content-type application/octet-stream --cache-control 'public, max-age=31536000, immutable' ${WHERE:---remote} > /dev/null 2>&1 || { echo "FAILED to send $n"; exit 0; }
 [ -n "$ONLYSEND" ] || ok || { echo "FAILED to read $n"; exit 0; }; echo "sent $n"

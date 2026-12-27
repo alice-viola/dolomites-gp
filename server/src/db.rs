@@ -6,6 +6,8 @@ use std::{collections::HashMap, path::Path, time::Duration};
 use tokio::sync::Mutex;
 
 pub type Res<T> = Result<T, sqlx::Error>;
+/// The version of the driving, the same number as PHYSICS in js/game/drive.js. When it goes up, the rankings start again.
+pub const PHYSICS: i64 = 2;
 const ALL: i64 = 0; // the ranking of all time is stored as week 0
 
 const SCHEMA: &str = "
@@ -88,9 +90,21 @@ impl Db {
     pub async fn open(file: &Path) -> Res<Self> {
         let o = SqliteConnectOptions::new().filename(file).create_if_missing(true).journal_mode(SqliteJournalMode::Wal).synchronous(SqliteSynchronous::Normal).busy_timeout(Duration::from_secs(5));
         let pool = SqlitePoolOptions::new().max_connections(6).connect_with(o).await?;
-        for q in SCHEMA.split(';').map(str::trim).filter(|q| !q.is_empty()) {
-            sqlx::query(q).execute(&pool).await?;
+        // times of an earlier driving stay in the file as best_1, best_2 …, with their ghosts, but in no ranking
+        let was: i64 = sqlx::query("PRAGMA user_version").fetch_one(&pool).await?.get(0);
+        let mut tx = pool.begin().await?;
+        if was < PHYSICS && sqlx::query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'best'").fetch_optional(&mut *tx).await?.is_some() {
+            for q in [format!("ALTER TABLE best RENAME TO best_{}", was.max(1)), "DROP INDEX IF EXISTS best_us".into(), "DROP INDEX IF EXISTS best_ghost".into()] {
+                sqlx::query(&q).execute(&mut *tx).await?;
+            }
         }
+        for q in SCHEMA.split(';').map(str::trim).filter(|q| !q.is_empty()) {
+            sqlx::query(q).execute(&mut *tx).await?;
+        }
+        if was < PHYSICS {
+            sqlx::query(&format!("PRAGMA user_version = {PHYSICS}")).execute(&mut *tx).await?;
+        }
+        tx.commit().await?;
         Ok(Db { pool, pen: Mutex::new(()) })
     }
 

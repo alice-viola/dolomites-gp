@@ -4,7 +4,7 @@ export class Clocks {
   constructor(T, race) { this.list = SECTORS[race].map((q, i) => { const R = Object.create(T, { start: { value: q.a }, finish: { value: q.b }, open: { value: true } }), w = (q.b - q.a) / 3; return { ...q, i, board: board(race, i), time: new Timing(R, null, '', [q.a + w, q.b - w]) }; }); }
   reset() { for (const q of this.list) q.time.reset(); }
   get on() { return this.list.find(q => q.time.on); } // sectors do not overlap: at most one is running
-  /** After every tick. Events: { type: 'start' | 'lap' | 'void', time, …, sector } */
+  /** After every tick. Events: { type: 'start' | 'lap' | 'void' | 'bad', time, …, sector } */
   update(dt, c) { const out = []; for (const q of this.list) { const M = q.time; if (!M.on && (c.s < q.a - 90 || c.s > q.b + 9)) { M.prev = null; continue; } for (const e of M.update(dt, c)) if (e.type !== 'sector') out.push({ ...e, sector: q }); } return out; }
 }
 // A ghost as a small file: head and time every 10 m as they are, the places as whole numbers and only their changes, one kind after the other. Exact to 4 mm.

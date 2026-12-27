@@ -1,7 +1,7 @@
 // A drive, recorded as the keys of every tick. The physics always moves 60 times a second, whatever the screen does, and it calculates the same in every browser (exact.js):
 // whoever has the starting place and the keys can drive it again and gets the same car at the same place. The server checks the times of the rankings that way. No three.js, no DOM: runs in Node.
 import { exact } from './exact.js';
-export const TICK = 1 / 60, PHYSICS = 1; // PHYSICS counts up when a change of the driving makes old recordings useless
+export const TICK = 1 / 60, PHYSICS = 2; // PHYSICS counts up when a change of the driving makes old recordings useless (2: walls cost speed). The server has the same number in server/src/db.rs
 const UP = 1, DOWN = 2, ANALOG = 4, AUTO = 32, BACK = 64, HOLD = 128, I = { throttle: 0, brake: 0, steer: 0, up: false, down: false, analog: false }; // bits 3 and 4: traction control
 /** Back on the road, two metres behind (key R). */
 export const back = (c, T) => { const s = T.wrap(c.s - 2); c.reset(s, exact.max(-9, exact.min(9, T.line.d[exact.round(s) % T.n])), 0); };

@@ -1,5 +1,5 @@
 // What the game does with a server: sends the drives, knows the places in the rankings, and holds the group of a race or a common drive. One object, game.net. Without a server its `on` stays false and it does nothing.
-import { Api } from './api.js'; import { Live } from './live.js'; import { Crew } from './crew.js'; import { TRACK } from '../world/place.js'; import { fmt, fmtD } from '../game/timing.js';
+import { Api } from './api.js'; import { Live } from './live.js'; import { Crew } from './crew.js'; import { TRACK } from '../world/place.js'; import { fmt, fmtD, BAD } from '../game/timing.js';
 const $ = s => document.querySelector(s), set = (e, t) => { if (e._t !== t) { e._t = t; e.textContent = t; } };
 export const nth = n => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'), SETS = { all: 'All vehicles', car: 'Race cars', lm: 'Le Mans', bikes: 'Motorbikes' }, allows = (s, k) => s === 'all' || s === k || s === 'bikes' && (k === 'bike' || k === 'gp');
 export class Online {
@@ -12,7 +12,7 @@ export class Online {
 
   // ---- drives and rankings
   /** The clock of a sector has stopped. */
-  sector(e) { const q = e.sector, v = this.api.all[this.opt.vehicle]?.[q.board], us = e.time * 1e6; this.last = { q, time: e.time, delta: q.time.next ? e.time - q.time.next.time : e.delta, who: q.time.next ? q.who : '', until: performance.now() + 7000, best: !v?.mine || us < v.mine.us }; this.placed.delete(q.board); const d = this.g.drive; d.due = true; if (this.last.best) this.post(d); }
+  sector(e) { const q = e.sector, v = this.api.all[this.opt.vehicle]?.[q.board], us = e.time * 1e6; this.last = { q, time: e.time, delta: q.time.next ? e.time - q.time.next.time : e.delta, who: q.time.next ? q.who : '', until: performance.now() + 7000, bad: e.bad, best: !e.bad && (!v?.mine || us < v.mine.us) }; this.placed.delete(q.board); const d = this.g.drive; d.due = true; if (this.last.best) this.post(d); }
   lap() { const d = this.g.drive; d.due = true; this.placed.delete(TRACK); this.post(d); }
   /** The drive has ended (another start, another place, the menu). What was not sent yet goes now; a drive of half a minute counts for the list of drives. */
   settle(d) { if (d && d.head.mode !== 'demo' && (d.due || !d.sent && d.n > 1800)) this.post(d); }
@@ -27,7 +27,7 @@ export class Online {
   /** "3rd of 12", or what is still missing. */
   verdict(board) { const p = this.placed.get(board); if (!this.on) return ''; if (p) return `${nth(p.place)} of ${p.of}${p.week < p.place ? `, ${nth(p.week)} this week` : ''}${p.best || p.was == null ? '' : ', your best is ' + fmt(Math.min(p.was, p.us) / 1e6)}`; if (!this.me) return 'Choose a name to enter the ranking'; return this.state === 'check' ? 'Checking your drive …' : this.state || ''; }
   // the small clock of a sector on the display
-  clock(c) { const e = this.e, q = this.on ? this.g.clocks.on : null, L = this.last, old = !q && L && performance.now() < L.until; if (e.on !== !!(q || old)) { e.on = !!(q || old); e.sec.hidden = !e.on; } if (!e.on) return; const M = q?.time, d = q ? M.delta(c.s) : L.delta; set(e.name, (q ?? L.q).name); set(e.time, fmt(q ? M.t : L.time, q ? 1 : 3)); set(e.delta, d == null || q && M.t < 1 ? '' : fmtD(d)); if (e.c !== d < 0) { e.c = d < 0; e.delta.className = d < 0 ? 'good' : 'bad'; } set(e.note, q ? (M.next && q.who ? 'against ' + q.who : '') : this.verdict(L.q.board)); }
+  clock(c) { const e = this.e, q = this.on ? this.g.clocks.on : null, L = this.last, old = !q && L && performance.now() < L.until; if (e.on !== !!(q || old)) { e.on = !!(q || old); e.sec.hidden = !e.on; } if (!e.on) return; const M = q?.time, d = q ? M.delta(c.s) : L.delta; set(e.name, (q ?? L.q).name); set(e.time, fmt(q ? M.t : L.time, q ? 1 : 3)); set(e.delta, d == null || q && M.t < 1 ? '' : fmtD(d)); if (e.c !== d < 0) { e.c = d < 0; e.delta.className = d < 0 ? 'good' : 'bad'; } set(e.note, (q ? M.bad : L.bad) ? BAD : q ? (M.next && q.who ? 'against ' + q.who : '') : this.verdict(L.q.board)); }
 
   // ---- the group
   /** make: { mode, race, kinds, rounds, public } or group: its code. */

@@ -96,10 +96,14 @@ node tools/moto_test.mjs
 ```
 
 ```bash
+node tools/wall_test.mjs
+```
+
+```bash
 node tools/audio/check.mjs
 ```
 
-`ui_test` drives the menus and modes of all four races with real key presses, mouse clicks and a made-up gamepad, three browsers at a time (`AT=2` for two; `node tools/ui_test.mjs menus mouse` runs only these tests, the names are in its first line), `timing_test` checks the lap clock and the autopilot times in the menu, and writes the autopilot's ghost lap, `bike_test` measures the motorbike (acceleration, brakes, lean, no turn without a key), rides the race with the autopilot and with a simulated player with keys, and writes its ghost (`TRACK=rovereto`, `TRACK=garda` or `TRACK=polsa` for the other three; `node tools/bike_test.mjs .93 nowrite` only checks), `class_test` does the same for the Le Mans car (`KIND=lm`) and the 500 (`KIND=gp`), `moto_test` checks that the general physics of the motorbikes (`moto.js`) ride exactly like the 600 (`bike.js`) when they get its figures, `audio/check` measures the engine sound (clicks, loudness, the V10 chord of engine orders 2.5, 5, 7.5 and 10, the orders 2, 4 and 6 of the four-cylinder, the change between both engines, speed); it runs its parts side by side, one part alone is `node tools/audio/check.mjs tune`.
+`ui_test` drives the menus and modes of all four races with real key presses, mouse clicks and a made-up gamepad, three browsers at a time (`AT=2` for two; `node tools/ui_test.mjs menus mouse` runs only these tests, the names are in its first line), `timing_test` checks the lap clock and the autopilot times in the menu, and writes the autopilot's ghost lap, `bike_test` measures the motorbike (acceleration, brakes, lean, no turn without a key), rides the race with the autopilot and with a simulated player with keys, and writes its ghost (`TRACK=rovereto`, `TRACK=garda` or `TRACK=polsa` for the other three; `node tools/bike_test.mjs .93 nowrite` only checks), `class_test` does the same for the Le Mans car (`KIND=lm`) and the 500 (`KIND=gp`), `moto_test` checks that the general physics of the motorbikes (`moto.js`) ride exactly like the 600 (`bike.js`) when they get its figures, `wall_test` lets drivers use the walls instead of the brakes and checks that none of them is faster than a good driver and that a time with a hard hit does not count (`TRACK=...` for the other races, `node tools/wall_test.mjs car` for one vehicle), `audio/check` measures the engine sound (clicks, loudness, the V10 chord of engine orders 2.5, 5, 7.5 and 10, the orders 2, 4 and 6 of the four-cylinder, the change between both engines, speed); it runs its parts side by side, one part alone is `node tools/audio/check.mjs tune`.
 
 `sound_test` (one browser, about a minute) checks that the sound follows the picture before and after a pause. After a break of more than 10 s (pause, hidden page, sleeping computer) the game starts the sound anew, because a browser may play the old one late.
 
@@ -119,7 +123,8 @@ sh server/start.sh
 
 It prints two addresses: one for this computer, one for the others in the same network. On another computer the browser warns once, because the certificate is made by this computer: "Advanced", then "Proceed".
 
-- **Fair times.** The physics runs 60 times a second on every computer, and its mathematics (`js/game/exact.js`) gives the same digits in every browser. The game sends the recorded keys of a drive, not a time; `server/judge.mjs` drives them again with the same files and takes the times from that. A change of the physics needs a new number in `PHYSICS` (`js/game/drive.js`), in `server/src/main.rs`, and new rankings.
+- **Fair times.** The physics runs 60 times a second on every computer, and its mathematics (`js/game/exact.js`) gives the same digits in every browser. The game sends the recorded keys of a drive, not a time; `server/judge.mjs` drives them again with the same files and takes the times from that. A change of the physics needs a new number in `PHYSICS`, in `js/game/drive.js` and in `server/src/db.rs`. The rankings then start again by themselves: the server keeps the earlier times in its file as `best_1`, `best_2` …, but shows them no more, and the best times a browser has stored stop counting.
+- **Walls.** A wall takes speed away, more the harder the vehicle presses against it. When walls change the speed by more than 54 km/h within about a quarter of a second, the lap or the sector does not count; in a race with others the place still does. The rule is in `js/game/wall.js`, the same for all vehicles.
 - **Live.** Every browser drives its own vehicle and sends its place 30 times a second as a datagram over UDP (WebTransport). Where that is blocked, a WebSocket takes over. The others are drawn where they are now, carried on along the road from their last place (`js/net/place.js`).
 - **Sectors** are in `js/world/sectors.js`, written by `tools/sectors.mjs`.
 
@@ -149,7 +154,7 @@ The public page updates one or two minutes after the push. Only the packed files
 
 | Folder | Content |
 |---|---|
-| `js/game` | Physics of the cars (`physics.js`; the figures of the Le Mans car are in `lemans.js`), of the 600 (`bike.js`) and of other motorbikes (`moto.js`; the figures of the 500 are in `gp500.js`), input, cameras, timing, ghost, display, menu (`menu.js`), list of vehicles (`vehicles.js`) |
+| `js/game` | Physics of the cars (`physics.js`; the figures of the Le Mans car are in `lemans.js`), of the 600 (`bike.js`) and of other motorbikes (`moto.js`; the figures of the 500 are in `gp500.js`), what walls cost (`wall.js`), input, cameras, timing, ghost, display, menu (`menu.js`), list of vehicles (`vehicles.js`) |
 | `js/car` | The car: `model.js`, `cars.js` (names and engines), `liveries.js` (colours, words and numbers of each car; all share one mesh). The Le Mans car: `lm.js`, `cabin.js` (its inside). The motorbikes: `bike.js` (600), `gp.js` (500), `rider.js` (moves with lean, brakes and speed) |
 | `js/audio` | Engine and rain sound, computed live, no recordings: `engines.js` (the figures of the V10, the four-cylinder, the two-stroke and the rotary engine), `engine-dsp.js` (cylinders, valves, pipes), `voice-dsp.js` (what an overloaded microphone on the car records of it), `mixer-dsp.js` (views, street, limiter) |
 | `js/gfx` | Light, shadows, sky, reflections, sharpening, surfaces; `rain.js` (falling rain, splashes, glow around lamps), `night.js` (map of all coloured lights) |

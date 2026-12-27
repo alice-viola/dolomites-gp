@@ -56,5 +56,5 @@ export function drawSheet(A, l, canvas) {
   if (l.deck) box('deck', (w, h) => { g.fillStyle = INK[l.deck]; for (const [a, b] of [[0, 1], [.36, .62], [.60, .36]]) { g.beginPath(); g.moveTo(w * a + 6, h * .96); g.lineTo(w * a + w * .34, h * .96 - h * .90 * b); g.lineTo(w * a + w * .34 + w * .15 * b, h * .96 - h * .90 * b); g.lineTo(w * a + 6 + w * .15 * b, h * .96); g.closePath(); g.fill(); } });
   sign('flap', l.flap, .16); sign('fplate', l.fplate, .14); sign('mirror', l.mirror, .17); sign('board', l.board, .08); box('beam', (w, h) => text(g, 'PAGANELLA', w * .04, h * .16, w * .92, h * .68, l.beam));
   box('rplate', (w, h) => l.rplate.forEach(([t, k, f], i) => text(g, t, w * .08, h * (.05 + i * .325), w * .84, h * .24, k, f))); box('v10', (w, h) => { text(g, 'V10', w * .05, h * .06, w * .90, h * .58, l.v10); text(g, '3.0 LITRE 90', w * .08, h * .74, w * .84, h * .17, l.v10, 'light'); });
-  box('name', (w, h) => text(g, l.name, w * .04, h * .15, w * .92, h * .70, l.v10, 'sans')); box('small', (w, h) => text(g, 'TrentinoGP', w * .04, h * .22, w * .92, h * .56, l.num2, 'sans')); return c;
+  box('name', (w, h) => text(g, l.name, w * .04, h * .15, w * .92, h * .70, l.v10, 'sans')); box('small', (w, h) => text(g, 'DolomitesGP', w * .04, h * .22, w * .92, h * .56, l.num2, 'sans')); return c;
 }

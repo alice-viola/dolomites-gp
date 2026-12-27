@@ -16,10 +16,10 @@ function decals(A) {
   box('num', (w, h) => heavy(g, w, h, .06)); box('tnum', (w, h) => heavy(g, w, h, .20));
   box('vigo', (w, h) => T('VIGOLANA', w * .01, h * .08, w * .98, h * .84, '#e2e4e6', { track: .12 }));
   box('yel', (w, h) => { g.fillStyle = WHITE; g.beginPath(); g.roundRect(w * .03, h * .02, w * .94, h * .96, 34); g.fill(); g.save(); g.clip(); g.fillStyle = YEL; g.fillRect(0, 0, w, h * .63); g.restore(); peaks(w * .12, h * .12, w * .76, h * .44, INK); poly(YEL, [w * .44, h * .12], [w * .50, h * .25], [w * .56, h * .20], [w * .53, h * .10]); T('ORSO', w * .12, h * .70, w * .76, h * .20, INK, { skew: 0 }); });
-  box('tank', (w, h) => slab(g, 'BRENTA', 0, h * .04, w, h * .92, WHITE)); box('five', (w, h) => T('500', w * .04, h * .08, w * .92, h * .84, WHITE)); box('arm', (w, h) => plain(g, 'TrentinoGP', w * .01, h * .02, w * .98, h * .96, WHITE)); box('small', (w, h) => { g.fillStyle = YEL; g.fillRect(0, 0, w, h * .62); g.fillStyle = WHITE; g.fillRect(0, h * .62, w, h * .38); peaks(w * .16, h * .14, w * .68, h * .36, INK); });
+  box('tank', (w, h) => slab(g, 'BRENTA', 0, h * .04, w, h * .92, WHITE)); box('five', (w, h) => T('500', w * .04, h * .08, w * .92, h * .84, WHITE)); box('arm', (w, h) => plain(g, 'DolomitesGP', w * .01, h * .02, w * .98, h * .96, WHITE)); box('small', (w, h) => { g.fillStyle = YEL; g.fillRect(0, 0, w, h * .62); g.fillStyle = WHITE; g.fillRect(0, h * .62, w, h * .38); peaks(w * .16, h * .14, w * .68, h * .36, INK); });
   const t = tex(c, true); t.premultiplyAlpha = true; return t;
 }
-/** One line of plain heavy type, capitals and small letters, filling the box; the name of the game is always written TrentinoGP. */
+/** One line of plain heavy type, capitals and small letters, filling the box; the name of the game is always written DolomitesGP. */
 function plain(g, t, x, y, w, h, fill) {
   g.save(); g.font = 'italic 900 200px "Helvetica Neue", Arial, sans-serif'; g.textBaseline = 'alphabetic'; g.fillStyle = fill; const m = g.measureText(t), a = m.actualBoundingBoxLeft, W = a + m.actualBoundingBoxRight, U = m.actualBoundingBoxAscent, H = U + m.actualBoundingBoxDescent; g.translate(x, y); g.scale(w / W, h / H); g.fillText(t, a, U); g.restore();
 }

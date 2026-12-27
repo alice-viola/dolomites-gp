@@ -1,9 +1,9 @@
-# TrentinoGP
+# DolomitesGP
 
 A 2000s Formula 1 car with a V10 engine, a Le Mans car with four rotors, a 500 cc two-stroke GP bike or a 600 cc racing motorbike, on real roads in Trentino. One game, four races: a closed 13.5 km lap through the streets of Trento, 26 km one way from Rovereto to Trento, 10.7 km along Lake Garda to Torbole, and 15.5 km uphill from Chizzola to Polsa.
 It runs in the browser: three.js, no build step.
 
-**Play: https://alice-viola.github.io/trentino-gp/**
+**Play: https://dolomitesgp.com**
 
 It needs a computer with a keyboard or a gamepad, and a current Chrome, Edge or Safari. The first visit loads about 63 MB for the lap, 87 MB for the road from Rovereto, 48 MB for the lake road and 51 MB for the climb to Polsa; each race loads only when it is chosen.
 
@@ -101,7 +101,7 @@ node tools/audio/check.mjs
 
 `ui_test` drives the menus and modes of all four races with real key presses, mouse clicks and a made-up gamepad, three browsers at a time (`AT=2` for two; `node tools/ui_test.mjs menus mouse` runs only these tests, the names are in its first line), `timing_test` checks the lap clock and the autopilot times in the menu, and writes the autopilot's ghost lap, `bike_test` measures the motorbike (acceleration, brakes, lean, no turn without a key), rides the race with the autopilot and with a simulated player with keys, and writes its ghost (`TRACK=rovereto`, `TRACK=garda` or `TRACK=polsa` for the other three; `node tools/bike_test.mjs .93 nowrite` only checks), `class_test` does the same for the Le Mans car (`KIND=lm`) and the 500 (`KIND=gp`), `moto_test` checks that the general physics of the motorbikes (`moto.js`) ride exactly like the 600 (`bike.js`) when they get its figures, `audio/check` measures the engine sound (clicks, loudness, the V10 chord of engine orders 2.5, 5, 7.5 and 10, the orders 2, 4 and 6 of the four-cylinder, the change between both engines, speed); it runs its parts side by side, one part alone is `node tools/audio/check.mjs tune`.
 
-`WEATHER=0` or `WEATHER=2` before `ui_test` runs its driving tests in sun or at night. `LIMIT=150` gives a slow or hot computer more seconds. `GAME=https://alice-viola.github.io/trentino-gp/` tests the public page.
+`WEATHER=0` or `WEATHER=2` before `ui_test` runs its driving tests in sun or at night. `LIMIT=150` gives a slow or hot computer more seconds. `GAME=https://dolomitesgp.com/` tests the public page.
 
 To try a changed file without touching the live game: `SWAP=js/gfx/pipeline.js=my/copy.js node tools/shot.mjs <url> …`.
 

@@ -9,5 +9,5 @@ class H(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 port = int(sys.argv[1]) if len(sys.argv) > 1 else 8791
-print(f"TrentinoGP: http://localhost:{port}", flush=True)
+print(f"DolomitesGP: http://localhost:{port}", flush=True)
 S(("127.0.0.1", port), H).serve_forever()

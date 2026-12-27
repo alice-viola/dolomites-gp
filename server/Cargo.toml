@@ -2,7 +2,7 @@
 name = "trentinogp-server"
 version = "0.1.0"
 edition = "2021"
-description = "Names, rankings, ghosts and live groups for TrentinoGP"
+description = "Names, rankings, ghosts and live groups for DolomitesGP"
 
 [dependencies]
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio", "ws"] }

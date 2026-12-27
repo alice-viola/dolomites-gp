@@ -1,4 +1,4 @@
-//! The server of TrentinoGP: names, rankings, ghosts, live groups, and for a test at home also the game itself.
+//! The server of DolomitesGP: names, rankings, ghosts, live groups, and for a test at home also the game itself.
 //! cargo run --release -- --game <folder of the game> --data <folder for what it stores>
 //! http on --http (8810), https and WebTransport (UDP) on --https (8811). Without --cert and --key it makes its own certificate, valid for 13 days.
 mod db;
@@ -111,7 +111,7 @@ impl App {
 async fn hello(St(a): S, ConnectInfo(Peer(ip)): ConnectInfo<Peer>) -> Json<Value> {
     // a link with "localhost" is of no use to others: the game on this computer learns its address in the network
     let lan = if ip.to_canonical().is_loopback() && a.pin.is_some() { addresses().first().map(|i| format!("http://{i}:{}", a.http)) } else { None };
-    Json(json!({ "lan": lan, "game": "TrentinoGP", "physics": 1, "https": a.https, "pin": a.pin, "groups": a.hub.open().len() }))
+    Json(json!({ "lan": lan, "game": "DolomitesGP", "physics": 1, "https": a.https, "pin": a.pin, "groups": a.hub.open().len() }))
 }
 async fn sign_up(St(a): S, ConnectInfo(Peer(ip)): ConnectInfo<Peer>, Json(v): Json<Value>) -> Answer {
     a.calm(ip, "name", 12., 1.)?;
@@ -333,7 +333,7 @@ fn own_certificate(dir: &Path) -> Result<Chain, String> {
         let mut p = rcgen::CertificateParams::new(names).map_err(|e| e.to_string())?;
         let t = std::time::SystemTime::now();
         (p.not_before, p.not_after) = ((t - Duration::from_secs(3600)).into(), (t + Duration::from_secs(13 * 86400)).into());
-        p.distinguished_name.push(rcgen::DnType::CommonName, "TrentinoGP at home");
+        p.distinguished_name.push(rcgen::DnType::CommonName, "DolomitesGP at home");
         let key = rcgen::KeyPair::generate().map_err(|e| e.to_string())?; // ECDSA P-256
         let cert = p.self_signed(&key).map_err(|e| e.to_string())?;
         std::fs::write(&c, cert.der()).map_err(|e| e.to_string())?;
@@ -487,7 +487,7 @@ async fn start() -> Result<(), String> {
     let l80 = TcpListener::bind(any(http)).await.map_err(|e| format!("port {http}: {e}"))?;
     let l443 = TcpListener::bind(any(https)).await.map_err(|e| format!("port {https}: {e}"))?;
     let tls = Tls::new(l443, tls_now);
-    println!("TrentinoGP on this computer: http://localhost:{http}");
+    println!("DolomitesGP on this computer: http://localhost:{http}");
     for (i, a) in addresses().iter().enumerate() {
         println!("{} http://{a}:{http}", if i == 0 { "on another computer in the same network:" } else { "  if that does not answer:" });
     }

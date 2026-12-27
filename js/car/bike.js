@@ -28,7 +28,7 @@ function decals(A) {
   box('side', (w, h) => { T('PAGANELLA', w * .008, h * .05, w * .72, h * .90, blue, { align: 0 }); poly(blue, [w * .770, 0], [w, 0], [w * .975, h], [w * .745, h]); T('600', w * .775, h * .13, w * .195, h * .74, yel); });
   for (const n of ['num', 'tnum']) box(n, (w, h) => T('17', w * .06, h * .05, w * .88, h * .90, ink, { wide: 2.4, skew: n === 'num' ? 0 : -.14, r: .10 }));
   box('vigo', (w, h) => { T('VIGOLANA', w * .012, h * .30, w * .976, h * .67, yel, { track: .11 }); peaks(w * .30, h * .02, w * .32, h * .23, yel); });
-  box('six', (w, h) => T('600', w * .04, h * .08, w * .92, h * .84, wh)); box('tank', (w, h) => { peaks(w * .01, h * .12, w * .30, h * .72, yel); T('TRENTINO', w * .35, h * .10, w * .63, h * .42, wh); T('GP', w * .35, h * .60, w * .28, h * .32, yel, { align: 0 }); });
+  box('six', (w, h) => T('600', w * .04, h * .08, w * .92, h * .84, wh)); box('tank', (w, h) => { peaks(w * .01, h * .12, w * .30, h * .72, yel); T('DOLOMITES', w * .35, h * .10, w * .63, h * .42, wh); T('GP', w * .35, h * .60, w * .28, h * .32, yel, { align: 0 }); });
   box('flank', (w, h) => { T('PAGANELLA', w * .01, h * .04, w * .98, h * .52, wh); g.fillStyle = yel; g.fillRect(w * .015, h * .66, w * .60, h * .055); T('RACING TRENTO', w * .02, h * .78, w * .58, h * .19, wh, { track: .22 }); });
   box('strip', (W, h) => { const w = W / 6, at = (i, f) => { g.save(); g.translate(i * w, 0); f(); g.restore(); };
     at(0, () => { oval(w / 2, h / 2, w * .46, h * .46, red, wh, 5); T('SPECK', w * .17, h * .17, w * .66, h * .30, wh); T('SUBITO', w * .17, h * .53, w * .66, h * .28, wh); });
@@ -36,7 +36,7 @@ function decals(A) {
     at(2, () => { rr(w * .03, h * .06, w * .94, h * .88, h * .44, '#ff9a1f', wh, 5); T('CANEDERLI', w * .10, h * .50, w * .80, h * .32, '#2a1405', { skew: 0, wide: 1.1 }); for (const k of [.36, .5, .64]) { oval(w * k, h * .31, h * .155, h * .15, '#f6dca6', '#2a1405', 4); oval(w * k - 6, h * .27, 3, 3, '#2f7d32'); oval(w * k + 5, h * .34, 3, 3, '#a8441a'); } });
     at(3, () => { rr(w * .04, h * .08, w * .92, h * .84, 16, wh, '#5a3317', 6); oval(w * .19, h * .56, h * .23, h * .24, '#5a3317'); oval(w * .125, h * .33, h * .09, h * .09, '#5a3317'); oval(w * .255, h * .33, h * .09, h * .09, '#5a3317'); oval(w * .19, h * .66, h * .10, h * .08, wh); T('ORSO', w * .36, h * .18, w * .56, h * .34, '#5a3317', { skew: 0 }); g.fillStyle = red; T('E FIGLI', w * .36, h * .58, w * .56, h * .24, red, { skew: 0 }); });
     at(4, () => { g.fillStyle = '#9a4a1c'; g.beginPath(); g.ellipse(w * .15, h * .52, h * .40, h * .38, 0, Math.PI, 0); g.fill(); rr(w * .15 - h * .14, h * .50, h * .28, h * .42, 9, '#f3e6c8'); T('FUNGHI', w * .34, h * .12, w * .62, h * .38, '#f3e6c8'); T('PORCINI', w * .34, h * .57, w * .62, h * .32, '#e08a3c'); });
-    at(5, () => { poly('#1238c8', [w * .10, h * .08], [w * .98, h * .08], [w * .90, h * .92], [w * .02, h * .92]); peaks(w * .10, h * .22, w * .22, h * .54, yel); T('TRENTINO', w * .35, h * .20, w * .56, h * .32, wh); T('GP', w * .35, h * .60, w * .28, h * .24, yel, { align: 0 }); }); });
+    at(5, () => { poly('#1238c8', [w * .10, h * .08], [w * .98, h * .08], [w * .90, h * .92], [w * .02, h * .92]); peaks(w * .10, h * .22, w * .22, h * .54, yel); T('DOLOMITES', w * .35, h * .20, w * .56, h * .32, wh); T('GP', w * .35, h * .60, w * .28, h * .24, yel, { align: 0 }); }); });
   const t = tex(c, true); t.premultiplyAlpha = true; return t;
 }
 /** Trim sheet of the car plus a drilled steel brake disc on its free part: one sixth of the ring, inner edge below. */

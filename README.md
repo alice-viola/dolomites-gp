@@ -1,3 +1,5 @@
+[![DolomitesGP: the Adamello R4 on the lake road above Lake Garda](docs/dolomitesgp.jpg)](https://dolomitesgp.com)
+
 # DolomitesGP
 
 A 2000s Formula 1 car with a V10 engine, a Le Mans car with four rotors, a 500 cc two-stroke GP bike or a 600 cc racing motorbike, on real roads in Trentino. One game, four races: a closed 13.5 km lap through the streets of Trento, 26 km one way from Rovereto to Trento, 10.7 km along Lake Garda to Torbole, and 15.5 km uphill from Chizzola to Polsa.

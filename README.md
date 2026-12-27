@@ -129,6 +129,8 @@ One VM with Debian 13 carries everything: the page, names and rankings, and the 
 2. Let the name and `www.` point to the VM, without a proxy in between (at Cloudflare: "DNS only"), because the races use UDP.
 3. `sh server/vm/send.sh root@<address> <name>` sends the game, builds the server there, starts it and gets the certificate. The same command brings a new version later.
 
+To try it first without a name and without other people: `sh server/vm/private.sh root@<address>` lets only your own internet address in, then `sh server/vm/send.sh root@<address> private`. `private.sh root@<address> open` lets everybody in.
+
 It starts again by itself after a fault or a restart, renews its certificate while races go on, and keeps 14 nightly copies of names and times. `sh server/vm/fetch.sh root@<address>` brings those copies to this computer.
 
 ## Publish a change

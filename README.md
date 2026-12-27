@@ -3,7 +3,7 @@
 A 2000s Formula 1 car with a V10 engine, a Le Mans car with four rotors, a 500 cc two-stroke GP bike or a 600 cc racing motorbike, on real roads in Trentino. One game, four races: a closed 13.5 km lap through the streets of Trento, 26 km one way from Rovereto to Trento, 10.7 km along Lake Garda to Torbole, and 15.5 km uphill from Chizzola to Polsa.
 It runs in the browser: three.js, no build step.
 
-**Play: https://alice-viola.github.io/trento-v10/**
+**Play: https://alice-viola.github.io/trentino-gp/**
 
 It needs a computer with a keyboard or a gamepad, and a current Chrome, Edge or Safari. The first visit loads about 63 MB for the lap, 87 MB for the road from Rovereto, 48 MB for the lake road and 51 MB for the climb to Polsa; each race loads only when it is chosen.
 
@@ -101,9 +101,25 @@ node tools/audio/check.mjs
 
 `ui_test` drives the menus and modes of all four races with real key presses, mouse clicks and a made-up gamepad, three browsers at a time (`AT=2` for two; `node tools/ui_test.mjs menus mouse` runs only these tests, the names are in its first line), `timing_test` checks the lap clock and the autopilot times in the menu, and writes the autopilot's ghost lap, `bike_test` measures the motorbike (acceleration, brakes, lean, no turn without a key), rides the race with the autopilot and with a simulated player with keys, and writes its ghost (`TRACK=rovereto`, `TRACK=garda` or `TRACK=polsa` for the other three; `node tools/bike_test.mjs .93 nowrite` only checks), `class_test` does the same for the Le Mans car (`KIND=lm`) and the 500 (`KIND=gp`), `moto_test` checks that the general physics of the motorbikes (`moto.js`) ride exactly like the 600 (`bike.js`) when they get its figures, `audio/check` measures the engine sound (clicks, loudness, the V10 chord of engine orders 2.5, 5, 7.5 and 10, the orders 2, 4 and 6 of the four-cylinder, the change between both engines, speed); it runs its parts side by side, one part alone is `node tools/audio/check.mjs tune`.
 
-`WEATHER=0` or `WEATHER=2` before `ui_test` runs its driving tests in sun or at night. `LIMIT=150` gives a slow or hot computer more seconds. `GAME=https://alice-viola.github.io/trento-v10/` tests the public page.
+`WEATHER=0` or `WEATHER=2` before `ui_test` runs its driving tests in sun or at night. `LIMIT=150` gives a slow or hot computer more seconds. `GAME=https://alice-viola.github.io/trentino-gp/` tests the public page.
 
 To try a changed file without touching the live game: `SWAP=js/gfx/pipeline.js=my/copy.js node tools/shot.mjs <url> …`.
+
+`live_test` puts two real browsers into one group (`start`, `drive`, or `full` for a whole race), `online_test` tests names, sectors and rankings (`sector`, `free`, `attack`), `server_test` the server alone. All three need a running server and its address.
+
+## Names, rankings and races with others
+
+A Rust server (`server/`) keeps names, times and ghosts in one SQLite file and passes the places of the players of a group on. Without it the game is the same, only these parts stay hidden: the public page has none yet.
+
+```bash
+sh server/start.sh
+```
+
+It prints two addresses: one for this computer, one for the others in the same network. On another computer the browser warns once, because the certificate is made by this computer: "Advanced", then "Proceed".
+
+- **Fair times.** The physics runs 60 times a second on every computer, and its mathematics (`js/game/exact.js`) gives the same digits in every browser. The game sends the recorded keys of a drive, not a time; `server/judge.mjs` drives them again with the same files and takes the times from that. A change of the physics needs a new number in `PHYSICS` (`js/game/drive.js`), in `server/src/main.rs`, and new rankings.
+- **Live.** Every browser drives its own vehicle and sends its place 30 times a second as a datagram over UDP (WebTransport). Where that is blocked, a WebSocket takes over. The others are drawn where they are now, carried on along the road from their last place (`js/net/place.js`).
+- **Sectors** are in `js/world/sectors.js`, written by `tools/sectors.mjs`.
 
 ## Publish a change
 
@@ -123,6 +139,8 @@ The public page updates one or two minutes after the push. Only the packed files
 | `js/car` | The car: `model.js`, `cars.js` (names and engines), `liveries.js` (colours, words and numbers of each car; all share one mesh). The Le Mans car: `lm.js`, `cabin.js` (its inside). The motorbikes: `bike.js` (600), `gp.js` (500), `rider.js` (moves with lean, brakes and speed) |
 | `js/audio` | Engine and rain sound, computed live, no recordings: `engines.js` (the figures of the V10, the four-cylinder, the two-stroke and the rotary engine), `engine-dsp.js` (cylinders, valves, pipes), `voice-dsp.js` (what an overloaded microphone on the car records of it), `mixer-dsp.js` (views, street, limiter) |
 | `js/gfx` | Light, shadows, sky, reflections, sharpening, surfaces; `rain.js` (falling rain, splashes, glow around lamps), `night.js` (map of all coloured lights) |
+| `js/net` | Names, rankings, recorded drives (`api.js`), the live connection (`live.js`), places (`place.js`), the other vehicles (`crew.js`), and what the game does with them (`online.js`) |
+| `server` | The server: `main.rs` (web, UDP, files), `db.rs` (all SQL), `live.rs` (groups), `h3.rs` (WebTransport), `judge.mjs` (drives a recorded drive again) |
 | `js/world` | City, landmarks, trees, people, parked cars; `neon.js` (signs, light strips, holograms, flying traffic) |
 | `assets` | Finished data the game loads |
 | `tools` | Tests, and the scripts that build `assets` |

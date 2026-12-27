@@ -94,7 +94,7 @@ export class Menu {
     this.list(fmt(time), old.time === time ? 'Your new best time' : gap(old.time, 'your best time'), [['Race again', () => g.begin('attack')], ...more, ['Other route', () => { g.title(); this.open('attack'); }], ['Quit to menu', () => g.title()]], el('div', 'facts', ...sp.map((t, i) => el('span', '', el('small', '', 'Sector ' + (i + 1)), el('b', '', fmt(t, 2)))), el('span', '', el('small', '', 'Autopilot'), el('b', '', fmt(this.auto(TRACK), 2)))), ...this.net?.on ? [this.text(() => this.net.verdict(TRACK), 'p', 'place')] : []);
   }
   // under a result: the way to the ranking, or to a name
-  verdict(b) { const n = this.net; return !n?.on ? [] : n.me ? [['Ranking', () => { const [r, i] = b.split(':'); this.route = r; this.sector = i == null ? null : +i; this.open('sectors'); }]] : [['Choose a name', () => { this.then = () => { this.leave(); this.net.named(); }; this.open('name'); }]]; }
+  verdict(b) { const n = this.net; return !n?.on ? [] : n.me ? [['Ranking', () => { const [r, i] = b.split(':'); this.route = r; this.sector = i == null ? null : +i; this.open('sectors'); }]] : [['Choose a name', () => this.open('name')]]; }
   stopped() { const g = this.g, L = g.net.last, i = g.from, q = g.clocks.list[i]; this.list(fmt(L?.time), q.name, [['Again', () => g.begin('sector', i)], ...this.verdict(q.board), ['Other sector', () => { g.title(); this.sector = i; this.open('sectors'); }], ['Quit to menu', () => g.title()]], this.text(() => g.net.verdict(q.board), 'p', 'place'), this.text(() => L?.delta == null ? '' : `${Math.abs(L.delta).toFixed(3)} s ${L.delta < 0 ? 'ahead of' : 'behind'} ${L.who || 'your best time'}`, 'p', 'gap2')); }
 
   // ---- with a server: names, rankings, groups

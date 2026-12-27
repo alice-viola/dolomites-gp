@@ -18,6 +18,7 @@ pub struct App {
     judge: judge::Judge,
     game: Option<PathBuf>,
     data: PathBuf,
+    http: u16,
     https: u16,
     pin: Option<String>, // fingerprint of a certificate of our own, for WebTransport
     jobs: AtomicU64,
@@ -107,8 +108,10 @@ impl App {
     }
 }
 
-async fn hello(St(a): S) -> Json<Value> {
-    Json(json!({ "game": "TrentinoGP", "physics": 1, "https": a.https, "pin": a.pin, "groups": a.hub.open().len() }))
+async fn hello(St(a): S, ConnectInfo(Peer(ip)): ConnectInfo<Peer>) -> Json<Value> {
+    // a link with "localhost" is of no use to others: the game on this computer learns its address in the network
+    let lan = if ip.to_canonical().is_loopback() && a.pin.is_some() { addresses().first().map(|i| format!("http://{i}:{}", a.http)) } else { None };
+    Json(json!({ "lan": lan, "game": "TrentinoGP", "physics": 1, "https": a.https, "pin": a.pin, "groups": a.hub.open().len() }))
 }
 async fn sign_up(St(a): S, ConnectInfo(Peer(ip)): ConnectInfo<Peer>, Json(v): Json<Value>) -> Answer {
     a.calm(ip, "name", 12., 1.)?;
@@ -388,7 +391,7 @@ async fn start() -> Result<(), String> {
 
     let db = Arc::new(Db::open(&data.join("trentinogp.db")).await.map_err(|e| format!("database: {e}"))?);
     let hub = live::Hub::new(db.clone());
-    let app = Arc::new(App { db, hub: hub.clone(), judge: judge::Judge::new(script, data.join("ghosts")), game, data, https, pin, jobs: AtomicU64::new(0), calm: Default::default() });
+    let app = Arc::new(App { db, hub: hub.clone(), judge: judge::Judge::new(script, data.join("ghosts")), game, data, http, https, pin, jobs: AtomicU64::new(0), calm: Default::default() });
     let api = Router::new().route("/hello", get(hello)).route("/players", post(sign_up)).route("/me", get(my_page).post(rename)).route("/friends", post(friend)).route("/runs", post(add_run).layer(DefaultBodyLimit::max(1_000_000))).route("/overview", get(overview)).route("/ranking", get(ranking)).route("/ghosts/{name}", get(ghost)).route("/groups", get(groups)).layer(middleware::from_fn(cors));
     let all = Router::new().nest("/api", api).route("/live", get(socket)).fallback(files).with_state(app.clone());
     let plain = all.clone().layer(middleware::from_fn_with_state(app.clone(), safe));

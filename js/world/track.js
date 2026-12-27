@@ -1,5 +1,6 @@
 // The lap: 1 m samples of a closed line. (s, d) = distance along the lap, metres right of the centre line.
 // The road from Rovereto to Trento is an open line: nothing goes round there, s stays between its two ends.
+import { exact as Math } from '../game/exact.js';
 const TAU = Math.PI * 2, F = ['x', 'y', 'z', 'yaw', 'curv', 'cross', 'wl', 'wr', 'bl', 'br'];
 export class Track {
   constructor(buf, meta) { const A = new Float32Array(buf), n = this.n = meta.n, open = this.open = !!meta.open, w = meta.fields.length; this.len = meta.length; this.ds = this.len / (open ? n - 1 : n); this.meta = meta; F.forEach((k, j) => { const a = this[k] = new (open ? Float64Array : Float32Array)(n + 1); for (let i = 0; i < n; i++) a[i] = A[i * w + j]; a[n] = open ? a[n - 1] : a[0]; });
@@ -19,7 +20,7 @@ export class Track {
   // nearest point on the lap close to the hint s
   project(x, z, s, o = {}) { let d = 0; for (let k = 0; k < 6; k++) { this.at(s, o); const c = Math.cos(o.yaw), q = Math.sin(o.yaw), dx = x - o.x, dz = z - o.z, a = dx * q - dz * c; d = dx * c + dz * q; const e = a / Math.max(.25, 1 - o.curv * d); s += Math.max(-8, Math.min(8, e)); if (Math.abs(e) < 1e-4) break; } o.s = this.wrap(s); o.d = d; return o; }
   // global search, used for resets and free placement
-  locate(x, z) { if (this.open) { const G = this.grid ??= this.cells(), a = Math.floor(x / 64), c = Math.floor(z / 64); let b = -1, m = 64 * 64; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const k of G.get((a + i) * 8192 + c + j) || []) { const e = (this.x[k] - x) ** 2 + (this.z[k] - z) ** 2; if (e < m) { m = e; b = k; } } if (b >= 0) return this.project(x, z, b * this.ds); } let b = 0, m = 1e18; for (let i = 0; i < this.n; i += 4) { const e = (this.x[i] - x) ** 2 + (this.z[i] - z) ** 2; if (e < m) { m = e; b = i; } } return this.project(x, z, b * this.ds); }
+  locate(x, z) { if (this.open) { const G = this.grid ??= this.cells(), a = Math.floor(x / 64), c = Math.floor(z / 64); let b = -1, m = 64 * 64; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const k of G.get((a + i) * 8192 + c + j) || []) { const e = Math.pow(this.x[k] - x, 2) + Math.pow(this.z[k] - z, 2); if (e < m) { m = e; b = k; } } if (b >= 0) return this.project(x, z, b * this.ds); } let b = 0, m = 1e18; for (let i = 0; i < this.n; i += 4) { const e = Math.pow(this.x[i] - x, 2) + Math.pow(this.z[i] - z, 2); if (e < m) { m = e; b = i; } } return this.project(x, z, b * this.ds); }
   cells() { const G = new Map(); for (let i = 0; i < this.n; i += 4) { const k = Math.floor(this.x[i] / 64) * 8192 + Math.floor(this.z[i] / 64); G.has(k) ? G.get(k).push(i) : G.set(k, [i]); } return G; } // samples in squares of 64 m
   street(s) { s = this.wrap(s); for (const [a, b, k] of this.meta.sections) if (s >= a && s < b + 1) return k; return ''; }
 }

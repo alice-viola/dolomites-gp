@@ -142,6 +142,14 @@ To try it first without a name and without other people: `sh server/vm/private.s
 
 It starts again by itself after a fault or a restart, renews its certificate while races go on, and keeps 14 nightly copies of names and times. `sh server/vm/fetch.sh root@<address>` brings those copies to this computer.
 
+## The maps: kept in the browser, sent by Cloudflare
+
+The game keeps its data files in the browser's own storage (`js/world/files.js`), so a map is loaded only once, also in Safari. Each file is kept under its version (`js/world/versions.js`, made by `tools/pack.sh`): a changed file is loaded again, only this one. On `localhost` nothing is kept, because the tools write new files there; `http://127.0.0.1:…` behaves like the public page.
+
+The packed maps can come from Cloudflare R2: `FAR` in `js/world/cloud.js` is the address, empty means the game's own server. If Cloudflare does not answer or gives something damaged, the own server gives the files. `sh tools/cloudflare.sh first` makes the storage there and sends all maps; later `send.sh` sends what is new.
+
+`node tools/maps_test.mjs` tests all this without a server and without Cloudflare.
+
 ## Publish a change
 
 GitHub Pages shows the `main` branch of this repository. Pack the big data files first (only needed when one of them changed), then commit and push:

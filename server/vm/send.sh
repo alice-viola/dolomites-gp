@@ -3,6 +3,8 @@
 # The first time takes long (about 220 MB, and the VM builds the server). Later only what changed is sent. Running races end when the server starts again.
 set -ef; cd "$(dirname "$0")/../.."; [ $# = 2 ] || { sed -n 2,3p server/vm/send.sh; exit 1; }
 sh tools/pack.sh
+# if the pages take the maps from Cloudflare, the new maps go there first
+if grep -q "^export const FAR = 'h" js/world/cloud.js; then sh tools/cloudflare.sh; fi
 ssh "$1" 'command -v rsync >/dev/null || { apt-get -q update && apt-get -qy install rsync; }; mkdir -p /srv/game'
 # the plain big files stay here, the packed ones go; the same list as in .gitignore
 set -- "$1" "$2" $(sed -n 's/^\(\/assets\/.*\)/--exclude=\1/p' .gitignore)

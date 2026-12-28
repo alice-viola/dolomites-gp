@@ -119,7 +119,7 @@ export class GameSound {
     } else { this.fly.feed(eL, eR, n); for (let i = 0; i < n; i++) { L[i] = eL[i] * ge + fL[i] * dx; R[i] = eR[i] * ge + fR[i] * dx; S[i] = (eL[i] + eR[i]) * .5 * ge + ex[i] * dx + S[i] * da; } }
     if ((this.tick = this.tick + 1 & 3) === 0) this.street.set(cur[F.wallL], cur[F.wallR], menu ? 12 : cur[F.height], cur[F.tunnel], v[V.along], spd, v[V.wet] * (1 + .15 * open), dt * 4); this.street.run(S, L, R, n);
     for (let i = 0; i < n; i++) { L[i] += aL[i] * da; R[i] += aR[i] * da; }
-    this.wind.set(ts ? 10 : spd, v[V.lf] * vs.effects, v[V.hf] * vs.effects); this.wind.run(L, R, n);
+    this.wind.set(ts ? 10 : spd, v[V.lf] * vs.effects, v[V.hf] * vs.effects, ts ? 0 : 1); this.wind.run(L, R, n);
     this.master(n);
   }
 

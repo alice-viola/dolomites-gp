@@ -2,7 +2,7 @@
 
 # DolomitesGP
 
-A 2000s Formula 1 car with a V10 engine, a Le Mans car with four rotors, a 500 cc two-stroke GP bike or a 600 cc racing motorbike, on real roads in Trentino. One game, four races: a closed 13.5 km lap through the streets of Trento, 26 km one way from Rovereto to Trento, 10.7 km along Lake Garda to Torbole, and 15.5 km uphill from Chizzola to Polsa.
+A 2000s single-seater with a V10 engine, an endurance car with four rotors, a GT car with a flat six, a 500 cc two-stroke GP bike or a 600 cc racing motorbike, on real roads in Trentino. One game, four races: a closed 13.5 km lap through the streets of Trento, 26 km one way from Rovereto to Trento, 10.7 km along Lake Garda to Torbole, and 15.5 km uphill from Chizzola to Polsa.
 It runs in the browser: three.js, no build step.
 
 **Play: https://dolomitesgp.com**
@@ -21,10 +21,10 @@ The start page offers **Free drive** and **Time attack**. The bar at the bottom 
 
 | Race | Road |
 |---|---|
-| Trento lap | 13.5 km, closed: Piazza Duomo, Buonconsiglio castle, up to Povo and back along the river. Autopilot: F1 car 4:44, Le Mans car 5:15, 500 6:03, 600 6:20 |
-| Rovereto → Trento | 26 km, one way: Corso Bettini in Rovereto, Volano, Calliano, the SS12 and the bypass along the Adige, finish in Piazza Duomo. Autopilot: F1 car 6:23, Le Mans car 6:51, 500 7:53, 600 8:40 |
-| Gardesana → Torbole | 10.7 km, one way: the SS45bis from the border with Lombardy, tunnels and galleries above the lake, Riva del Garda, under Monte Brione, finish on the lakeside in Torbole. Autopilot: F1 car 2:23, Le Mans car 2:44, 500 3:20, 600 3:36 |
-| Chizzola → Polsa | 15.5 km, one way and uphill, from 168 to 1,283 m above the sea: Via Madrera under the rocks, Strada Castel Saiori, Saccone, Prada, the hairpins of the SP218, finish in Polsa. Autopilot: F1 car 6:32, Le Mans car 7:18, 500 8:30, 600 8:47 |
+| Trento lap | 13.5 km, closed: Piazza Duomo, Buonconsiglio castle, up to Povo and back along the river. Autopilot: V10 car 4:44, endurance car 5:15, GT car 5:58, 500 6:03, 600 6:20 |
+| Rovereto → Trento | 26 km, one way: Corso Bettini in Rovereto, Volano, Calliano, the SS12 and the bypass along the Adige, finish in Piazza Duomo. Autopilot: V10 car 6:23, endurance car 6:51, GT car 7:52, 500 7:53, 600 8:40 |
+| Gardesana → Torbole | 10.7 km, one way: the SS45bis from the border with Lombardy, tunnels and galleries above the lake, Riva del Garda, under Monte Brione, finish on the lakeside in Torbole. Autopilot: V10 car 2:23, endurance car 2:44, GT car 3:17, 500 3:20, 600 3:36 |
+| Chizzola → Polsa | 15.5 km, one way and uphill, from 168 to 1,283 m above the sea: Via Madrera under the rocks, Strada Castel Saiori, Saccone, Prada, the hairpins of the SP218, finish in Polsa. Autopilot: V10 car 6:32, endurance car 7:18, GT car 8:14, 500 8:30, 600 8:47 |
 
 | Mode | What it does |
 |---|---|
@@ -32,9 +32,11 @@ The start page offers **Free drive** and **Time attack**. The bar at the bottom 
 | Time attack | One of three routes, standing start, three sectors, best time saved, against the ghost of the autopilot, of your best run, or of nobody |
 | Just watch the autopilot drive it (in Time attack) | The autopilot drives, TV cameras follow |
 
-**Vehicle** in the bar goes through all cars and motorbikes; a click on its name opens the garage. Each type of vehicle has its own best times and its own ghost. A new type is one more entry in `js/game/vehicles.js`. The address also accepts `?vehicle=lm` (Le Mans car), `gp` (500) and `bike` (600).
+**Vehicle** in the bar goes through all cars and motorbikes; a click on its name opens the garage. Each type of vehicle has its own best times and its own ghost. A new type is one more entry in `js/game/vehicles.js`. The address also accepts `?vehicle=lm` (endurance car), `gt` (GT car), `gp` (500) and `bike` (600).
 
-The Le Mans car "Adamello R4" has the figures of the closed cars of 1991: a rotary engine with four rotors, 690 hp at 9,000 rpm, five gears, 830 kg without driver and fuel, 0–200 km/h in 6.3 s, 200 to 60 km/h in 52 m, about 320 km/h. It has less grip than the F1 car and slides more gently. When the throttle closes, flames come out of its exhaust. It is the only car with headlights: they are on in rain and at night.
+The endurance car "Adamello R4" has the figures of the closed cars of 1991: a rotary engine with four rotors, 690 hp at 9,000 rpm, five gears, 830 kg without driver and fuel, 0–200 km/h in 6.3 s, 200 to 60 km/h in 52 m, about 320 km/h. It has less grip than the V10 car and slides more gently. When the throttle closes, flames come out of its exhaust. Its headlights are on in rain and at night.
+
+The GT car "Carega GT" has the figures of a customer racing car of around 2019: a 4.0 litre flat six behind the rear axle, 530 hp at 8,500 rpm, six gears changed with paddles, 1,250 kg without driver and fuel, 0–200 km/h in 9.6 s, 200 to 60 km/h in 66 m, about 285 km/h. Its downforce is 1,000 kg at 230 km/h, a published figure of a track car of this kind; the drag is an estimate. It has headlights too.
 
 The 500 "Brenta 500" has the figures of the last two-stroke GP bikes: a V4, 177 hp, 130 kg, nearly all of its power above 10,000 rpm, 0–200 km/h in 8.1 s, 200 to 60 km/h in 119 m, about 310 km/h.
 
@@ -42,7 +44,7 @@ The 600 "Paganella 600" has the figures of a real racing 600: four cylinders, 11
 
 The race cars: eight cars of one V10-era shape (4.63 m long, 1.80 m wide, wheelbase 3.10 m), each with its own livery and a slightly different engine (936 to 965 hp, a little more pull at low or at high revs). Over a lap they are within a tenth of a second. Changed during a time attack, the new car comes with the restart. The address also accepts `?car=trento`; the names are in `js/car/cars.js`.
 
-**Weather** in the bar, also during a pause: Sunny (the default), Rainy, Rainy night (neon signs, light strips on the barriers, holograms). At night the road is lit by street lamps; the F1 cars and the motorbikes have no headlights. Grip is the same in all three, so best laps and the ghost are shared. The address also accepts `?weather=0`, `1` or `2`.
+**Weather** in the bar, also during a pause: Sunny (the default), Rainy, Rainy night (neon signs, light strips on the barriers, holograms). At night the road is lit by street lamps; the V10 cars and the motorbikes have no headlights. Grip is the same in all three, so best laps and the ghost are shared. The address also accepts `?weather=0`, `1` or `2`.
 
 ## Controls
 
@@ -50,7 +52,7 @@ The race cars: eight cars of one V10-era shape (4.63 m long, 1.80 m wide, wheelb
 |---|---|---|
 | ↑ ↓ ← → or W A S D | Drive | Triggers, left stick |
 | E or . / Q or , | Gear up / down | RB / LB |
-| C | Camera: front (the default; the front wing on the F1 car), chase, far chase, above the driver, cockpit, TV | Y |
+| C | Camera: front (the default; the front wing on the V10 car), chase, far chase, above the driver, cockpit, TV | Y |
 | R | Back on track; hold to restart | Back |
 | B | Look back | B |
 | T / G | Traction control / automatic gears | |
@@ -67,7 +69,7 @@ Cars and motorbikes help with grip, brakes and wheelspin. They never steer for t
 
 - **Real:** the streets, the height of the ground, the outline and height of 7,670 buildings, the position of 39,000 trees, the mountains, the river.
 - **Modelled by hand:** 31 landmarks such as the cathedral, Torre Civica, Neptune fountain, Buonconsiglio castle, Torre Vanga, Santa Maria Maggiore. Many window layouts and façade details are guesses.
-- **Invented:** 124 of the street poles near the lap, ordinary façades, shops, parked cars, spectators, advertising, the eight racing teams, the Le Mans car "Adamello R4", the motorbikes "Brenta 500" and "Paganella 600", their riders. The figures of the engines, weights and sizes are those of real vehicles of each class. No real makers or sponsors are used.
+- **Invented:** 124 of the street poles near the lap, ordinary façades, shops, parked cars, spectators, advertising, the eight racing teams, the endurance car "Adamello R4", the GT car "Carega GT", the motorbikes "Brenta 500" and "Paganella 600", their riders. The figures of the engines, weights and sizes are those of real vehicles of each class. No real makers or sponsors are used.
 - **Rovereto → Trento:** real are the road, the heights of ground and mountains, 11,500 houses, 62,000 trees, the rows of the vineyards and orchards, the bridges, the speed limits. Castel Beseno is built from the province's laser scan, Castel Pietra and the dome of the MART by hand from measured corners. Façades, people, parked cars, stands and 490 street poles are invented.
 - **Gardesana → Torbole:** real are the road with its tunnels and open galleries, the cliffs and heights, the shore, about 1,700 houses, 31,000 trees and the rows of the vineyards. Façades, people, parked cars, stands, the 74 windsurfers and the 18 boats are invented. The province's scans end at the border with Lombardy; behind it the ground has the colours of the satellite picture.
 - **Chizzola → Polsa:** real are the road with its bends and gradients, up to 16 %, the slopes and rocks, 4,447 houses, 61,000 trees and the rows of the vineyards. The road is a little wider than the real one, and some hairpins open outwards so that a race car gets round them. Façades, people, parked cars and stands are invented.
@@ -91,6 +93,7 @@ node tools/bike_test.mjs
 
 ```bash
 KIND=lm node tools/class_test.mjs
+KIND=gt node tools/class_test.mjs
 ```
 
 ```bash
@@ -105,7 +108,7 @@ node tools/wall_test.mjs
 node tools/audio/check.mjs
 ```
 
-`ui_test` drives the menus and modes of all four races with real key presses, mouse clicks and a made-up gamepad, three browsers at a time (`AT=2` for two; `node tools/ui_test.mjs menus mouse` runs only these tests, the names are in its first line), `timing_test` checks the lap clock and the autopilot times in the menu, and writes the autopilot's ghost lap, `bike_test` measures the motorbike (acceleration, brakes, lean, no turn without a key), rides the race with the autopilot and with a simulated player with keys, and writes its ghost (`TRACK=rovereto`, `TRACK=garda` or `TRACK=polsa` for the other three; `node tools/bike_test.mjs .93 nowrite` only checks), `class_test` does the same for the Le Mans car (`KIND=lm`) and the 500 (`KIND=gp`), `moto_test` checks that the general physics of the motorbikes (`moto.js`) ride exactly like the 600 (`bike.js`) when they get its figures, `wall_test` lets drivers use the walls instead of the brakes and checks that none of them is faster than a good driver and that a time with a hard hit does not count (`TRACK=...` for the other races, `node tools/wall_test.mjs car` for one vehicle), `audio/check` measures the engine sound (clicks, loudness, the V10 chord of engine orders 2.5, 5, 7.5 and 10, the orders 2, 4 and 6 of the four-cylinder, the change between both engines, speed); it runs its parts side by side, one part alone is `node tools/audio/check.mjs tune`.
+`ui_test` drives the menus and modes of all four races with real key presses, mouse clicks and a made-up gamepad, three browsers at a time (`AT=2` for two; `node tools/ui_test.mjs menus mouse` runs only these tests, the names are in its first line), `timing_test` checks the lap clock and the autopilot times in the menu, and writes the autopilot's ghost lap, `bike_test` measures the motorbike (acceleration, brakes, lean, no turn without a key), rides the race with the autopilot and with a simulated player with keys, and writes its ghost (`TRACK=rovereto`, `TRACK=garda` or `TRACK=polsa` for the other three; `node tools/bike_test.mjs .93 nowrite` only checks), `class_test` does the same for the endurance car (`KIND=lm`) and the 500 (`KIND=gp`), `moto_test` checks that the general physics of the motorbikes (`moto.js`) ride exactly like the 600 (`bike.js`) when they get its figures, `wall_test` lets drivers use the walls instead of the brakes and checks that none of them is faster than a good driver and that a time with a hard hit does not count (`TRACK=...` for the other races, `node tools/wall_test.mjs car` for one vehicle), `audio/check` measures the engine sound (clicks, loudness, the V10 chord of engine orders 2.5, 5, 7.5 and 10, the orders 2, 4 and 6 of the four-cylinder, the change between both engines, speed); it runs its parts side by side, one part alone is `node tools/audio/check.mjs tune`.
 
 `sound_test` (one browser, about a minute) checks that the sound follows the picture before and after a pause. After a break of more than 10 s (pause, hidden page, sleeping computer) the game starts the sound anew, because a browser may play the old one late.
 
@@ -164,8 +167,8 @@ The public page updates one or two minutes after the push. Only the packed files
 
 | Folder | Content |
 |---|---|
-| `js/game` | Physics of the cars (`physics.js`; the figures of the Le Mans car are in `lemans.js`), of the 600 (`bike.js`) and of other motorbikes (`moto.js`; the figures of the 500 are in `gp500.js`), what walls cost (`wall.js`), input, cameras, timing, ghost, display, menu (`menu.js`), list of vehicles (`vehicles.js`) |
-| `js/car` | The car: `model.js`, `cars.js` (names and engines), `liveries.js` (colours, words and numbers of each car; all share one mesh). The Le Mans car: `lm.js`, `cabin.js` (its inside). The motorbikes: `bike.js` (600), `gp.js` (500), `rider.js` (moves with lean, brakes and speed) |
+| `js/game` | Physics of the cars (`physics.js`; the figures of the endurance car are in `lemans.js`, those of the GT car in `gt.js`), of the 600 (`bike.js`) and of other motorbikes (`moto.js`; the figures of the 500 are in `gp500.js`), what walls cost (`wall.js`), input, cameras, timing, ghost, display, menu (`menu.js`), list of vehicles (`vehicles.js`) |
+| `js/car` | The car: `model.js`, `cars.js` (names and engines), `liveries.js` (colours, words and numbers of each car; all share one mesh). The endurance car: `lm.js`, `cabin.js` (its inside, with other parts and labels also the one of the GT car). The GT car: `gt.js`. The motorbikes: `bike.js` (600), `gp.js` (500), `rider.js` (moves with lean, brakes and speed) |
 | `js/audio` | Engine and rain sound, computed live, no recordings: `engines.js` (the figures of the V10, the four-cylinder, the two-stroke and the rotary engine), `engine-dsp.js` (cylinders, valves, pipes), `voice-dsp.js` (what an overloaded microphone on the car records of it), `mixer-dsp.js` (views, street, limiter) |
 | `js/gfx` | Light, shadows, sky, reflections, sharpening, surfaces; `rain.js` (falling rain, splashes, glow around lamps), `night.js` (map of all coloured lights) |
 | `js/net` | Names, rankings, recorded drives (`api.js`), the live connection (`live.js`), places (`place.js`), the other vehicles (`crew.js`), and what the game does with them (`online.js`) |
@@ -190,7 +193,7 @@ The lake road works the same way: scripts in `tools/garda`, source data in `raw/
 
 The climb to Polsa has its scripts in `tools/polsa`, source data in `raw/polsa` and `data/polsa`, files in `assets/polsa`. Order: `get`, `merge`, `line`, `shift`, `line`, `profile`, `ground`, `valley`, `ground_tex`, `raceline`, `marks`, `city`, `rural`, `trees`, `rows`, `street`, `cams`, `acoustic`; after them `python3 tools/stage/inside.py assets/polsa/ data/polsa/`, `TRACK=polsa node tools/garda/run.mjs .93` and the ghosts of the other vehicles. `holo.py` finds the places of the holograms. Its heights count from 150 m above the sea. `tools/menu_map.py` draws the map of the free drive page from the data of all four races.
 
-The vehicles are modelled in Python and need no source data: `python3 tools/car/bake.py` (F1 car), `python3 tools/lm/bake.py` and `python3 tools/lm/cabin_bake.py` (Le Mans car and its inside), `python3 tools/bike/bake.py` (600), `python3 tools/gp/bake.py` (500), `python3 tools/rider/build.py` (their rider). They write to `assets/car`. `node tools/menu_pics.mjs lm gp` takes the pictures of the time attack page again.
+The vehicles are modelled in Python and need no source data: `python3 tools/car/bake.py` (V10 car), `python3 tools/lm/bake.py` and `python3 tools/lm/cabin_bake.py` (endurance car and its inside), `python3 tools/gt/bake.py` and `python3 tools/lm/cabin_bake.py --gt` (GT car and its inside), `python3 tools/bike/bake.py` (600), `python3 tools/gp/bake.py` (500), `python3 tools/rider/build.py` (their rider). They write to `assets/car`. `node tools/menu_pics.mjs lm gt gp` takes the pictures of the time attack page again.
 
 Two scripts to leave alone:
 

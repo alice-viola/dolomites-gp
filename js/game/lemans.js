@@ -1,4 +1,4 @@
-// The Le Mans car of 1991 with four rotors, with the figures of a real one: 700 PS at 9,000 rpm, 608 Nm at 6,500, 830 kg, five gears; 955 kg with driver and fuel. The physics is the one of the racing cars (physics.js).
+// The endurance car of 1991 with four rotors, with the figures of a real one: 700 PS at 9,000 rpm, 608 Nm at 6,500, 830 kg, five gears; 955 kg with driver and fuel. The physics is the one of the racing cars (physics.js).
 import { Car, Pilot } from './physics.js';
 const speeds = [112, 162, 217, 277, 345], Rr = .355, cut = 9300; // km/h at the limiter in each gear
 export const LM = {

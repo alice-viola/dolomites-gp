@@ -1,4 +1,4 @@
-"""Checks of the baked Le Mans car: python3 tools/lm/check.py [pictures folder]   (after bake.py, which leaves the final meshes in its cache)
+"""Checks of the baked endurance car: python3 tools/lm/check.py [pictures folder]   (after bake.py, which leaves the final meshes in its cache)
 1 ground clearance, 2 wheels free at full steering and spring travel, 3 holes: rays that go through the car, 4 double surfaces closer than 0.5 mm."""
 import os, sys, math, pickle, tempfile, time
 import numpy as np

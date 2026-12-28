@@ -11,8 +11,8 @@ use tokio::{io::AsyncWriteExt, sync::mpsc};
 pub const SEATS: usize = 8;
 const POS: usize = 32; // bytes of one place, see js/net/place.js. The server only reads the first four, the time
 const RACES: [&str; 4] = ["lap", "rovereto", "garda", "polsa"];
-const KINDS: [&str; 4] = ["car", "lm", "bike", "gp"];
-const SETS: [&str; 4] = ["all", "car", "lm", "bikes"]; // which vehicles a group allows
+const KINDS: [&str; 5] = ["car", "lm", "gt", "bike", "gp"];
+const SETS: [&str; 5] = ["all", "car", "lm", "gt", "bikes"]; // which vehicles a group allows
 const WORDS: [&str; 16] = ["duomo", "adige", "povo", "fersina", "bondone", "paganella", "stivo", "calisio", "marzola", "vigolana", "ledro", "torbole", "arco", "beseno", "polsa", "brione"];
 const AWAY: Duration = Duration::from_secs(45); // a seat is kept that long: a page that loads another road comes back
 const LATE: Duration = Duration::from_secs(120); // after the first one has finished

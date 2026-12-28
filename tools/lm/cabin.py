@@ -1,8 +1,8 @@
-"""Inside of the Le Mans car: tub, dash, steering wheel, gear lever, driver, seat, belts, roll cage, doors and what stands on the passenger's side.
+"""Inside of the endurance car: tub, dash, steering wheel, gear lever, driver, seat, belts, roll cage, doors and what stands on the passenger's side.
 Every function returns [(group, mesh, bone[, attributes]), ...]; groups = materials of js/car/cabin.js: trim, carbon, cloth, helmet. Frame: dims.py. Baked by cabin_bake.py."""
 import os, sys, math
 HERE = os.path.dirname(os.path.abspath(__file__)); CAR = os.path.join(HERE, '../car')
-sys.path[:0] = [CAR]; sys.path.append(HERE) if HERE not in sys.path[1:] else None      # "body" has to be the one of the F1 car here: the helmet and the gloves come from there
+sys.path[:0] = [CAR]; sys.path.append(HERE) if HERE not in sys.path[1:] else None      # "body" has to be the one of the V10 car here: the helmet and the gloves come from there
 import numpy as np
 from numba import njit
 from geo import *
@@ -15,7 +15,7 @@ HEAD = np.array([X0, .656, .125]); SHO = np.array([.176, .634, .118]); L1, L2 = 
 RIM, TUBE, GRIP = .138, .0155, 9 * RAD                                                          # steering wheel: radius, thickness, height of the hands
 PIVOT, KNOB, TILT = np.array([.522, .352, -.345]), .196, -2 * RAD                                # gear lever: its joint, height of the grip above it, how far it leans to the driver
 
-# ------------------------------------------------------------------ colours: the swatches of the F1 car keep their places, the rest is new
+# ------------------------------------------------------------------ colours: the swatches of the V10 car keep their places, the rest is new
 SW = {k: v for k, v in trim.SW.items() if k not in ('gold', 'caliper', 'wood', 'tcam', 'soot', 'radiator', 'kevlar', 'lens')}; SW.update(cage=('#a7abb0', .46, 0), sheet=('#a4a8ad', .40, .92), blackalu=('#202226', .44, .55), extred=('#b4130f', .30, 0), hose=('#23262b', .70, 0), hosered=('#b01c18', .32, .8), hoseblue=('#1d4fb0', .32, .8),
     lampred=('#ff2a1c', .25, 0), lampamber=('#ff9a1a', .25, 0), lampgreen=('#28e070', .25, 0), lampblue=('#3a8cff', .25, 0), lampoff=('#3a0c0a', .22, 0), paper=('#ded6b8', .80, 0), wireyellow=('#caa21c', .60, 0))
 NAMES = list(SW); PER, SIZE, CELL = trim.PER, trim.SIZE, trim.CELL; assert len(NAMES) <= 48
@@ -24,7 +24,7 @@ def sw(name): i = NAMES.index(name); return np.array([(i % PER + .5) * CELL / SI
 REG = dict(lcd=(0, 192, 672, 224), glyph=(0, 416, 672, 84), leds=(0, 500, 672, 12), tag=(672, 192, 352, 64), ext=(672, 256, 176, 128), warn=(848, 256, 176, 128), hub=(672, 384, 128, 128), vent=(800, 384, 224, 128), panel=(0, 512, 640, 274), gauge=(640, 512, 384, 128), side=(640, 640, 384, 146), brush=(0, 786, 512, 238), black=(512, 786, 512, 238))
 def region(name, uv):
     x, y, w, h = REG[name]; uv = np.clip(np.asarray(uv, float), 0, 1); return np.stack([(x + 1.5 + uv[:, 0] * (w - 3)) / SIZE, 1 - (y + 1.5 + (1 - uv[:, 1]) * (h - 3)) / SIZE], 1)
-SUIT = dict(helm=('#e8630f', 0), helm2=('#0d6b3c', 0), helmsep=('#f1f1ec', 0), suit=('#c9c8c1', 0), suit1=('#d9580f', 0), suit2=('#0c6b3a', 0), belt=('#a01713', 0), suede=('#1d1e21', 0), glove=('#1a1b1f', 0), pad=('#141518', 0), suitdark=('#131316', 0))
+SUIT = dict(helm=('#0b4a58', 0), helm2=('#e0517a', 0), helmsep=('#f1f1ec', 0), suit=('#c9c8c1', 0), suit1=('#0b4a58', 0), suit2=('#e0517a', 0), belt=('#a01713', 0), suede=('#1d1e21', 0), glove=('#1a1b1f', 0), pad=('#141518', 0), suitdark=('#131316', 0))
 SLOTS = dict(CL.SLOT); SLOTS.update(SUIT); SLOTS.update(rubber=('#2a2b30', 0), mark=('#e2a40c', 0), seat=('#1b1c20', 0), foam=('#101114', 0), glove2=('#d9580f', 0), shoe=('#17181b', 0)); PAL = {k: i for i, k in enumerate(SLOTS)}; PALETTE = [v[0] for v in SLOTS.values()]; METAL = [v[1] for v in SLOTS.values()]
 
 # ------------------------------------------------------------------ the space inside the body: distance to its inner skin, negative inside (shape.py of the body; before it exists a rough one)
@@ -324,10 +324,10 @@ def roof():
     p = edge(np.array([-.02]), .045)[0]; P += [dye(box(.050, .016, .030, .004, 1).xf(T4(p - [0, .006, 0])), 'black'), rev(p + [.012, -.013, .0], (0, -1, .3), [(.0075, 0), (.0075, .004), (0, .006)], 10, 'lampoff')]
     return [('trim', join(P), 'root')]
 
-def seal():
+def seal(a0=0):
     """Rubber strip round the upper edge of the windscreen and down the pillars, on the inner skin: hides the joint between frame and skin."""
     if ROUGH: return []
-    a = np.radians(np.linspace(0, 90, 30)); z = np.linspace(-.72, .0, 181); A, Z = np.meshgrid(a, z, indexing='ij'); d = np.stack([np.cos(A), np.sin(A), A * 0], -1).reshape(-1, 3); o = np.stack([Z * 0, Z * 0 + .615, Z], -1).reshape(-1, 3); lo, hi = np.zeros(len(d)), np.full(len(d), .8)
+    a = np.radians(np.linspace(a0, 90, 30)); z = np.linspace(-.72, .0, 181); A, Z = np.meshgrid(a, z, indexing='ij'); d = np.stack([np.cos(A), np.sin(A), A * 0], -1).reshape(-1, 3); o = np.stack([Z * 0, Z * 0 + .615, Z], -1).reshape(-1, 3); lo, hi = np.zeros(len(d)), np.full(len(d), .8)
     for _ in range(20): m = (lo + hi) / 2; i = inside_(o + d * m[:, None]) < -.0035; lo = np.where(i, m, lo); hi = np.where(i, hi, m)
     P = (o + d * lo[:, None]).reshape(*A.shape, 3); F = SH.view(P.reshape(-1, 3)).reshape(A.shape); G = []
     for q in (-.004, -.016, -.030):

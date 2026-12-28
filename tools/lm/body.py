@@ -1,4 +1,4 @@
-"""Bodywork of the Le Mans car "Adamello R4": the skin of shape.py with its openings, colour zones, panel gaps and pictures, the linings behind the openings, floor, wing, glass.
+"""Bodywork of the endurance car "Adamello R4": the skin of shape.py with its openings, colour zones, panel gaps and pictures, the linings behind the openings, floor, wing, glass.
 Everything is made for the right half and mirrored in bake.py. Uses the kernel of tools/car."""
 import os, sys, math
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [p for p in (HERE, os.path.join(HERE, '../car')) if p not in sys.path]
@@ -82,63 +82,28 @@ POCKETS = [('mouth', O_MOUTH, (-.012, .06, -2.30), (.46, .22, -2.12), .150, 'rad
     ('eye', O_EYE, (.28, .82, .17), (.37, .91, .25), .030, 'mesh'), ('slit', O_SLIT, (.56, .48, 1.77), (.84, .55, 1.86), .045, 'hole'), ('port', O_PORT, (.92, .47, .24), (1.0, .56, .30), .020, 'interior')] + [('louv', f, (.60, .60, -1.262 + .036 * (k % 8)), (.88, .76, -1.230 + .036 * (k % 8)), .0145, 'hole') for k, f in enumerate(LOUV)]
 def windows(P): return mx(SH.screen(P), SH.side_window(P))
 
-# ------------------------------------------------------------------ colours: orange and green fields with white dashed lines between them, grey engine cover
-SLOT = dict(orange=('#f26000', 0), green=('#007a30', 0), white=('#f6f7f4', 0), helmsep=('#f6f7f4', 0), black=('#050506', 0), satin=('#101113', 1), inner=('#0b0b0c', 1), silver=('#b9bdc2', .8), cover=('#8f9a9f', 0), field=('#121315', 0), film=('#f26000', .5), film2=('#101113', .5))
+# ------------------------------------------------------------------ colours: a skyline round the whole car, petrol below it, ice white above, a thin rose line between them (the Adamello glacier at dusk)
+SLOT = dict(petrol=('#0b4a58', 0), snow=('#e9eeee', 0), rose=('#e0517a', 0), helmsep=('#f6f7f4', 0), black=('#050506', 0), satin=('#101113', 1), inner=('#0b0b0c', 1), silver=('#b9bdc2', .8), film=('#0b4a58', .5), film2=('#101113', .5))
 CL.PAL = {k: i for i, k in enumerate(SLOT)}; CL.PART = dict(skin=0, wing=1, plate=2, fin=3, mirror=4)
-C0 = (-.290, .518)                                             # where the two lines cross on the door (z, y)
-L1 = np.r_[above((.163, -2.222), (.330, -2.025), (.500, -1.845), (.668, -1.645), (.765, -1.535), (.845, -1.430), (.900, -1.335)), beside((-1.268, .655), (-1.225, .590))]
-L2 = above((.040, -1.622), (.128, -1.530), (.190, -1.455), (.255, -1.385), (.325, -1.315), (.400, -1.235), (.480, -1.145), (.565, -1.055), (.655, -.920), (.735, -.775), (.810, -.630), (.875, -.525), (.912, -.482)); L2 = np.r_[L2, beside((-.455, .638), (-.395, .607), (-.345, .572), C0)]
-L3 = above((.605, -1.002), (.674, -1.056), (.752, -1.125), (.839, -1.202), (.905, -1.262))
-XF, XB = beside(C0, (-.445, .383), (-.530, .312), (-.605, .245), (-.700, .157), (-.780, .080)), beside(C0, (-.170, .425), (-.085, .368), (.000, .312), (.100, .240), (.215, .158), (.320, .080))
-J0 = np.r_[beside(C0, (-.205, .572), (-.150, .605), (-.100, .637), (-.048, .670)), above((.900, -.022), (.826, .050), (.739, .150), (.634, .262), (.545, .368))]
-JC = above((.545, .368), (.440, .521), (.300, .782), (.180, .955), (.065, 1.125), (0, 1.180))
-J2 = np.r_[above((.545, .368), (.600, .425), (.660, .500), (.740, .580), (.800, .637), (.860, .700), (.915, .790)), beside((.845, .752), (.930, .728), (1.020, .690), (1.100, .650))]
-TR = above((0, 1.180), (.180, 1.418), (.360, 1.650), (.470, 1.788))
-GC = np.array([(-.40, -.842), (-.15, -.812), (-.03, -.782), (.040, -.710), (.100, -.625), (.160, -.555), (.240, -.470), (.282, -.395), (.318, -.255), (.368, -.190)])          # solid white line between the green pillar and the grey cover
-_poly = lambda *p: (lambda O: lambda P: _psd(O, chart(P)))(np.ascontiguousarray(np.concatenate([np.atleast_2d(np.asarray(q, float)) for q in p])))
-G_NOSE = _poly((-2.7, L1[0, 1] - .012), (-2.240, L1[0, 1] - .012), L1, (-1.225, 3.), (-2.7, 3.))
-G_DOOR = _poly(L2[np.argmin(np.abs(L2[:, 0] + .862)):], J0[1:], GC[::-1], (-.500, -.90), (-.700, -.30), (-.842, -.085))
-G_SILL = _poly(XF[::-1], XB[1:], (.36, 3.), (-.82, 3.))
-G_TAIL = _poly(TR, (3., TR[-1, 1]), (3., -3.), (TR[0, 0], -3.))
-GREY = _poly(GC, JC[1:], (1.18, -3.), (-.40, -3.))
-FIELD = _poly((-1.612, -3.), (-1.612, L2[0, 1] + .032), L2[(L2[:, 0] > -1.585) & (L2[:, 0] < -.862)], (-.842, -.085), (-.60, -.30), (-.60, -3.))
-_box = lambda P: np.where(Z(P) > 1.775 - .02 * (X(P) > .75), .505 + (.585 - Y(P)) * .925 - X(P), -1.)                  # on the boxes of the tail the line goes on downwards
-class Dash:
-    """White dashes along a line: 83 mm long every 106 mm, 20 mm wide."""
-    def __init__(s, c, a=0., b=0., shift=0., solid=False, w=.0100): s.s = Seam(c); s.a, s.b, s.w, s.solid = a, s.s.len - b, w, solid; n = max(round((s.b - s.a - .083) / .106), 1); s.p = (s.b - s.a) / (n + .78); s.h = shift
-    def strip(s, P): d, w = s.s.near(P, .05); return mn(s.w - np.abs(d), (w - s.a), (s.b - w))
-    def gap(s, P): w = s.s.near(P, .05)[1] - s.a + s.h * s.p; return .39 * s.p - np.abs(np.mod(w, s.p) - .39 * s.p)
-DASH = [Dash(L1, .004), Dash(L2, .05), Dash(L3, .02, .02), Dash(XF, .055, .006), Dash(XB, .055, .006), Dash(J0, .045, .02), Dash(JC, .02, .015), Dash(J2, .03, .012), Dash(TR, .03, .004), Dash(GC, 0, .008, solid=True, w=.0060)]
+FOOT = np.array([(-2.30, .190), (-1.90, .265), (-1.62, .400), (-1.40, .440), (-.80, .440), (.30, .430), (1.10, .500), (1.86, .560)])          # mean height of the skyline along the car (z, y)
+PEAKS = np.array([(-2.30, .000), (-2.02, .065), (-1.86, .010), (-1.66, .105), (-1.55, .060), (-1.42, .120), (-1.12, -.030), (-.86, .075), (-.76, .040), (-.52, .165), (-.36, .085), (-.24, .120), (.02, -.035), (.22, .050), (.34, .015), (.62, .135), (.74, .080), (.88, .110), (1.14, -.030), (1.34, .070), (1.46, .035), (1.68, .125), (1.92, .000), (2.12, .070), (2.36, -.020), (2.75, .060)])          # summits and saddles above it; the nose and the tail continue the row of the side towards the middle
+def ridge(P): x, z = np.abs(X(P)), Z(P); return mx(Y(P) - np.interp(z, *FOOT.T) - np.interp(z + .9 * (.95 - x), *PEAKS.T), np.minimum.reduce([.74 - x, z + 1.80, 1.70 - z]))          # bonnet and deck stay white, also in their hollows
 INLET = lambda P: _outer(P) - X(P)          # depth below the outer skin in the side inlets
 def dark(P):
     """Parts of the skin that lie in the black: far inside the inlets, the bay at the tail, the front wall of the outlet on the deck, the steep end of the small sunk inlet."""
     c = SH.CUTS.pts(np.ascontiguousarray(P), TAB); d = -SH.WHOLE.pts(np.ascontiguousarray(P), TAB); q = np.abs(P) * (1, 0, 0) + P * (0, 1, 1); on = np.abs(c) < .004
     a = np.where(Y(P) > .343, INLET(P) - .175, INLET(P) - .112); b = np.where((Z(P) > 1.29) & (X(P) < .522) & (Y(P) < .575) & (Z(P) < 1.90), mn(.5135 - X(P), .5675 - Y(P), np.maximum(d - .004, .010 - np.abs(X(P) - .512) + 0 * d)), -1.)
     f = np.where(on & (Y(P) > .6) & (X(P) > .5), mn(d - .004, .010 - np.abs(Z(P) - .56 - .27 * (X(P) - .58)) * .965), -1.); g = np.where(on & (Y(P) > .6) & (X(P) < .2), mn(d - .004, .008 - np.abs(Z(P) - 1.478)), -1.); return mx(a, b, f, g)
-FIELDS = [(_yes(G_NOSE, lambda P: Z(P) < -1.1), 'green'), (_yes(G_DOOR, lambda P: (Z(P) > -1.0) & (Z(P) < .5)), 'green'), (_yes(G_SILL, lambda P: np.abs(Z(P)) < 1.0), 'green'), (_yes(G_TAIL, lambda P: (Z(P) > 1.1) & (Z(P) < 1.79) & (Y(P) > .57)), 'green'), (_box, 'green'),
-    (_yes(FIELD, lambda P: (Z(P) < -.55) & (Z(P) > -1.70)), 'field'), (_yes(GREY, lambda P: (Z(P) > -.45) & (Z(P) < 1.25) & (Y(P) > .70)), 'cover')]
+FIELDS = [(lambda P: ridge(P) + .026, 'rose'), (ridge, 'snow')]
 def z_skin(m):
     z = CL.zone
     for f, n in FIELDS: m = z(m, f, n, 0)
-    for k in DASH: m = dashes(m, k)
-    m = dashes(m, BOXDASH); m = z(m, SH.BAND, 'satin', 0); m = z(m, SH.VIEW, 'film2', 0); m = z(m, SH.STRIP, 'film', 0); m = z(m, SH.SIDE, 'satin', 0); m = z(m, dark, 'satin', 0)
+    m = z(m, SH.BAND, 'satin', 0); m = z(m, SH.VIEW, 'film2', 0); m = z(m, SH.STRIP, 'film', 0); m = z(m, SH.SIDE, 'satin', 0); m = z(m, dark, 'satin', 0)
     return z(m, lambda P: O_LAMP(P) + .009, 'satin', 0)
-class _Box:
-    """The dashes on the boxes of the tail, along the line of _box."""
-    solid = False
-    def strip(s, P): return np.where(Z(P) > 1.74, .0100 - np.abs(_box(P)) * .734, -1.)
-    def gap(s, P): w = (.585 - Y(P)) / .734 + .006; p = .1075; return .39 * p - np.abs(np.mod(w, p) - .39 * p)
-BOXDASH = _Box()
-def dashes(m, k):
-    """Cut a strip along the line, then its ends, so that every dash has straight edges and sharp corners."""
-    m, p = cut(m, k.strip, 2e-4)
-    if not k.solid: m.fa['_d'] = p.astype(np.int64); m, q = cut(m, lambda P: k.gap(P) * np.clip(1 + k.strip(P) / 4e-4, 0, 1), 1e-4); p = (m.fa.pop('_d') > 0) & q
-    m.fa['col'][p] = CL.PAL['white']; return m
 def look(P):
     """Colour slot at points of the skin (-1: an opening), without a mesh: for the comparison with photos."""
-    c = np.full(len(P), CL.PAL['orange']); W = lambda f, n: c.__setitem__(f(P) > 0, CL.PAL[n])
+    c = np.full(len(P), CL.PAL['petrol']); W = lambda f, n: c.__setitem__(f(P) > 0, CL.PAL[n])
     for f, n in FIELDS: W(f, n)
-    for k in DASH + [BOXDASH]: q = k.strip(P) > 0; q &= k.solid or (k.gap(P) > 0); c[q] = CL.PAL['white']
     W(SH.BAND, 'satin'); W(SH.VIEW, 'film2'); W(SH.STRIP, 'film'); W(SH.SIDE, 'satin'); W(dark, 'satin'); W(lambda P: O_LAMP(P) + .009, 'satin')
     for f in [O_FW, O_RW, O_LOW, windows] + [q[1] for q in POCKETS]: c[f(P) > 0] = -1
     for f, mask, _ in LINES: c[(np.abs(f(P)) < .0022) & (mask(P) > 0) & (c >= 0)] = CL.PAL['black']
@@ -192,28 +157,26 @@ _covr = above((0, .226), (.17, .222), (.262, .202)); _sill = beside((-.984, .344
 LINES = [(*_seam(_door, .004), .15), (*_seam(_dtop, .006), 0), (*_seam(_rear), .11), (*_seam(_covr), .12), (*_seam(_sill, .002, .002), 0)]
 LINES = [(f, (lambda k: lambda P: mn(k(P), _open(P)))(k), g) for f, k, g in LINES]
 def pictures(m):
-    """Words, numbers and stickers on the finished car (both halves). Places as on the real car, all names invented."""
+    """Words, numbers and stickers on the finished car (both halves). All names invented, words and places our own."""
     m.at['uv'] = np.tile([.9999, .0001], (len(m.v), 1)); d = lambda *a, part='skin', **k: CL.decal(m, *a, part=part, **k); s = lambda *a, part='skin', **k: CL.sides(m, *a, part=part, **k); F, B, UP = (-1, 0, 0), (1, 0, 0), (0, .47, .88)
     def one(n, k, y, z, w, h): return CL.decal(m, n, (.95 * k, y, z), (0, 0, -k), (0, 1, 0), w, .16, face=.2, h=h, part='skin')          # k = 1 right side, -1 left side
-    m = s('big', (.95, .458, -.342), .915, .30, face=.25, h=.212); m = s('panel', (.97, .518, .521), .446, .10, face=.3, h=.344); m = s('small', (.95, .298, -.895), .165, .12, face=.3, h=.057); m = s('oil', (.94, .612, -1.000), .280, .12, face=.3, h=.049)
-    for k, zs, zc in ((-1, -.535, .185), (1, .020, -.550)): m = one('speck', k, .258, zs, .160, .080); m = one('orso', k, .158, zs, .160, .080); m = one('white', k, .264, zc, .350, .080); m = one('ada', k, .176, zc, .330, .055)
-    m = d('big', (0, .428, -1.872), F, UP, .880, .12, face=.3, h=.182); m = d('ada', (0, .300, -2.052), F, UP, .560, .10, face=.3, h=.094); m = d('r4', (0, .236, -2.170), F, UP, .300, .10, face=.3, h=.034)
-    for k in (1, -1): m = d('white', (.700 * k, .590, -1.645), F, (0, .47, .88), .390, .16, face=.3, h=.090); m = d('yell', (.690 * k, .535, -1.752), F, (0, .55, .83), .270, .12, face=.3, h=.050); m = d('laur', (.760 * k, .785, 1.350), B, (0, .10, -.99), .400, .12, face=.3, h=.220)
-    m = d('fend', (-.640, .650, -1.465), (-.94, 0, .34), (.34, .30, .89), .270, .16, face=.3, h=.300); m = d('sign', (0, .560, -1.440), F, (0, .30, .95), .400, .12, face=.3, h=.300); m = d('ada', (0, .940, -.552), F, (0, .42, .91), .380, .10, face=.3, h=.064)
-    m = s('disc', (.44, .775, .195), .085, .16, face=.2, h=.085); m = s('names', (.32, .845, .455), .250, .20, dir_=(0, .28, -1), up=(-.6, .8, .22), face=.2, h=.100); m = s('chin', (.92, .150, -1.905), .270, .20, dir_=(.36, 0, -.93), face=.2, h=.072)
+    m = s('big', (.97, .275, -.615), .430, .12, face=.25, h=.0575); m = s('panel', (.97, .518, .521), .446, .10, face=.3, h=.344)
+    for k in (1, -1): m = one('speck', k, .180, -.655, .110, .055); m = one('orso', k, .180, -.525, .110, .055)
+    m = d('lago', (0, .428, -1.872), F, UP, .640, .12, face=.3, h=.147); m = d('r4', (0, .236, -2.170), F, UP, .300, .10, face=.3, h=.034); m = d('fend', (-.640, .650, -1.465), (-.94, 0, .34), (.34, .30, .89), .270, .16, face=.3, h=.300); m = d('ada', (0, .940, -.552), F, (0, .42, .91), .380, .10, face=.3, h=.064)
+    m = s('disc', (.44, .775, .195), .085, .16, face=.2, h=.085); m = s('names', (.32, .845, .455), .250, .20, dir_=(0, .28, -1), up=(-.6, .8, .22), face=.2, h=.100); m = s('oil', (.94, .612, -1.000), .240, .12, face=.3, h=.042)
     for k in (1, -1): m = d('r4', (.720 * k, .405, 1.81), B, (0, 1, 0), .270, .08, face=.3, h=.031)
     m = d('gp', (0, .815, 2.195), B, (0, .06, -1.), 1.800, .12, face=.4, h=.410, part='wing'); return s('ada', (.985, .742, 2.250), .260, .06, face=.4, h=.044, part='plate')
-CL.ATLAS = dict(big=[4, 4, 1500, 330], panel=[1512, 4, 532, 410], gp=[4, 342, 1500, 340], names=[1512, 422, 532, 212], white=[4, 690, 800, 184], ada=[812, 690, 692, 116], yell=[812, 814, 560, 104], fend=[1512, 642, 360, 400], disc=[1880, 642, 160, 160], sign=[4, 882, 480, 360], laur=[492, 926, 600, 330], chin=[1100, 926, 400, 106], r4=[1100, 1040, 400, 46], speck=[1100, 1094, 300, 150], orso=[1408, 1094, 300, 150], small=[1716, 1094, 330, 114], oil=[4, 1264, 600, 106])
+CL.ATLAS = dict(big=[4, 4, 1500, 200], panel=[1512, 4, 532, 410], gp=[4, 342, 1500, 340], names=[1512, 422, 532, 212], lago=[4, 690, 800, 184], ada=[812, 690, 692, 116], fend=[1512, 642, 360, 400], disc=[1880, 642, 160, 160], r4=[1100, 1040, 400, 46], speck=[1100, 1094, 300, 150], orso=[1408, 1094, 300, 150], oil=[4, 1264, 600, 106])
 
 BOX = ((-.012, .06, -2.28), (1.03, 1.03, 1.86))
 O_EXH = _yes(shape2((.243, .0800, .004), (.968, .0800, .004), (.968, .3340, .004), (.243, .3340, .004)), lambda P: X(P) > .85)          # right: bare metal with the exhaust; left: outlet for warm air
 O_WARM = _yes(shape2((.668, .0860, .004), (.905, .0860, .004), (.905, .3260, .004), (.668, .3260, .004)), lambda P: X(P) > .85)
 def one_side(m, right): f = O_EXH if right else O_WARM; m, p = cut(m, f, 2e-4); return m.pick(~p)
 def skin(fast=False):
-    """The painted skin (right half) with an edge of 12 mm along every opening."""
-    h = .0115 if fast else .0072; m = CL.start(dense(SH.BODY, *BOX, h, drop=[O_LOW, O_FW, O_RW, O_HUB, windows] + [q[1] for q in POCKETS]), 'orange'); m = z_skin(m)
+    """The painted skin (right half) with an edge of 12 mm along every opening. More detail below 110 mm: the lower edge of the sills lies 1 mm from the floor board."""
+    h = .0115 if fast else .0072; m = CL.start(dense(SH.BODY, *BOX, h, drop=[O_LOW, O_FW, O_RW, O_HUB, windows] + [q[1] for q in POCKETS]), 'petrol'); m = z_skin(m)
     for i, (f, k, *_) in enumerate(LINES): m = CL.panel(m, i, f, k)
-    m = CL.finish(m, LINES, 5.5e-4, .20, (SH.BODY, TAB), True, np.ones(len(m.f)), bw=8.); e = roll(m, lip_radius); return join([m, e]), CL.fasteners(m, LINES)
+    m = CL.finish(m, LINES, 5.5e-4, .20, (SH.BODY, TAB), True, np.where(m.v[m.f][:, :, 1].mean(1) < .11, 6., 1.), bw=8.); e = roll(m, lip_radius); return join([m, e]), CL.fasteners(m, LINES)
 def glass(fast=False):
     """Windscreen, side windows and lamp covers, just the outer face, 1 mm inside the paint."""
     h = .016 if fast else .011; G = dense(SH.BODY, (-.012, .60, -1.26), (.60, 1.03, .10), h); out = {}

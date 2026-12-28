@@ -1,4 +1,4 @@
-// Naturally aspirated racing engines (engines.js: the V10, the four of the 600, the two-stroke V4 of the 500, the four rotors of the Le Mans car), simulated instead of sampled. Pure DSP: no browser API, no allocation while running.
+// Naturally aspirated racing engines (engines.js: the V10, the four of the 600, the two-stroke V4 of the 500, the four rotors of the endurance car), simulated instead of sampled. Pure DSP: no browser API, no allocation while running.
 // Every cylinder is a small gas model (blow-down through a choked valve into a moving wave), every bank is its primary pipes, a collector
 // and a tail pipe (digital waveguides whose wave speed depends on the pressure, so full load forms real shock fronts), plus one trumpet per cylinder under an airbox.
 // Non-linear propagation: a read head follows the arrival time of each wave element (Newton step along the characteristic). Crests overtake troughs; the

@@ -1,4 +1,4 @@
-"""Wheels, brakes and uprights of the Le Mans car. Made in the wheel frame: axle = x, outside = +x, origin in the middle of the tyre."""
+"""Wheels, brakes and uprights of the endurance car. Made in the wheel frame: axle = x, outside = +x, origin in the middle of the tyre."""
 import os, sys, math
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [p for p in (HERE, os.path.join(HERE, '../car')) if p not in sys.path]
 import numpy as np

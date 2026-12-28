@@ -1,4 +1,4 @@
-"""Le Mans car "Adamello R4": the sizes that its body (body.py), its cabin (cabin.py) and js/car/lm.js share.
+"""endurance car "Adamello R4": the sizes that its body (body.py), its cabin (cabin.py) and js/car/lm.js share.
 Metres; origin on the ground half way between the axles, x right, y up, -z forward (the frame of all vehicles of the game)."""
 WB = 2.662; ZF, ZR = -WB / 2, WB / 2                         # axles
 TF, TR = 1.500, 1.504; RF, RR = .320, .355; BF, BR = .300, .355   # track, radius and width of the tyres

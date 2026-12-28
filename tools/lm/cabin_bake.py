@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
-"""Bakes the inside of the Le Mans car: python3 tools/lm/cabin_bake.py [--fast]   ->  assets/car/cabin0.bin (parts: cabin.py, shown by js/car/cabin.js)"""
+"""Bakes the inside of the endurance car: python3 tools/lm/cabin_bake.py [--fast]   ->  assets/car/cabin0.bin (parts: cabin.py, shown by js/car/cabin.js). With --gt the one of the GT car: tools/gt/inside.py -> gtcabin0.bin"""
 import sys, os, time, hashlib, pickle, tempfile, inspect
-HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[0:1] = [os.path.join(HERE, '../car')]; sys.path.append(HERE)      # tools/car first: "body" is the one of the F1 car
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[0:1] = [os.path.join(HERE, '../car')]; GT = '--gt' in sys.argv; sys.path += [os.path.join(HERE, '../gt')] * GT + [HERE]      # tools/car first: "body" is the one of the V10 car
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
-import cabin as C, pack
+import pack
+if GT: import inside as C
+else: import cabin as C
 from geo import *
 from wheels import bone
-FAST = '--fast' in sys.argv; OUT = os.path.join(os.environ.get('LM_OUT', os.path.join(HERE, '../../assets/car')), 'cabin0.bin'); CACHE = os.environ.get('LM_CCACHE', os.path.join(tempfile.gettempdir(), 'lm-cabin')); os.makedirs(CACHE, exist_ok=True); T0 = time.time()
+FAST = '--fast' in sys.argv; OUT = os.path.join(os.environ.get('LM_OUT', os.path.join(HERE, '../../assets/car')), 'gtcabin0.bin' if GT else 'cabin0.bin'); CACHE = os.environ.get('LM_CCACHE', os.path.join(tempfile.gettempdir(), 'gt-cabin' if GT else 'lm-cabin')); os.makedirs(CACHE, exist_ok=True); T0 = time.time()
 def say(*a): print('%6.1fs' % (time.time() - T0), *a, flush=True)
 text = lambda p: open(os.path.join(HERE, p)).read()
 SRC = {k: inspect.getsource(f) for k, f in C.PARTS.items()}; head = text('cabin.py')
 for q in SRC.values(): head = head.replace(q, '')
-BASE = head + text('../car/geo.py') + text('dims.py'); SHAPE = text('shape.py') if os.path.exists(os.path.join(HERE, 'shape.py')) else ''
+BASE = head + text('../car/geo.py') + (text('../gt/inside.py') + text('../gt/dims.py') if GT else text('dims.py')); SHAPE = text('../gt/shape.py') if GT else text('shape.py') if os.path.exists(os.path.join(HERE, 'shape.py')) else ''
 def make(k):
     """One part, cached by its own source text (and by the shape of the body, if it depends on it)."""
     h = hashlib.sha1((BASE + SRC[k] + ('' if k in C.FIXED else SHAPE)).encode()).hexdigest()[:16]; p = f'{CACHE}/{k}-{h}.pkl'
@@ -67,7 +69,7 @@ if __name__ == '__main__':
     say('geometry', sum(m.tris for m in M.values()))
     for g, m in M.items(): P, N = posed(m); a = ao(P, N, occ, 48 if FAST else 224); m.at['ao'] = .08 + .92 * np.clip(np.asarray(a).reshape(-1, 1), 0, 1) ** .62      # lifted: light that is thrown about inside the cabin
     say('shadows'); r = lambda v: [round(float(x), 5) for x in np.ravel(v)]
-    H = dict(palette=C.PALETTE, slots=list(C.SLOTS), metal=C.METAL, sheet=dict(size=C.SIZE, per=C.PER, cell=C.CELL, sw=C.SW, reg=C.REG), rig=dict(swc=r(C.SWC), swt=C.D.SWT * C.RAD, rim=C.RIM, grip=C.GRIP, head=r(C.HEAD), sho=r(C.SHO), l=[C.L1, C.L2], pole=r(C.POLE), wrist=r(C.WRIST), pivot=r(C.PIVOT), knob=C.KNOB, tilt=C.TILT, x0=C.X0, lcd=r(C.LCD.T), panel=r(C.PANEL.T), eye=r(C.EYE)))
+    H = dict(**getattr(C, 'HEAD_', {}), palette=C.PALETTE, slots=list(C.SLOTS), metal=C.METAL, sheet=dict(size=C.SIZE, per=C.PER, cell=C.CELL, sw=C.SW, reg=C.REG), rig=dict(swc=r(C.SWC), swt=C.D.SWT * C.RAD, rim=C.RIM, grip=C.GRIP, head=r(C.HEAD), sho=r(C.SHO), l=[C.L1, C.L2], pole=r(C.POLE), wrist=r(C.WRIST), pivot=r(C.PIVOT), knob=C.KNOB, tilt=C.TILT, x0=C.X0, lcd=r(C.LCD.T), panel=r(C.PANEL.T), eye=r(C.EYE)))
     raw, gz = pack.write(OUT + '.tmp', [(g, M[g]) for g in ('trim', 'carbon', 'cloth', 'helmet')], H); os.replace(OUT + '.tmp', OUT)
     for k, v in STAT.items(): print('  %-9s %6d' % (k, sum(v.values())), v)
     say('%d triangles, %d parts, %.0f KB raw, %.0f KB' % (sum(m.tris for m in M.values()), len(M), raw / 1024, gz / 1024), {g: m.tris for g, m in M.items()})

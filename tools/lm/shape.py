@@ -1,4 +1,4 @@
-"""Outer shape of the Le Mans car "Adamello R4" as implicit surfaces: hull with nose, fenders, doors and tail, the glasshouse with the engine cover, the air inlets in the side, plus the outlines of the windows.
+"""Outer shape of the endurance car "Adamello R4" as implicit surfaces: hull with nose, fenders, doors and tail, the glasshouse with the engine cover, the air inlets in the side, plus the outlines of the windows.
 Measured in eight photos of the real car of 1991 that this one follows (cameras and points solved together, about 1 cm). Frame and sizes: dims.py. Curves are tables over z (tools/car/geo.py). cabin_in(P) and WINDOWS are what cabin.py builds against."""
 import os, sys, math
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [p for p in (HERE, os.path.join(HERE, '../car')) if p not in sys.path]

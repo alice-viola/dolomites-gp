@@ -74,7 +74,7 @@ export const ENGINES = {
       menu: { far: .86, lag: .03, inn: .20, inC: 1600, shell: .7 },
     },
   },
-  // ---- the Le Mans car: four rotors of 654 cc with ports in the housing, 690 hp at 9,000 rpm, 608 Nm at 6,500, limiter 9,300, open pipe. One rotor fires every 90 degrees of the shaft: a pure tone at 4 x rpm / 60, 600 Hz at 9,000 rpm; what the rotors differ gives the growl of orders 1 and 2
+  // ---- the endurance car: four rotors of 654 cc with ports in the housing, 690 hp at 9,000 rpm, 608 Nm at 6,500, limiter 9,300, open pipe. One rotor fires every 90 degrees of the shaft: a pure tone at 4 x rpm / 60, 600 Hz at 9,000 rpm; what the rotors differ gives the growl of orders 1 and 2
   rotary: {
     kind: 'rotor', turns: 1, banks: 1, per: 4, fires: [0, 1800, 900, 2700],
     vc: 1 / 9, evo: 1950, evd: 3300, ivo: 100, ivd: 3300, snap: 260,                          // the port opens 75 degrees before the end of the stroke, within 26 degrees, and is hardly ever closed
@@ -98,6 +98,29 @@ export const ENGINES = {
       cockpit: { width: .08, corner: 750, air: .12, top: 3000, form: 1, pres: -2, weight: 7, inn: .34, inC: 1500, refl: .55, body: .42, mech: .2, clat: .25, roar: .2, lf: .30, hf: .05, wet: .25, car: 1.1, out: .12, pat: 1, gain: 1.2, shell: 0 },
       trackside: { corner: 3400, air: .3, top: 14000, pres: 1.5, weight: 2, clat: .05, inn: .12, gain: 1.7, shell: 0 },
       menu: { inn: .12, inC: 1200, shell: 0 },
+    },
+  },
+  // ---- the GT car: 4.0 litre flat six, 102 x 81.5 mm, compression 13.3, 530 hp at 8,500 rpm, 474 Nm at 6,250, limiter 9,250. Seven-bearing crank, one cylinder every 120 degrees (1 6 2 4 3 5): each side of three fires evenly by itself every 240 degrees and sings orders 1.5, 3, 4.5, 6; both together give the howl of order 3, 450 Hz at 9,000 rpm, and what is left of 1.5 and 4.5 is the rasp in it
+  flat6: {
+    banks: 2, per: 3, fires: [0, 2400, 4800, 3600, 6000, 1200],
+    crank: 40.75, rod: 130, vc: 1 / 12.3, evo: 1130, evd: 2880, ivo: 2060, ivd: 2900,
+    swept: 6.66e-4, port: 1.72e-3, throat: 1.96e-3, runner: .31,
+    spread: [.065, -.05, .02, -.06, .045, -.025], skew: [8, -9, 5, -7, 10, -5], reach: [.010, -.016, .013, -.012, .018, -.009],
+    seat: [0, 1, 2, 0, 1, 2], seats: 3, side: [1, 1, 1, -1, -1, -1],
+    box: [[125, 2, .5], [236, 3, .35], [455, 2.8, .8], [350, 3.5, -.5], [820, 3, -.6], [640, 3, .6], [1240, 3, .5], [1010, 3, -.7], [1720, 3, -.4], [2650, 2.5, .3], [2150, 2.5, .5]],
+    k: { vary: 1, noise: .6, hiss: .7, steep: 1.05, look: 1.6e-4, smear: 3400, back: .36, echo: .8, blow: 7.5, valve: .5, prim: .62, tail: .92, rt: 2.4, spread: 2, uneven: 1.5, low: .6, scatter: .8, flutter: .08, drift: .004, turb: .09, wide: .35, pop: 1.1, whine: 1.5, rattle: .7, rock: .25 },
+    miss: .24, ease: .15, ve: [2200, 7200], up: [3600, 7800], bite: 1.4,
+    shake: [9250, .1, .1], teeth: [46, 92, 30, 17], mesh: [11.6, 11.6, 14.1, 16.9, 19.6, 22.6, 25.3], roll: 2.23,
+    idle: 1500, over: 3200, low: [3000, 1900], rest: [.17, .05], torque: 474, cuts: 6, dim: .3, hard: .06, crack: 4500, gap: .06, bangs: .7,
+    scale: 19250 / 9250, form: [980, 1.2, 1500], pres: [2900, 1], deep: 2, firm: 2, open: .8, lag: .03, blip: .85, quick: 1, slip: .015, sway: [.18, .2], thin: .1, mute: 1,
+    tin: [[1600, 7, 1], [2450, 9, 1], [3500, 9, .9], [4900, 8, .7]], cab: [[66, 2.5, 1], [112, 3, 1], [184, 3, .9], [335, 3.5, .5]],
+    level: [[0, -40], [900, -31], [1500, -27.5], [2600, -24.2], [4000, -19.2], [5500, -16], [7000, -13.4], [8000, -12], [9000, -10.8], [9500, -10.5]],
+    views: {
+      chase: { far: .66, lag: .04, width: .18, corner: 2800, air: .5, top: 14000, form: 3, pres: 3, weight: 3, clat: .06, inn: .21, inC: 3200, refl: .32, body: .08, shell: .1 },
+      tcam: { far: .60, lag: .03, width: .18, corner: 2800, air: .6, top: 14500, form: 3, pres: 3, weight: 2, clat: .08, inn: .26, inC: 4800, refl: .36, body: .13, mech: .16, lf: .45, hf: .40, shell: .1 },
+      cockpit: { far: .62, lag: .02, width: .08, corner: 900, air: .12, top: 3400, form: 2, pres: -1, weight: 5, inn: .25, inC: 1700, refl: .50, body: .40, mech: .34, clat: .22, roar: .2, lf: .30, hf: .05, wet: .25, car: 1.1, out: .12, pat: 1, gain: 1, shell: 0 },
+      trackside: { far: .74, lag: .03, corner: 3200, air: .7, top: 14500, form: 2, pres: 3, weight: 1, clat: .05, inn: .14, gain: 1.7, shell: .1 },
+      menu: { far: .80, lag: .03, inn: .16, inC: 1300, shell: .1 },
     },
   },
 };

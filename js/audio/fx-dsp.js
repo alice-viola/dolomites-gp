@@ -61,7 +61,8 @@ export class Road {
 
 export class Wind {
   constructor(sr) { this.sr = sr; this.rng = new Rng(5); this.z = f64(12); this.a = 0; this.b = 0; this.k = .01; this.kh = .1; this.p = buf(); this.q = buf(); this.c = buf(); }
-  set(v, low, high) { const V = v / 85; this.a = low * V * V * .9; this.b = high * V ** 2.6 * .22; this.k = pole(55 + 1.5 * v, this.sr); this.kh = pole(1200 + 28 * v, this.sr); }
+  /** near: 1 = the listener drives along. Then one hears the wind from 30 km/h on; from 220 only the speed counts. */
+  set(v, low, high, near = 0) { const V = v / 85, s = (a, b) => { const x = Math.min(1, Math.max(0, (v - a) / (b - a))); return x * x * (3 - 2 * x); }, up = near * s(4, 9) * (1 - s(14, 62)); this.a = low * (V * V + .21 * up) * .9; this.b = high * (V ** 2.6 + .17 * up) * .22; this.k = pole(55 + 1.5 * v, this.sr); this.kh = pole(1200 + 28 * v, this.sr); }
   run(L, R, n) {
     if (this.a + this.b < 1e-4) return; const { z, rng, a, b, k, kh, sr, p, q, c } = this, kg = pole(5, sr), k2 = pole(700, sr); rng.fill(p, n); rng.fill(q, n); rng.fill(c, n);
     for (let i = 0; i < n; i++) {

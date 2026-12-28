@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bakes the body of the Le Mans car: python3 tools/lm/bake.py [--fast]   ->  assets/car/lm0.bin (hero), lm1.bin (ghost). The cabin has its own baker (cabin_bake.py)."""
+"""Bakes the body of the endurance car: python3 tools/lm/bake.py [--fast]   ->  assets/car/lm0.bin (hero), lm1.bin (ghost). The cabin has its own baker (cabin_bake.py)."""
 import os, sys, time, hashlib, pickle, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, os.path.join(HERE, '../car')]; OUT = os.environ.get('LM_OUT', os.path.join(HERE, '../../assets/car'))
 import body as BD, rims as RM, fittings as FT, pack, trim, geo, livery as CL

@@ -9,7 +9,7 @@ export const G = { // global uniforms (same objects in every material)
   uSun: V3(0, 1, 0), uSunCol: V3(), uSH: { value: Array.from({ length: 9 }, () => new THREE.Vector3()) }, uBounce: V3(), uFog0: V3(), uFog1: V3(), uFogB: V3(), uTime: { value: 0 }, uFrame: { value: 0 },
   uShadow: T(), uSM: { value: [new THREE.Matrix4(), new THREE.Matrix4()] }, uSMk: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uLA: T(), uLG: T(), uWallB: V3(), uWallA: V3(), uGndS: V3(), uGndA: V3(), uCubeP: V3(), uLM: V4(), uEnv: T(), uCarEnv: T(), uAO: T(), uPrevVP: M4(), uCarRe: M4(), uRes: V4(), uWind: V3(1, 0, .4), uEnvMips: { value: 6 },
   uWet: V4(), uNight: V4(), tNL: T(), // night: x on, y light in the windows, z neon
-  uBeam: V4(), // headlights of the Le Mans car: x strength (0 = no lamps), y their height, z half the distance between them, w how far in front of the car's middle
+  uBeam: V4(), // headlights of the endurance car: x strength (0 = no lamps), y their height, z half the distance between them, w how far in front of the car's middle
   uOrg: V3(), uCamR: V3(), tBlk: T(), uBlk: V4(), uBlkW: V4(), uCell: V4(), // long road: shaders count from uOrg, a point near the camera, because 18 km from the origin a number has steps of 2 mm. uCamR = camera seen from there
   uVP: M4(), uCarInv: M4(), uCarV: { value: 0 }, uFlow: { value: 0 }, uBL: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, tRC: T(), tRB: T(), tRZ: T(), // weather: x wetness, y rain, z lamps lit, w projection scale. Last frame's picture (sharp, soft) and distances for mirrored images
 };

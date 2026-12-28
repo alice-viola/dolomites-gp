@@ -1,4 +1,4 @@
-"""Everything of the Le Mans car that is not skin, glass or wheel: ducts, lamps, floor, sills, diffuser, tail with gearbox, wing, mirrors, small parts.
+"""Everything of the endurance car that is not skin, glass or wheel: ducts, lamps, floor, sills, diffuser, tail with gearbox, wing, mirrors, small parts.
 parts() -> [(group, mesh, bone, glow slot, both sides)]; right half where both = True. Frame of the car."""
 from body import *
 INT, HOLE = 'interior', 'hole'
@@ -101,8 +101,8 @@ def section(n=13):
 def wing():
     up, lo = section(); s = np.r_[up, lo[::-1][:-1]]; x = np.linspace(-.980, .980, 5); L = []
     for a in (up, np.array([up[-1], lo[-1]]), lo[::-1]): g = loft(np.stack([np.stack([np.full(len(a), q), a[:, 1], a[:, 0]], 1) for q in x]), caps=(False, False)) if False else grid(np.stack([np.stack([np.full(len(a), q), a[:, 1], a[:, 0]], 1) for q in x])); L.append(g)
-    mid = np.array([0, .766, 2.18]); L[0] = L[0] if L[0].n[:, 1].mean() > 0 else L[0].flip(); L[1] = L[1] if L[1].n[:, 2].mean() > 0 else L[1].flip(); L[2] = L[2] if L[2].n[:, 1].mean() < 0 else L[2].flip(); out = [('paint:wing', join(L), 0, 0, False, 'orange')]
-    ep = outline([(1.925, .758, .030), (1.950, .797, .040), (2.065, .842, .10), (2.150, .864, .20), (2.245, .886, .20), (2.420, .894, .035), (2.462, .800, .30), (2.485, .668, .040), (2.450, .633, .040), (2.290, .628, .20), (2.150, .652, .20), (2.067, .664, .20), (1.985, .693, .10), (1.942, .722, .040)], .02, .035); out.append(('paint:plate', plate(ep, .009, lambda Q: np.stack([np.full(len(Q), .9845), Q[:, 1], Q[:, 0]], 1), .2, 3), 0, 0, True, 'orange'))
+    mid = np.array([0, .766, 2.18]); L[0] = L[0] if L[0].n[:, 1].mean() > 0 else L[0].flip(); L[1] = L[1] if L[1].n[:, 2].mean() > 0 else L[1].flip(); L[2] = L[2] if L[2].n[:, 1].mean() < 0 else L[2].flip(); out = [('paint:wing', join(L), 0, 0, False, 'petrol')]
+    ep = outline([(1.925, .758, .030), (1.950, .797, .040), (2.065, .842, .10), (2.150, .864, .20), (2.245, .886, .20), (2.420, .894, .035), (2.462, .800, .30), (2.485, .668, .040), (2.450, .633, .040), (2.290, .628, .20), (2.150, .652, .20), (2.067, .664, .20), (1.985, .693, .10), (1.942, .722, .040)], .02, .035); out.append(('paint:plate', plate(ep, .009, lambda Q: np.stack([np.full(len(Q), .9845), Q[:, 1], Q[:, 0]], 1), .2, 3), 0, 0, True, 'petrol'))
     x = .150; N = dict(a=(1.800, .575), b=(1.905, .742), c=(1.985, .748), d=(2.018, .665), e=(2.005, .540), f=(1.835, .470), g=(2.150, .594), h=(2.178, .667), i=(2.200, .752), j=(1.925, .650)); P = lambda k: (x, N[k][1], N[k][0]); B_ = [('a', 'b'), ('b', 'd'), ('a', 'd'), ('c', 'd'), ('d', 'e'), ('e', 'f'), ('d', 'g'), ('e', 'g'), ('g', 'h'), ('h', 'i'), ('j', 'e')]
     out.append(('trim', bars([(P(a), P(b)) for a, b in B_], .0072), 0, 0, True)); out.append(('trim', dye(slab(.030, .006, .33, T4((x, .741, 2.055), rx=-.02)), 'framesteel'), 0, 0, True)); return out
 # ------------------------------------------------------------------ lower panel in front of the rear wheels: right bare metal with the exhaust, left an outlet
@@ -118,8 +118,8 @@ def side_panels():
     for z, n in ((.2425, 1), (.9165, -1)): c = [(.838, .078, z), (.962, .078, z), (.962, .336, z), (.838, .336, z)]; m = quad(*c); m = m if m.n[0, 2] * n > 0 else quad(*c[::-1]); out.append(('trim', dye(m, 'soot'), 0, 0, False))
     d = np.array([.94, -.02, .34]); d /= np.linalg.norm(d); c = np.array([.936, .203, .782]); M = frame(c, x=d, y=(0, 1, 0)); r = .046; out.append(('trim', dye(lathe([(r, -.110), (r, -.004), (r - .001, .002), (r - .005, .002), (r - .006, -.004), (r - .006, -.100)], 22).xf(M), 'heat'), 0, 0, False)); out.append(('trim', dye(lathe([(r - .006, -.085), (0, -.086)], 18).xf(M), 'soot'), 0, 0, False))
     # left: the skin steps in behind a sharp edge and comes out again
-    z = np.r_[np.linspace(.668, .905, 9)]; k = (z - .668) / .237; dep = .100 * (1 - k ** 1.25); y = np.linspace(.086, .326, 3); g = grid(np.array([[(face(b, q) - e, b, q) for b in y] for q, e in zip(z, dep)])); L = [(g if g.n[:, 0].mean() > 0 else g.flip(), 'orange')]; q = [(face(.086, .668), .086, .668), (face(.086, .668) - .100, .086, .668), (face(.326, .668) - .100, .326, .668), (face(.326, .668), .326, .668)]; m = quad(*q); L.append((m if m.n[0, 2] > 0 else quad(*q[::-1]), 'satin'))
-    for b, n in ((.086, 1), (.326, -1)): e = np.array([[(face(b, q), b, q), (face(b, q) - e_, b, q)] for q, e_ in zip(z, dep)]); m = grid(e); L.append((m if m.n[:, 1].mean() * n > 0 else m.flip(), 'orange'))
+    z = np.r_[np.linspace(.668, .905, 9)]; k = (z - .668) / .237; dep = .100 * (1 - k ** 1.25); y = np.linspace(.086, .326, 3); g = grid(np.array([[(face(b, q) - e, b, q) for b in y] for q, e in zip(z, dep)])); L = [(g if g.n[:, 0].mean() > 0 else g.flip(), 'petrol')]; q = [(face(.086, .668), .086, .668), (face(.086, .668) - .100, .086, .668), (face(.326, .668) - .100, .326, .668), (face(.326, .668), .326, .668)]; m = quad(*q); L.append((m if m.n[0, 2] > 0 else quad(*q[::-1]), 'satin'))
+    for b, n in ((.086, 1), (.326, -1)): e = np.array([[(face(b, q), b, q), (face(b, q) - e_, b, q)] for q, e_ in zip(z, dep)]); m = grid(e); L.append((m if m.n[:, 1].mean() * n > 0 else m.flip(), 'petrol'))
     for m, c_ in L: out.append(('paint:skin', m.mirror(), 0, 0, False, c_))
     return out
 # ------------------------------------------------------------------ mirrors, snorkels, small parts
@@ -130,11 +130,11 @@ def small():
     xm, yb, zb = .776, .838, -1.2195; c = np.array([xm, .876, zb]); T_ = c - np.array(D.EYE); T_ /= np.linalg.norm(T_); n = np.array([0, 0, 1.]) - T_; n /= np.linalg.norm(n)
     back = lambda P, z, w=1.: np.c_[P, z - .044 * w * (xm + .086 - P[:, 0]) / .172]          # the open end is cut at an angle, towards the driver
     S_ = [back(oval(xm, (yt + yb) / 2, a, (yt - yb) / 2, e), z, w) for z, a, yt, e, w in ((-1.3390, .008, .851, 2., 0), (-1.3365, .021, .862, 2., 0), (-1.3300, .036, .874, 2.1, 0), (-1.3180, .052, .888, 2.2, 0), (-1.3000, .066, .901, 2.4, .12), (-1.2750, .077, .910, 2.6, .40), (-1.2450, .084, .9135, 2.7, .75), (zb, .086, .914, 2.7, 1.))]
-    m = loft(np.array(S_), caps=(True, False)); out.append(('paint:mirror', m if ((m.v - c) * m.n).sum(1).mean() > 0 else m.flip(), 0, 0, True, 'orange'))
+    m = loft(np.array(S_), caps=(True, False)); out.append(('paint:mirror', m if ((m.v - c) * m.n).sum(1).mean() > 0 else m.flip(), 0, 0, True, 'petrol'))
     def disc(P, z, nm, col): k = len(P); g = Mesh(back(np.r_[P, [[xm, .876]]], z), [[i, (i + 1) % k, k] for i in range(k)], np.tile(nm, (k + 1, 1))); f = np.cross(g.v[1] - g.v[0], g.v[k] - g.v[0]); return dye(g if f[2] > 0 else Mesh(g.v, g.f[:, ::-1], g.n), col)
     out += [('trim', disc(S_[-1][:, :2], zb + .0002, [0, 0, 1.], 'satin'), 0, 0, True), ('trim', disc(oval(xm, .876, .0815, .0335, 2.7), zb + .0016, n, 'mirror'), 0, 0, True)]
     S_ = [np.stack([xm + q[:, 0], np.full(14, y), zc + q[:, 1]], 1) for y, a, b, zc in ((.660, .034, .050, -1.361), (.692, .029, .0440, -1.3550), (.704, .0245, .0400, -1.3510), (.718, .0195, .0335, -1.3435), (.734, .0165, .0280, -1.3370), (.752, .0150, .0220, -1.3300), (.774, .0142, .0185, -1.3250), (.806, .0142, .0180, -1.3215), (.828, .0155, .0185, -1.3205), (.842, .0200, .0200, -1.3180)) for q in [ell(a, b, 14)]]
-    m = loft(np.array(S_), caps=(False, False)); ax_ = np.array([xm, 0, -1.33]); out.append(('paint:mirror', m if (((m.v - ax_) * (1, 0, 1)) * m.n).sum(1).mean() > 0 else m.flip(), 0, 0, True, 'orange'))
+    m = loft(np.array(S_), caps=(False, False)); ax_ = np.array([xm, 0, -1.33]); out.append(('paint:mirror', m if (((m.v - ax_) * (1, 0, 1)) * m.n).sum(1).mean() > 0 else m.flip(), 0, 0, True, 'petrol'))
     # snorkels beside the engine cover, open to the front
     S_ = []; t = np.linspace(0, math.pi, 11)
     for z, w, h in ((.918, .051, .082), (.930, .054, .092), (.965, .056, .096), (1.010, .054, .086), (1.055, .047, .064), (1.090, .036, .037), (1.116, .018, .008)): xc = .478 - .20 * (z - .918); S_.append(np.array([(xc + w * math.cos(a) * (1 - .10 * math.sin(a)), top_y(xc + w * math.cos(a), z) - .006 + (h + .006) * math.sin(a) ** .62, z) for a in t]))

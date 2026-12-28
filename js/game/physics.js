@@ -1,4 +1,4 @@
-// Racing cars: planar chassis + heave/pitch/roll on four springs, combined-slip tyres, downforce, gearbox, aids. Everything that belongs to one type of car is data: CAR below is the V10 Formula 1 car, js/game/lemans.js the Le Mans car. No three.js here: runs in Node for tests.
+// Racing cars: planar chassis + heave/pitch/roll on four springs, combined-slip tyres, downforce, gearbox, aids. Everything that belongs to one type of car is data: CAR below is the V10 single-seater, js/game/lemans.js the endurance car. No three.js here: runs in Node for tests.
 import { exact as Math } from './exact.js'; import { widened } from './line.js'; import { calm, press, BITE } from './wall.js';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, sgn = v => v < 0 ? -1 : 1;
 export const CAR = { m: 640, Iz: 820, Ip: 700, Ir: 160, g: 9.81, a: 1.66, b: 1.36, span: 3.02, tf: .735, tr: .715, hcg: .30, Rf: .33, Rr: .33, rho: 1.2, ClA: 3.7, CdA: 1.25, aeroF: .435, k: [165e3, 185e3], c: [5200, 5600], bump: .034, mu: 1.66, muT: 1.9, load0: 2600, sens: .055,

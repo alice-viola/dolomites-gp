@@ -200,6 +200,10 @@ Two scripts to leave alone:
 - `build_track.py`: the lap's centre line is frozen in `data/centerline.npz`.
 - `tools/people/build.py` without figure names: it would replace the checked spectators in `assets/people.bin` with unchecked ones. Their source is in `data/people`.
 
+## Licence
+
+The code of the game is available under the [MIT licence](LICENSE). The files in `assets` that are made from map data, photos and ground heights keep the licences listed under Credits.
+
 ## Credits
 
 - Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The map-based files in `assets` (streets, buildings, trees, street furniture) are available under the same licence, the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/).

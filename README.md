@@ -21,10 +21,10 @@ The start page offers **Free drive** and **Time attack**. The bar at the bottom 
 
 | Race | Road |
 |---|---|
-| Trento lap | 13.5 km, closed: Piazza Duomo, Buonconsiglio castle, up to Povo and back along the river. Autopilot: V10 car 4:44, endurance car 5:15, GT car 5:58, 500 6:03, 600 6:20 |
-| Rovereto → Trento | 26 km, one way: Corso Bettini in Rovereto, Volano, Calliano, the SS12 and the bypass along the Adige, finish in Piazza Duomo. Autopilot: V10 car 6:23, endurance car 6:51, GT car 7:52, 500 7:53, 600 8:40 |
-| Gardesana → Torbole | 10.7 km, one way: the SS45bis from the border with Lombardy, tunnels and galleries above the lake, Riva del Garda, under Monte Brione, finish on the lakeside in Torbole. Autopilot: V10 car 2:23, endurance car 2:44, GT car 3:17, 500 3:20, 600 3:36 |
-| Chizzola → Polsa | 15.5 km, one way and uphill, from 168 to 1,283 m above the sea: Via Madrera under the rocks, Strada Castel Saiori, Saccone, Prada, the hairpins of the SP218, finish in Polsa. Autopilot: V10 car 6:32, endurance car 7:18, GT car 8:14, 500 8:30, 600 8:47 |
+| Trento lap | 13.5 km, closed: Piazza Duomo, Buonconsiglio castle, up to Povo and back along the river. Autopilot: V10 car 4:44, V10 Simulation 5:08, endurance car 5:15, GT car 5:58, 500 6:03, 600 6:20 |
+| Rovereto → Trento | 26 km, one way: Corso Bettini in Rovereto, Volano, Calliano, the SS12 and the bypass along the Adige, finish in Piazza Duomo. Autopilot: V10 car 6:23, V10 Simulation 6:39, endurance car 6:51, GT car 7:52, 500 7:53, 600 8:40 |
+| Gardesana → Torbole | 10.7 km, one way: the SS45bis from the border with Lombardy, tunnels and galleries above the lake, Riva del Garda, under Monte Brione, finish on the lakeside in Torbole. Autopilot: V10 car 2:23, V10 Simulation 2:35, endurance car 2:44, GT car 3:17, 500 3:20, 600 3:36 |
+| Chizzola → Polsa | 15.5 km, one way and uphill, from 168 to 1,283 m above the sea: Via Madrera under the rocks, Strada Castel Saiori, Saccone, Prada, the hairpins of the SP218, finish in Polsa. Autopilot: V10 car 6:32, V10 Simulation 7:21, endurance car 7:18, GT car 8:14, 500 8:30, 600 8:47 |
 
 | Mode | What it does |
 |---|---|
@@ -32,7 +32,9 @@ The start page offers **Free drive** and **Time attack**. The bar at the bottom 
 | Time attack | One of three routes, standing start, three sectors, best time saved, against the ghost of the autopilot, of your best run, or of nobody |
 | Just watch the autopilot drive it (in Time attack) | The autopilot drives, TV cameras follow |
 
-**Vehicle** in the bar goes through all cars and motorbikes; a click on its name opens the garage. Each type of vehicle has its own best times and its own ghost. A new type is one more entry in `js/game/vehicles.js`. The address also accepts `?vehicle=lm` (endurance car), `gt` (GT car), `gp` (500) and `bike` (600).
+**Vehicle** in the bar goes through all cars and motorbikes; a click on its name opens the garage. Each type of vehicle has its own best times and its own ghost. A new type is one more entry in `js/game/vehicles.js`. The address also accepts `?vehicle=lm` (endurance car), `gt` (GT car), `gp` (500), `bike` (600) and `sim` (V10 Simulation).
+
+The **V10 Simulation** is a single-seater of 2005, as close to the real ones as public figures allow: tyres that lose grip with load, cold, heat and wear, carbon brakes that can lock a wheel, downforce that changes with the height of the car, fuel that burns off. Its electronics are those the real cars had until 2008: traction control, control of the engine's braking, automatic gears. Nothing steers or brakes for the driver. What no team has published is an estimate: springs and dampers, heat and wear of the tyres. It also takes a steering wheel with pedals, so far tested only with a made-up one; browsers offer no force feedback. Its best times stay on the player's computer: it has no rankings, and in a group its driver gets a race car.
 
 The endurance car "Adamello R4" has the figures of the closed cars of 1991: a rotary engine with four rotors, 690 hp at 9,000 rpm, five gears, 830 kg without driver and fuel, 0–200 km/h in 6.3 s, 200 to 60 km/h in 52 m, about 320 km/h. It has less grip than the V10 car and slides more gently. When the throttle closes, flames come out of its exhaust. Its headlights are on in rain and at night.
 
@@ -97,6 +99,10 @@ KIND=gt node tools/class_test.mjs
 ```
 
 ```bash
+node tools/sim_test.mjs .93 nowrite
+```
+
+```bash
 node tools/moto_test.mjs
 ```
 
@@ -109,6 +115,8 @@ node tools/audio/check.mjs
 ```
 
 `ui_test` drives the menus and modes of all four races with real key presses, mouse clicks and a made-up gamepad, three browsers at a time (`AT=2` for two; `node tools/ui_test.mjs menus mouse` runs only these tests, the names are in its first line), `timing_test` checks the lap clock and the autopilot times in the menu, and writes the autopilot's ghost lap, `bike_test` measures the motorbike (acceleration, brakes, lean, no turn without a key), rides the race with the autopilot and with a simulated player with keys, and writes its ghost (`TRACK=rovereto`, `TRACK=garda` or `TRACK=polsa` for the other three; `node tools/bike_test.mjs .93 nowrite` only checks), `class_test` does the same for the endurance car (`KIND=lm`) and the 500 (`KIND=gp`), `moto_test` checks that the general physics of the motorbikes (`moto.js`) ride exactly like the 600 (`bike.js`) when they get its figures, `wall_test` lets drivers use the walls instead of the brakes and checks that none of them is faster than a good driver and that a time with a hard hit does not count (`TRACK=...` for the other races, `node tools/wall_test.mjs car` for one vehicle), `audio/check` measures the engine sound (clicks, loudness, the V10 chord of engine orders 2.5, 5, 7.5 and 10, the orders 2, 4 and 6 of the four-cylinder, the change between both engines, speed); it runs its parts side by side, one part alone is `node tools/audio/check.mjs tune`.
+
+`sim_test` measures the V10 Simulation against published figures, checks that a recorded drive gives the same drive again, and lets careful and hasty players drive a race with keys and with a stick (`TRACK=...` for the other races; without `nowrite` it writes the autopilot's ghost).
 
 `sound_test` (one browser, about a minute) checks that the sound follows the picture before and after a pause. After a break of more than 10 s (pause, hidden page, sleeping computer) the game starts the sound anew, because a browser may play the old one late.
 
@@ -167,10 +175,10 @@ The public page updates one or two minutes after the push. Only the packed files
 
 | Folder | Content |
 |---|---|
-| `js/game` | Physics of the cars (`physics.js`; the figures of the endurance car are in `lemans.js`, those of the GT car in `gt.js`), of the 600 (`bike.js`) and of other motorbikes (`moto.js`; the figures of the 500 are in `gp500.js`), what walls cost (`wall.js`), input, cameras, timing, ghost, display, menu (`menu.js`), list of vehicles (`vehicles.js`) |
+| `js/game` | Physics of the cars (`physics.js`; the figures of the endurance car are in `lemans.js`, those of the GT car in `gt.js`), of the V10 Simulation (`sim.js`), of the 600 (`bike.js`) and of other motorbikes (`moto.js`; the figures of the 500 are in `gp500.js`), what walls cost (`wall.js`), input, cameras, steering wheel (`wheel.js`), timing, ghost, display, menu (`menu.js`), list of vehicles (`vehicles.js`) |
 | `js/car` | The car: `model.js`, `cars.js` (names and engines), `liveries.js` (colours, words and numbers of each car; all share one mesh). The endurance car: `lm.js`, `cabin.js` (its inside, with other parts and labels also the one of the GT car). The GT car: `gt.js`. The motorbikes: `bike.js` (600), `gp.js` (500), `rider.js` (moves with lean, brakes and speed) |
 | `js/audio` | Engine and rain sound, computed live, no recordings: `engines.js` (the figures of the V10, the four-cylinder, the two-stroke and the rotary engine), `engine-dsp.js` (cylinders, valves, pipes), `voice-dsp.js` (what an overloaded microphone on the car records of it), `mixer-dsp.js` (views, street, limiter) |
-| `js/gfx` | Light, shadows, sky, reflections, sharpening, surfaces; `rain.js` (falling rain, splashes, glow around lamps), `night.js` (map of all coloured lights) |
+| `js/gfx` | Light, shadows, sky, reflections, sharpening, surfaces; `rain.js` (falling rain, splashes, glow around lamps), `night.js` (map of all coloured lights), `under.js` (how each vehicle darkens the road under it) |
 | `js/net` | Names, rankings, recorded drives (`api.js`), the live connection (`live.js`), places (`place.js`), the other vehicles (`crew.js`), and what the game does with them (`online.js`) |
 | `server` | The server: `main.rs` (web, UDP, files), `db.rs` (all SQL), `live.rs` (groups), `h3.rs` (WebTransport), `judge.mjs` (drives a recorded drive again) |
 | `js/world` | City, landmarks, trees, people, parked cars; `neon.js` (signs, light strips, holograms, flying traffic) |
@@ -193,7 +201,7 @@ The lake road works the same way: scripts in `tools/garda`, source data in `raw/
 
 The climb to Polsa has its scripts in `tools/polsa`, source data in `raw/polsa` and `data/polsa`, files in `assets/polsa`. Order: `get`, `merge`, `line`, `shift`, `line`, `profile`, `ground`, `valley`, `ground_tex`, `raceline`, `marks`, `city`, `rural`, `trees`, `rows`, `street`, `cams`, `acoustic`; after them `python3 tools/stage/inside.py assets/polsa/ data/polsa/`, `TRACK=polsa node tools/garda/run.mjs .93` and the ghosts of the other vehicles. `holo.py` finds the places of the holograms. Its heights count from 150 m above the sea. `tools/menu_map.py` draws the map of the free drive page from the data of all four races.
 
-The vehicles are modelled in Python and need no source data: `python3 tools/car/bake.py` (V10 car), `python3 tools/lm/bake.py` and `python3 tools/lm/cabin_bake.py` (endurance car and its inside), `python3 tools/gt/bake.py` and `python3 tools/lm/cabin_bake.py --gt` (GT car and its inside), `python3 tools/bike/bake.py` (600), `python3 tools/gp/bake.py` (500), `python3 tools/rider/build.py` (their rider). They write to `assets/car`. `node tools/menu_pics.mjs lm gt gp` takes the pictures of the time attack page again.
+The vehicles are modelled in Python and need no source data: `python3 tools/car/bake.py` (V10 car), `python3 tools/lm/bake.py` and `python3 tools/lm/cabin_bake.py` (endurance car and its inside), `python3 tools/gt/bake.py` and `python3 tools/lm/cabin_bake.py --gt` (GT car and its inside), `python3 tools/bike/bake.py` (600), `python3 tools/gp/bake.py` (500), `python3 tools/rider/build.py` (their rider). They write to `assets/car`. `node tools/menu_pics.mjs lm gt gp` takes the pictures of the time attack page again. After a change of a shape, `node tools/under.mjs` (with the page running, `GAME=http://localhost:8797/`) computes anew how each vehicle darkens the road under it (`assets/under.bin`).
 
 Two scripts to leave alone:
 

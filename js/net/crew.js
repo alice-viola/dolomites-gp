@@ -13,13 +13,16 @@ export class Crew {
   get ready() { return [...this.l.values()].every(o => o.near && o.far); }
   /** Before the camera moves nothing is needed: places come from the live connection, now in server time. */
   draw(live, dt, c) { const g = this.g, now = live.now(), P = g.P, e = P.cam.matrixWorld.elements; let best = null, bd = 140; const close = [...this.l.values()].filter(o => o.q).sort((a, b) => a.d - b.d).slice(0, 3); // the three nearest get the full model
-    for (const [k, o] of this.l) { const n = live.others.get(k), q = n?.at(now, dt); o.q = null; const gone = !q || q.old > 3 || q.old < -2; if (gone) { if (o.near) o.near.group.visible = false; if (o.far) o.far.group.visible = false; if (o.shade) o.shade.visible = false; o.tag.hidden = true; continue; }
+    for (const [k, o] of this.l) { const n = live.others.get(k), q = n?.at(now, dt); o.q = null; const gone = !q || q.old > 3 || q.old < -2; if (gone) { o.now = null; if (o.near) o.near.group.visible = false; if (o.far) o.far.group.visible = false; if (o.shade) o.shade.visible = false; o.tag.hidden = true; continue; }
       o.q = q; const d = o.d = Math.hypot(q.x - c.x, q.z - c.z), near = d < NEAR + (o.full ? 6 : 0) && o.near && close.includes(o), seen = (q.x - e[12]) * -e[8] + (q.y - e[13]) * -e[9] + (q.z - e[14]) * -e[10] > -5 && !this.inside(o, q, c); // not behind the camera
       o.full = !!near; const m = near ? o.near : o.far ?? o.near; if (!m) continue; if (o.near) o.near.group.visible = seen && m === o.near; if (o.far) o.far.group.visible = seen && m === o.far && d < FAR; for (let i = 0; i < 4; i++) o.spin[i] = (o.spin[i] + q.v / (i < 2 ? o.K.Rf ?? .3 : o.K.Rr ?? .32) * dt) % (Math.PI * 200);
       if (o.two) g.poseBike(m.group, q.x, q.y - .30, q.z, q.yaw, q.pitch, q.roll); else g.pose(m.group, q.x, q.y, q.z, q.yaw, q.pitch, q.roll, o.K);
+      (o.was ??= new THREE.Matrix4()).copy(o.now ??= m.group.matrixWorld.clone()); o.now.copy(m.group.matrixWorld); o.seen = seen;
       if (seen && d < FAR) m.update({ steer: q.steer, spin: o.spin, rev: q.rpm / (o.two ? 14000 : 10000), headlights: P.wet ? 1 : 0, rainLight: P.wet, speedKmh: Math.abs(q.v) * 3.6, headYaw: o.two ? clamp(q.roll * .45, -.45, .45) : clamp(q.steer * 1.2, -.35, .35), lean: q.roll, hang: q.hang, tuck: q.tuck, foot: q.v < 1 ? 1 : 0, brake: q.brk, throttle: q.thr }); if (o.shade) { o.shade.visible = d < 120; o.shade.position.copy(m.group.position); o.shade.quaternion.copy(m.group.quaternion); if (m !== o.far && d < 120) o.far?.update({ steer: q.steer, spin: o.spin, lean: q.roll, hang: q.hang, tuck: q.tuck, foot: q.v < 1 ? 1 : 0 }); o.shade.updateMatrixWorld(true); }
       if (d < bd) { bd = d; best = k; } }
     this.hear(best, dt); }
+  /** The three nearest that darken the road under them: place now, place in the last picture, kind, lean. */
+  under() { return [...this.l.values()].filter(o => o.q && o.now && o.seen && o.d < 150).sort((a, b) => a.d - b.d).slice(0, 3).map(o => [o.now, o.was, o.kind, o.two ? o.q.roll : 0]); }
   // nobody can touch anybody: a vehicle that drives through mine is not drawn for that moment
   inside(o, q, c) { const x = q.x - c.x, z = q.z - c.z, f = Math.abs(x * Math.sin(c.yaw) - z * Math.cos(c.yaw)), r = Math.abs(x * Math.cos(c.yaw) + z * Math.sin(c.yaw)), two = o.two && c.two; return f < (two ? 1.7 : o.two || c.two ? 2.9 : 4) && r < (two ? .5 : o.two || c.two ? 1 : 1.7); }
   /** Names above the vehicles, after the camera has moved. */

@@ -3,7 +3,7 @@
 *{box-sizing:border-box}html{font-size:clamp(6.4px,min(100vw / 144,100vh / 81),20px)}html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;color:#fff;font-family:var(--f);-webkit-font-smoothing:antialiased;user-select:none;cursor:default}
 #c{position:fixed;inset:0;width:100vw;height:100vh;display:block}[hidden]{display:none!important}
 #hud{position:fixed;inset:0;pointer-events:none;font-variant-numeric:tabular-nums}#hud>*{position:absolute}
-#dash{right:0;bottom:26px}#map{left:22px;bottom:20px}
+#dash{right:0;bottom:26px}#tyres{right:0;bottom:248px}#map{left:22px;bottom:20px}
 #tm{left:30px;top:26px;padding:12px 40px 14px 18px;background:linear-gradient(90deg,rgba(var(--g),.80),rgba(var(--g),.55) 60%,rgba(var(--g),0));border-left:4px solid var(--y);min-width:350px}
 #mode{font-weight:700;font-size:14px;letter-spacing:.12em;color:var(--y)}.cur{display:flex;align-items:baseline;gap:16px}#cur{font-size:50px;font-weight:800;line-height:1.08}#cur.void{text-decoration:line-through;opacity:.6}
 #delta{font-size:24px;font-weight:800;padding:0 9px;border-radius:3px;visibility:hidden}#delta.good{background:#12b85a}#delta.bad{background:#d5322a}
@@ -67,6 +67,6 @@ body.free #sec,body.meet #sec,body.sector #sec{top:84px}body.race #sec{top:138px
 #order{position:absolute;right:30px;top:96px;width:270px;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}#order div{display:flex;gap:10px;padding:4px 12px;background:rgba(var(--g),.66);border-bottom:1px solid rgba(255,255,255,.09)}#order i{font-style:normal;width:16px;color:var(--soft)}#order i:empty{display:none}#order b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#order .me{color:var(--y)}
 body.race #velox,body.meet #velox{top:360px}
 #tags{position:absolute;inset:0;overflow:hidden}#tags div{position:absolute;left:0;top:0;padding:2px 9px 3px;border-radius:3px;background:rgba(var(--g),.62);font-size:18px;white-space:nowrap;will-change:transform}#tags i{margin-left:8px;font-style:normal;color:var(--soft)}#tags i:empty{display:none}
-@media (max-width:1100px){#map{transform:scale(.72);transform-origin:left bottom}#dash{transform:scale(.8);transform-origin:right bottom}#street{left:210px}#tm{transform:scale(.82);transform-origin:left top}}
+@media (max-width:1100px){#map{transform:scale(.72);transform-origin:left bottom}#dash,#tyres{transform:scale(.8);transform-origin:right bottom}#tyres{bottom:204px}#street{left:210px}#tm{transform:scale(.82);transform-origin:left top}}
 .road #street{left:196px}@media (max-width:1100px){.road #street{left:140px}}@media (max-height:760px){.road #map{transform:scale(.78);transform-origin:left bottom}}@media (max-height:640px){.road #map{transform:scale(.62)}}
 @media (prefers-reduced-motion:reduce){#msg,#street,#velox{transition:none}}

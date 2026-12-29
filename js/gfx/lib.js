@@ -9,6 +9,7 @@ export const G = { // global uniforms (same objects in every material)
   uSun: V3(0, 1, 0), uSunCol: V3(), uSH: { value: Array.from({ length: 9 }, () => new THREE.Vector3()) }, uBounce: V3(), uFog0: V3(), uFog1: V3(), uFogB: V3(), uTime: { value: 0 }, uFrame: { value: 0 },
   uShadow: T(), uSM: { value: [new THREE.Matrix4(), new THREE.Matrix4()] }, uSMk: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uLA: T(), uLG: T(), uWallB: V3(), uWallA: V3(), uGndS: V3(), uGndA: V3(), uCubeP: V3(), uLM: V4(), uEnv: T(), uCarEnv: T(), uAO: T(), uPrevVP: M4(), uCarRe: M4(), uRes: V4(), uWind: V3(1, 0, .4), uEnvMips: { value: 6 },
   uWet: V4(), uNight: V4(), tNL: T(), // night: x on, y light in the windows, z neon
+  uUnd: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uUndD: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uUndN: { value: 0 }, // vehicles that darken the road under them, mine first: place x z and direction (sine, cosine); how they moved since the last picture: x y z and the turn. uUndN = how many
   uBeam: V4(), // headlights of the endurance car: x strength (0 = no lamps), y their height, z half the distance between them, w how far in front of the car's middle
   uOrg: V3(), uCamR: V3(), tBlk: T(), uBlk: V4(), uBlkW: V4(), uCell: V4(), // long road: shaders count from uOrg, a point near the camera, because 18 km from the origin a number has steps of 2 mm. uCamR = camera seen from there
   uVP: M4(), uCarInv: M4(), uCarV: { value: 0 }, uFlow: { value: 0 }, uBL: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, tRC: T(), tRB: T(), tRZ: T(), // weather: x wetness, y rain, z lamps lit, w projection scale. Last frame's picture (sharp, soft) and distances for mirrored images
@@ -17,7 +18,7 @@ export const LIB = /* glsl */`
 #ifndef TV_LIB
 #define TV_LIB
 precision highp sampler2DShadow; precision highp samplerCube; precision highp sampler2DArray;
-uniform vec3 uSun, uSunCol, uSH[9], uBounce, uWallB, uWallA, uGndS, uGndA, uCubeP, uFog0, uFog1, uFogB; uniform float uTime, uFrame, uEnvMips; uniform sampler2DShadow uShadow; uniform mat4 uSM[2], uPrevVP, uCarRe; uniform vec4 uSMk[2], uLM, uRes; uniform sampler2D uLA, uAO; uniform sampler2DArray uLG; uniform samplerCube uEnv, uCarEnv; uniform vec4 uWet,uNight,uBeam; uniform sampler2D tNL; uniform mat4 uCarInv; uniform vec3 uOrg, uCamR;
+uniform vec3 uSun, uSunCol, uSH[9], uBounce, uWallB, uWallA, uGndS, uGndA, uCubeP, uFog0, uFog1, uFogB; uniform float uTime, uFrame, uEnvMips; uniform sampler2DShadow uShadow; uniform mat4 uSM[2], uPrevVP, uCarRe; uniform vec4 uSMk[2], uLM, uRes; uniform sampler2D uLA, uAO; uniform sampler2DArray uLG; uniform samplerCube uEnv, uCarEnv; uniform vec4 uWet,uNight,uBeam; uniform sampler2D tNL; uniform mat4 uCarInv; uniform vec3 uOrg, uCamR; uniform vec4 uUnd[4], uUndD[4]; uniform float uUndN;
 #define cameraPosition uCamR
 ${MAPUV()}
 float tvIGN(vec2 p){ p+=5.588238*mod(uFrame,16.); return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
@@ -37,11 +38,17 @@ vec3 tvSpec(vec3 R,float rough,TvEnv e){ vec3 c=textureLod(uEnv,R,sqrt(rough)*uE
 vec3 tvFog(vec3 c,vec3 w){ vec3 v=w-cameraPosition; float d=length(v); v/=max(d,1e-3); const float H=1/**/300.; float dy=w.y-cameraPosition.y, a=exp(-max(cameraPosition.y,-20.)/H), b=exp(-max(w.y,-20.)/H), k=abs(dy)<1.?a:(a-b)*H/dy; vec3 tau=uFogB*d*k, t=exp(-tau); float m=max(dot(v,uSun),0.); vec3 L=mix(uFog0,uFog1,.5+.5*dot(normalize(v.xz+1e-5),normalize(uSun.xz))); L+=uSunCol*(.030*pow(m,10.)+.010*pow(m,2.)); return c*t+L*(1.-t); }
 vec3 tvWorld(vec3 vp){ return (vec4(vp,0.)*viewMatrix).xyz+cameraPosition; }
 vec3 tvDirW(vec3 v){ return normalize((vec4(v,0.)*viewMatrix).xyz); }
+// the shading in corners and under things comes from the last picture: it is read where this point was then
+float tvAO1(vec3 w){ vec4 q=uPrevVP*vec4(w,1.); vec2 u=q.xy/q.w*.5+.5; if(q.w<=0.||u.x<0.||u.y<0.||u.x>1.||u.y>1.) return 1.; return textureLod(uAO,u*uRes.zw,0.).r; }
 float tvAO(vec3 w){
 #ifdef TV_CAR
-  w=(uCarRe*vec4(w,1.)).xyz;
+  return tvAO1((uCarRe*vec4(w,1.)).xyz);
+#else
+  float a=tvAO1(w); // the dark patch under a vehicle drives along with it: near a vehicle the road takes the shading of the point that lay there under the vehicle, not of the point of the road
+  for(int i=0;i<4;i++){ if(float(i)>=uUndN) break; vec4 P=uUnd[i], D=uUndD[i]; vec2 d=w.xz-P.xy; float l=dot(d,d); if(l>64.) continue; vec2 e=d+D.w*vec2(-d.y,d.x); float b=tvAO1(vec3(P.x+e.x-D.x,w.y-D.y,P.y+e.y-D.z)); vec2 q=abs(vec2(d.x*P.z-d.y*P.w,d.x*P.w+d.y*P.z)); a=mix(mix(a,max(a,b),smoothstep(64.,30.,l)),b,smoothstep(1.4,.5,max(q.x-2.5,q.y-1.))); }
+  return a;
 #endif
-  vec4 q=uPrevVP*vec4(w,1.); vec2 u=q.xy/q.w*.5+.5; if(q.w<=0.||u.x<0.||u.y<0.||u.x>1.||u.y>1.) return 1.; return textureLod(uAO,u*uRes.zw,0.).r; }
+}
 float wH(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 vec2 wH2(vec2 p){ vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); q+=dot(q,q.yzx+33.33); return fract((q.xx+q.yz)*q.zy); }
 float wN(vec2 p){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f); return mix(mix(wH(i),wH(i+vec2(1,0)),f.x),mix(wH(i+vec2(0,1)),wH(i+vec2(1,1)),f.x),f.y); }

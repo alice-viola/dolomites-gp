@@ -2,7 +2,7 @@
 // A screen is built once, when it opens. live() keeps its texts and states true: update() runs all of them after every action.
 // Mouse, arrow keys and gamepad reach everything. A screen is a list of rows: up and down go from row to row, left and right move inside one.
 // In a row of choices the cursor chooses as it moves, and Enter is the yellow button.
-import { fmt, BAD } from './timing.js'; import { RACES, RACE, TRACK } from '../world/place.js'; import { KIND, VEHICLES } from './vehicles.js'; import { at } from '../world/files.js'; import { SECTORS, board } from '../world/sectors.js'; import { nth, SETS, allows } from '../net/online.js';
+import { fmt, BAD } from './timing.js'; import { RACES, RACE, TRACK } from '../world/place.js'; import { KIND, VEHICLES, tcOf } from './vehicles.js'; import { at } from '../world/files.js'; import { SECTORS, board } from '../world/sectors.js'; import { nth, SETS, allows } from '../net/online.js';
 const $ = s => document.querySelector(s), clamp = (v, a, b) => v < a ? a : v > b ? b : v, root = document.documentElement;
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
 const set = (e, t) => { if (e.textContent !== t) e.textContent = t; };
@@ -79,7 +79,7 @@ export class Menu {
   settings() {
     this.top(''); const o = this.opt, g = this.g, box = el('div', 'opts'), line = (t, d, ...b) => box.append(el('div', 'opt', el('span', '', el('b', '', t), typeof d === 'string' ? el('small', '', d) : this.text(d, 'small')), el('span', 'set', ...b)));
     const pick = (t, d, l) => { const b = l.map(([n, on, f]) => this.choice('', [n], on, () => { f(); g.applyAids(); this.save(); })); line(t, d, ...b); this.row(b); };
-    pick('Traction control', () => this.kind.tc, ['Off', 'Light', 'Full'].map((n, i) => [n, () => o.tc === i, () => { o.tc = i; }])); pick('Gearbox', 'Who changes gear', [['Automatic', () => o.auto, () => { o.auto = true; }], ['Manual', () => !o.auto, () => { o.auto = false; }]]);
+    pick('Traction control', () => this.kind.tc, ['Off', 'Light', 'Full'].map((n, i) => [n, () => o[tcOf(o.vehicle)] === i, () => { o[tcOf(o.vehicle)] = i; }])); pick('Gearbox', 'Who changes gear', [['Automatic', () => o.auto, () => { o.auto = true; }], ['Manual', () => !o.auto, () => { o.auto = false; }]]);
     pick('Ghost', () => `See-through ${this.kind.one} of the run you chase`, [['On', () => o.chase !== 'none', () => { if (o.chase === 'none') o.chase = null; g.chase(); }], ['Off', () => o.chase === 'none', () => { o.chase = 'none'; g.chase(); }]]);
     const W = g.input.wheel; this.had = W.on; this.feet = W.found; if (W.on) { const find = this.button('soft', ['Find the pedals again'], () => W.forget(), () => !W.found); pick('Steering wheel', () => ['Press the gas pedal, then the brake pedal', 'Now press the brake pedal', 'How far yours turns from end to end'][W.found], [270, 540, 900, 1080].map(n => [n + '°', () => o.turn === n, () => { o.turn = n; }])); line('Pedals', () => ['Not found yet', 'Gas found', 'Gas and brake found'][W.found], find); this.row([find]); }
     const turn = d => { o.volume = clamp(Math.round((o.volume + d * .1) * 10) / 10, 0, 1); g.audio?.setVolume({ master: o.volume }); this.save(); }, [vol, mid] = this.stepper('Volume', () => Math.round(o.volume * 100) + ' %', turn); line('Volume', 'Engine, tyres and rain', vol); this.row([mid], { turn });

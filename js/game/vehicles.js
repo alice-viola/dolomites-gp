@@ -19,4 +19,6 @@ export const KIND = {
   sim: { one: 'race car', many: 'Simulation', make: createCar, body: T => new Sim(T), pilot: c => new SimPilot(c, .93), rival: 'assets/rival_sim.bin', key: '-sim', engine: 'v10', kg: 640, pics: 'car', alone: true, list: [{ id: 'sim', name: 'V10 Simulation', hp: 950, text: 'As close to a car of 2005 as we can get', mark: '#e8e8ea' }],
     about: 'Nothing steers or brakes for you. Hard braking locks the wheels, cold tyres slide, and the wings need speed. It has its own best times, but no rankings, and the colours of your race car.', tc: 'Full for the keyboard. Off: wheelspin up to 200 km/h' }
 };
+// the option that holds the traction control: the simulation has its own, because it starts with Full
+export const tcOf = kind => KIND[kind].alone ? 'tcSim' : 'tc';
 export const VEHICLES = Object.entries(KIND).flatMap(([kind, k]) => k.list.map(v => ({ ...v, kind })));

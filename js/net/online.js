@@ -53,8 +53,9 @@ export class Online {
   leave() { this.live?.leave(); this.back(); this.old = null; this.shape = ''; this.note = ''; this.crew.clear(); this.link(null); }
 
   // ---- while driving
-  tick(c) { const g = this.g; if (this.room && (g.mode === 'race' || g.mode === 'meet') && (this.n = (this.n || 0) + 1) & 1) this.live.place(c, { lap: g.turn, over: !!g.home }); }
-  draw(dt, c) { const g = this.g, on = this.room && (g.mode === 'race' || g.mode === 'meet'); if (!on) { if (this.shown) { this.shown = false; this.crew.hide(); this.e.order.hidden = true; } return; } this.shown = true; this.crew.draw(this.live, dt, c); }
+  tick(c) { const g = this.g; if (this.room && (g.mode === 'race' || g.mode === 'meet') && (this.n = (this.n || 0) + 1) & 1) this.live.place(c, { lap: g.turn, over: !!g.home }, g.at); }
+  /** k: how far my own vehicle is drawn between its last two ticks. The others are drawn at the same moment, so nothing trembles between us. */
+  draw(dt, c, k = 1) { const g = this.g, on = this.room && (g.mode === 'race' || g.mode === 'meet'); if (!on) { if (this.shown) { this.shown = false; this.crew.hide(); this.e.order.hidden = true; } return; } this.shown = true; this.crew.draw(this.live, dt, c, this.live.time(g.since(k < 1 ? 1 - k : 0))); }
   near() { return this.shown ? this.crew.under() : []; }
   after(c) { if (!this.shown) return; this.crew.names(); if ((this.k = (this.k || 0) + 1) % 8 === 1) this.order(c); }
   dots() { return this.shown ? [...this.crew.l.values()].filter(o => o.q).map(o => ({ x: o.q.x, z: o.q.z, mark: o.mark })) : null; }

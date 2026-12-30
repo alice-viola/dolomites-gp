@@ -9,7 +9,8 @@ export class Live {
   get host() { return this.room?.host === this.seat; }
   get mine() { return this.room?.members.find(m => m.seat === this.seat); }
   /** Server time in ms. */
-  now() { return performance.now() + (this.off ?? 0); }
+  now() { return this.time(performance.now()); }
+  time(t) { return t + (this.off ?? 0); }
   // ---- the two ways to the server
   async udp() { const { info } = this.api, u = new URL(SERVER), w = new WebTransport(`https://${u.hostname}:${info.https}/live`, { requireUnreliable: true, congestionControl: 'low-latency', ...(info.pin && { serverCertificateHashes: [{ algorithm: 'sha-256', value: Uint8Array.from(info.pin.match(/../g), h => parseInt(h, 16)) }] }) }); w.closed.catch(() => { }); w.ready.catch(() => { });
     try { await Promise.race([w.ready, wait(3000, 'no UDP')]); } catch (e) { try { w.close(); } catch { } throw e; } const s = await w.createBidirectionalStream(), tx = s.writable.getWriter(), dg = w.datagrams, dw = (dg.createWritable ? dg.createWritable() : dg.writable).getWriter(), L = { say: t => { const b = te.encode(t), o = new Uint8Array(4 + b.length); new DataView(o.buffer).setUint32(0, b.length, true); o.set(b, 4); tx.write(o).catch(() => { }); }, put: b => { if (dw.desiredSize > 0) dw.write(b).catch(() => { }); }, close: () => { setTimeout(() => { try { w.close(); } catch { } }, 150); } }; try { dg.outgoingMaxAge = 100; } catch { }
@@ -30,6 +31,6 @@ export class Live {
     if (b[0] === 1 && b.length === 9) { // the clock: of the last answers the quickest is the most exact
       const sent = v.getUint32(1, true), rtt = now - sent; if (rtt < 0 || rtt > 3000) return; this.pings.push([rtt, v.getUint32(5, true) + rtt / 2 - now]); if (this.pings.length > 16) this.pings.shift(); const [r, off] = [...this.pings].sort((a, b) => a[0] - b[0])[0]; this.rtt = r; const d = off - (this.off ?? off); this.off = this.off == null || Math.abs(d) > 60 || this.pings.length < 6 ? off : this.off + Math.max(-1, Math.min(1, d)); return; }
     if (b[0] === 2) for (let k = 1; k + 1 + SIZE <= b.length; k += 1 + SIZE) { const seat = b[k]; let o = this.others.get(seat); if (!o) this.others.set(seat, o = new Other(this.T)); o.take(read(v, k + 1)); o.last = now; this.got++; } }
-  /** My own place, 30 times a second. */
-  place(c, more) { if (!this.link || this.off == null) return; write(c, this.T, this.now() >>> 0, more, this.body); this.link.put(new Uint8Array(this.buf.buffer).slice()); }
+  /** My own place, 30 times a second. at: when I was there, not when it is sent. */
+  place(c, more, at) { if (!this.link || this.off == null) return; write(c, this.T, this.time(at) >>> 0, more, this.body); this.link.put(new Uint8Array(this.buf.buffer).slice()); }
 }

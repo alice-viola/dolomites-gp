@@ -15,6 +15,8 @@ __pycache__/
 /assets/garda/*.bc1
 /assets/polsa/*.bin
 /assets/polsa/*.bc1
+/assets/bondone/*.bin
+/assets/bondone/*.bc1
 
 # the server: what it builds and what it stores (names, times, its certificate)
 /server/target/

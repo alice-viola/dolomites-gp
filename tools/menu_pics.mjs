@@ -1,8 +1,8 @@
-// Pictures of the four races for the time attack page, one set per type of vehicle: [RACE=polsa] node tools/menu_pics.mjs lm gp   ->  assets/menu/<race>-<vehicle>.jpg
+// Pictures of the five races for the time attack page, one set per type of vehicle: [RACE=polsa] node tools/menu_pics.mjs lm gp   ->  assets/menu/<race>-<vehicle>.jpg
 // The server must be running (GAME=http://localhost:8791/). The autopilot drives past each place in the sun, seen from behind.
 import { execFileSync } from 'node:child_process'; import { mkdtempSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import { fileURLToPath } from 'node:url';
 const U = process.env.GAME || 'http://localhost:8791/', here = fileURLToPath(new URL('.', import.meta.url)), tmp = mkdtempSync(join(tmpdir(), 'menu-'));
-const AT = { lap: { lm: 891, gt: 891, gp: 891, bike: 4463 }, rovereto: { lm: 9011, gt: 9011, gp: 22003 }, garda: { lm: 408, gt: 408, gp: 408 }, polsa: { car: 2850, lm: 10350, gt: 10350, bike: 3540, gp: 2850 } }; // metres on the road
+const AT = { lap: { lm: 891, gt: 891, gp: 891, bike: 4463 }, rovereto: { lm: 9011, gt: 9011, gp: 22003 }, garda: { lm: 408, gt: 408, gp: 408 }, polsa: { car: 2850, lm: 10350, gt: 10350, bike: 3540, gp: 2850 }, bondone: { car: 3700, lm: 8800, gt: 16700, bike: 9836, gp: 13150 } }; // metres on the road
 for (const kind of process.argv.slice(2)) for (const race of process.env.RACE ? [process.env.RACE] : Object.keys(AT)) {
   const s = AT[race][kind], raw = join(tmp, `${race}-${kind}.png`), out = join(here, `../assets/menu/${race}-${kind}.jpg`); if (!s) throw Error('no place for ' + kind);
   execFileSync('node', [here + 'shot.mjs', `${U}?vehicle=${kind}&manual=1&nohud=1&noprep=1&weather=0${race === 'lap' ? '' : '&track=' + race}`, '--size', '960x720', '--timeout', '120', '--wait', 'window.ready',

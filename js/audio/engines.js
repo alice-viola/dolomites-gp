@@ -123,4 +123,32 @@ export const ENGINES = {
       menu: { far: .80, lag: .03, inn: .16, inC: 1300, shell: .1 },
     },
   },
+  // ---- the rally car: two litre turbo four, 84 x 90 mm, 315 hp, limiter 7,600 rpm, anti-lag. One cylinder every 180 degrees (1 3 4 2), all into one turbine
+  rally: {
+    banks: 2, per: 2, fires: [0, 3600, 1800, 5400],
+    crank: 45, rod: 145, vc: 1 / 7, evo: 1210, evd: 2620, ivo: 2140, ivd: 2700,
+    swept: 4.99e-4, port: 1.5e-3, throat: 1.05e-3, runner: .34,
+    // anti-lag: fill, last: seconds of full boost until the manifold is hot, and with the throttle closed until it is cold; gain: of its bangs. pipe: what the length of the exhaust lifts and swallows (Hz, Q, dB)
+    lag2: { fill: 2.2, last: .5, gain: .5 }, pipe: [[126, 1, 1.7], [270, 1.85, -12.5], [442, 2.1, 6.6], [726, 2.8, 3.5]],
+    // straight-cut gears. order: teeth that meet per turn of the crank in each gear (they grow with the speed of the car); fix: the pair on the input shaft; db: how far each gear sings above the engine; on: revs where the teeth begin to sing
+    cogs: { order: [0, 3.34, 4.81, 6.38, 8.03, 9.90, 12.0], fix: 22.82, db: [-40, -15, -11.5, -3.5, -3, -4, -5], on: [5500, 6500], low: -10, coast: -15 },
+    lid: [2050, .54], // the turbine and the silencer leave little above this
+    spread: [.10, -.05, -.075, .03], skew: [9, -12, -6, 11], reach: [-.031, .065, .076, -.012],
+    seat: [0, 3, 1, 2], seats: 4, side: [1, -1, 1, -1],
+    box: [[165, 2, .6], [240, 3, .4], [520, 3, .55], [390, 3.5, -.45], [840, 3, -.4], [690, 3, .4], [310, 2.6, -.9], [1250, 3, -.35], [480, 3.5, .8], [2100, 2.5, .3], [1600, 2.5, .6]],
+    k: { vary: 1, noise: .6, hiss: .7, steep: .93, look: 1.6e-4, smear: 2300, back: .35, echo: .7, blow: 7, valve: .55, prim: .58, tail: 1.17, rt: 2, spread: 5, uneven: 5.1, low: 1, scatter: 1, flutter: .10, drift: .005, turb: .11, wide: .3, pop: .5, whine: .8, rattle: 1.2, rock: 1 },
+    miss: .16, ve: [1500, 6200], up: [3200, 6000], bite: 1.5,
+    shake: [7300, .2, 1], teeth: [41, 82, 17, 36], mesh: [6.2, 6.2, 7.6, 8.5, 9.6, 10.9, 11.4], roll: 2.04,
+    idle: 1100, over: 2700, low: [2400, 1700], rest: [.18, .06], torque: 400, cuts: 6, dim: .3, hard: .05, crack: 3800,
+    scale: 19250 / 7600, form: [420, 1.46, 900], pres: [1900, 1.1], deep: 4.95, firm: 5, open: 1, lag: .05, blip: .7, quick: 1, slip: .03, sway: [.14, .16], thin: 0, mute: .55, bangs: 0, boom: .45, crackle: .3, // crackle: share of the small pops with the throttle closed, the anti-lag has its own
+    tin: [[1450, 7, 1], [2300, 9, 1], [3300, 9, .9], [4700, 8, .7]], cab: [[74, 2.5, 1], [128, 3, 1], [214, 3.5, .9], [340, 4, .7]],
+    level: [[0, -40], [900, -27], [1500, -24], [2500, -20.5], [3500, -17.5], [4500, -15.5], [5500, -14], [6500, -12.8], [7600, -11.8], [8200, -11.6]],
+    views: {
+      chase: { far: .86, lag: .04, width: .2, corner: 2360, form: 1.8, weight: 5.6, inn: .41, inC: 3000, refl: .3, body: .14, mech: .14 },
+      tcam: { far: .8, lag: .03, width: .18, corner: 2360, form: 1.8, weight: 4.5, inn: .5, inC: 3800, refl: .34, body: .2, mech: .3 },
+      cockpit: { far: .8, lag: .03, width: .16, corner: 1700, form: 2, weight: 4.5, top: 9000, inn: .42, inC: 2600, refl: .3, body: .30, mech: .5, wet: .4 },
+      trackside: { far: .86, lag: .03, corner: 2400, inn: .2 },
+      menu: { gain: .5, far: .8, lag: .04, inn: .25, inC: 1400 },
+    },
+  },
 };

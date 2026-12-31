@@ -22,7 +22,7 @@ export class GameAudio {
   }
   event(name, strength = 1, pan = 0) { this.post({ event: name, strength, pan }); }
   setView(view, snap = false) { if (VIEWS[view]) { this.view = view; this.post({ view, snap }); } }
-  setEngine(name) { if (ENGINES[name]) { this.engine = name; this.post({ engine: name }); } }      // 'v10' (default), 'four' (the 600), 'gp' (the 500 two-stroke), 'rotary' (the endurance car) or 'flat6' (the GT car), see engines.js
+  setEngine(name) { if (ENGINES[name]) { this.engine = name; this.post({ engine: name }); } }      // 'v10' (default), 'four' (the 600), 'gp' (the 500 two-stroke), 'rotary' (the endurance car), 'flat6' (the GT car) or 'rally' (the two litre turbo), see engines.js
   setVolume(volume) { this.vol = { ...this.vol, ...volume }; this.post({ volume }); }         // { master, engine, effects, ambience }, 0..1 (up to 2)
   tune(t) { this.post({ tune: t }); }                                                        // { k: engine constants, view: values of the current view }, see dev/audio.html
   meter(cb) { this.onmeter = cb; this.post({ meter: !!cb }); }                               // twice a second: { load } = share of one core

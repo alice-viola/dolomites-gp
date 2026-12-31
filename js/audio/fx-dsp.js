@@ -59,6 +59,33 @@ export class Road {
   }
 }
 
+// The turbine of a turbo: a whistle that climbs with the boost, and the sneeze of the valve when the throttle closes on a full pipe. The wheel keeps turning long after that.
+export class Turbo {
+  constructor(sr) { this.sr = sr; this.rng = new Rng(21); this.b = this.w = this.p = this.q = this.j = this.puff = this.t = this.last = 0; this.bp = new Biquad(sr); this.a = buf(); this.o = buf(); }
+  /** boost 0..1, thr: throttle */
+  run(L, R, n, boost, thr, dt) {
+    const { a, o, rng, sr } = this; this.b += (boost - this.b) * Math.min(1, dt * 9); if (thr < .25 && this.last > .45 && this.b > .35 && this.puff < .1) { this.puff = Math.min(1, this.b * 1.1); this.t = 0; } this.last += (thr - this.last) * Math.min(1, dt * 22);
+    const w = this.w = Math.max(this.b, this.w * Math.exp(-dt / 3)); if (w < .05 && this.puff < .004) return; rng.fill(a, n); o.fill(0);
+    if (this.puff > .004) { this.t += dt; const fl = .55 + .45 * Math.cos(this.t * 2 * Math.PI * 23); this.bp.bp(1500 + 2300 * this.puff, .8).mix(a, o, n, .16 * this.puff * fl); this.puff *= Math.exp(-dt / .11); }
+    const f = (1500 + 1950 * w) / sr, g = .011 * w * w * (.45 + .55 * thr); let { p, q, j } = this;
+    for (let i = 0; i < n; i++) { j += .004 * (a[i] - j); p += f * (1 + j * .12); q += f * 2 * (1 + j * .12); if (p >= 1) p -= 1; if (q >= 1) q -= 1; const x = o[i] + (SINE[p * 4096 & 4095] + .4 * SINE[q * 4096 & 4095]) * g; L[i] += x; R[i] += x * .92; }
+    this.p = p; this.q = q; this.j = j;
+  }
+}
+// Straight-cut gears: every tooth meets the next one over its whole width at once, and that sings. The note follows the turning shafts, not the firing of the engine, so it jumps with every gear and climbs with the speed of the car.
+export class Cogs {
+  constructor(sr) { this.sr = sr; this.rng = new Rng(77); this.p = this.q = this.w = 0; this.f = 0; this.g = 0; this.h = 0; this.j = 0; this.a = buf(); }
+  /** C: cogs of the engine, lev: level of the engine (amplitude), load 0..1, gear 0 = none */
+  run(L, R, n, C, rpm, gear, load, lev, dt) {
+    const { sr, a } = this, fc = rpm / 60, tgt = fc * (C.order[gear] || 0), x = Math.min(1, Math.max(0, (rpm - C.on[0]) / (C.on[1] - C.on[0]))), sing = x * x * (3 - 2 * x), pull = load * (2 - load);
+    this.f += ((tgt || this.f) - this.f) * (1 - Math.exp(-dt / .018)); const want = gear ? lev * 1.414 * 10 ** ((C.db[gear] + C.low * (1 - sing) + C.coast * (1 - pull)) / 20) : 0; this.g += (want - this.g) * (1 - Math.exp(-dt / (want > this.g ? .05 : .03)));
+    this.h += (this.g * (gear > 2 ? .16 : .09) - this.h) * (1 - Math.exp(-dt / .05)); if (this.g < 1e-5) return; this.rng.fill(a, n); const i0 = this.f / sr, i1 = fc * C.fix / sr, iw = this.f / 17 / sr; let { p, q, w, j } = this; const { g, h } = this;
+    // no tooth is like the other: the note trembles with every turn of the shaft
+    for (let i = 0; i < n; i++) { j += .003 * (a[i] - j); p += i0 * (1 + j * .10); q += i1 * (1 + j * .08); w += iw; if (p >= 1) p -= 1; if (q >= 1) q -= 1; if (w >= 1) w -= 1; const t = SINE[w * 4096 & 4095], b = (p + .035 * t + 1) * 4096, y = (SINE[b & 4095] + .13 * SINE[b * 2 & 4095] + .05 * SINE[b * 3 & 4095]) * g * (1 + .22 * t + j * 2) + SINE[q * 4096 & 4095] * h * (1 + .3 * t); L[i] += y; R[i] += y * .96; }
+    this.p = p; this.q = q; this.w = w; this.j = j;
+  }
+}
+
 export class Wind {
   constructor(sr) { this.sr = sr; this.rng = new Rng(5); this.z = f64(12); this.a = 0; this.b = 0; this.k = .01; this.kh = .1; this.p = buf(); this.q = buf(); this.c = buf(); }
   /** near: 1 = the listener drives along. Then one hears the wind from 30 km/h on; from 220 only the speed counts. */
@@ -82,6 +109,7 @@ const HITS = {
   land: { noise: [.4, .035, 2600], thump: [82, 38, .17, 1.7], grains: [130, .16, .7], modes: [[165, .12, .6], [420, .06, .35], [980, .04, .25]], len: .8, send: .4 },
   kerbhit: { noise: [.45, .03, 4200], thump: [95, 58, .07, .9], grains: [160, .08, .6], modes: [[260, .05, .5], [880, .04, .4], [1900, .03, .3]], len: .4, send: .3 },
   boom: { noise: [.5, .022, 5200], thump: [105, 52, .075, .9], grains: [60, .05, .3], modes: [[210, .04, .4], [520, .03, .3]], len: .4, send: 1 },
+  lag: { noise: [2.2, .017, 5600], thump: [112, 66, .026, 1.5], grains: [420, .024, 1.3], modes: [[230, .02, .5], [560, .014, .8], [1150, .010, .8]], len: .16, send: .6, attack: .001 },
   clunk: { noise: [.12, .006, 3500], thump: [170, 120, .02, .28], grains: [0, .01, 0], modes: [[620, .02, .25], [1480, .016, .2], [2700, .01, .12]], len: .12, send: .1 },
 };
 class Hit {

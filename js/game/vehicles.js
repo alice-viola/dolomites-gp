@@ -1,5 +1,5 @@
 // What can be driven. A new type of vehicle is one more entry in KIND: it gets its own best times and its own autopilot times.
-import { createCar } from '../car/model.js'; import { createBike } from '../car/bike.js'; import { CARS, carById } from '../car/cars.js'; import { Car, Pilot } from './physics.js'; import { Sim, SimPilot } from './sim.js'; import { Bike, BikePilot } from './bike.js'; import { LeMans, LeMansPilot } from './lemans.js'; import { Gt, GtPilot } from './gt.js'; import { Gp, GpPilot } from './gp500.js';
+import { createCar } from '../car/model.js'; import { createBike } from '../car/bike.js'; import { CARS, carById } from '../car/cars.js'; import { Car, Pilot } from './physics.js'; import { Sim, SimPilot } from './sim.js'; import { Bike, BikePilot } from './bike.js'; import { LeMans, LeMansPilot } from './lemans.js'; import { Gt, GtPilot } from './gt.js'; import { Rally, RallyPilot } from './rally.js'; import { Gp, GpPilot } from './gp500.js';
 
 // the model of a rarer vehicle: its program file is loaded with it
 const later = (file, name) => o => import(file).then(m => m[name](o));
@@ -12,6 +12,8 @@ export const KIND = {
     about: 'A closed car for 24-hour races. It weighs more than the race cars, but the engine pulls from low revs, and it has headlights.', tc: 'Stops the wheels from spinning' },
   gt: { one: 'GT car', many: 'GT', make: later('../car/gt.js', 'createGt'), body: T => new Gt(T), pilot: c => new GtPilot(c, .93), rival: 'assets/rival_gt.bin', key: '-gt', engine: 'flat6', kg: 1250, list: [{ id: 'carega', name: 'Carega GT', hp: 530, text: 'Flat six behind the axle, about 285 km/h', mark: '#b81f33' }],
     about: 'Heavier and slower than the race cars, and easier to place: it slides late and gently. Traction control and anti-lock brakes are part of the car.', tc: 'Stops the wheels from spinning' },
+  rally: { one: 'rally car', many: 'Rally', make: later('../car/baldo.js', 'createBaldo'), body: T => new Rally(T), pilot: c => new RallyPilot(c, .93), rival: 'assets/rival_rally.bin', key: '-rally', engine: 'flat6', kg: 1370, alone: true, list: [{ id: 'baldo', name: 'Baldo Turbo 4', hp: 315, text: 'Two-litre turbo and four-wheel drive, about 245 km/h', mark: '#c9331f' }],
+    about: 'The only one that drives all four wheels: it leaves the corners without wheelspin. The turbo needs a moment before it pulls.', tc: 'Four driven wheels hardly ever spin' },
   bike: { one: 'motorbike', many: 'Motorbikes', make: createBike, body: T => new Bike(T, { id: 'paganella' }), pilot: c => new BikePilot(c, .93), rival: 'assets/rival_bike.bin', key: '-bike', engine: 'four', kg: 193, list: [{ id: 'paganella', name: 'Paganella 600', hp: 119, text: 'Four cylinders, about 260 km/h', mark: '#2a3fd0' }],
     about: 'The arrow keys set how far it leans, and the lean makes the turn. Without a key it goes straight on.', tc: 'Off: the front wheel can come up' },
   gp: { one: 'motorbike', many: 'Motorbikes', make: later('../car/gp.js', 'createGp'), body: T => new Gp(T, { id: 'brenta' }), pilot: c => new GpPilot(c, .93), rival: 'assets/rival_gp.bin', key: '-gp', engine: 'gp', kg: 130, list: [{ id: 'brenta', name: 'Brenta 500', hp: 177, text: 'Two-stroke V4, about 310 km/h', mark: '#d8141c' }],
@@ -20,5 +22,5 @@ export const KIND = {
     about: 'Nothing steers or brakes for you. Hard braking locks the wheels, cold tyres slide, and the wings need speed. It has its own best times, but no rankings, and the colours of your race car.', tc: 'Full for the keyboard. Off: wheelspin up to 200 km/h' }
 };
 // the option that holds the traction control: the simulation has its own, because it starts with Full
-export const tcOf = kind => KIND[kind].alone ? 'tcSim' : 'tc';
+export const tcOf = kind => kind === 'sim' ? 'tcSim' : 'tc';
 export const VEHICLES = Object.entries(KIND).flatMap(([kind, k]) => k.list.map(v => ({ ...v, kind })));

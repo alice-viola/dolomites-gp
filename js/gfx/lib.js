@@ -147,7 +147,7 @@ export function patchChunks() {
   C.opaque_fragment = C.opaque_fragment + /* glsl */`
 #ifdef TV_WORLD
 gl_FragColor.rgb=min(tvFog(gl_FragColor.rgb,tvWorld(-vViewPosition)),vec3(600.));
-#ifdef TV_CAR
+#if defined(TV_CAR)&&!defined(TV_GLASS) // glass one can look through (js/car/baldo.js) needs its alpha
 gl_FragColor.a=0.;
 #endif
 #endif

@@ -1,4 +1,4 @@
-// The rally car "Baldo Turbo 4", from the game DolomitesRally: two litres with a turbo, 315 hp at 6,200 rpm and just under 400 Nm from 4,000 to 5,000, six gears, four driven wheels, 36 % of the drive in front. 1,370 kg with crew and fuel.
+// The rally car "Baldo Turbo 4", from the game DolomitesRally: two litres with a turbo, 315 hp at 6,200 rpm and just under 400 Nm from 4,000 to 5,000, six gears, four driven wheels, 36 % of the drive in front. 1,370 kg ready to drive.
 // Engine, gears, weight, sizes and drag are those of that game. New here, because this game has roads and no gravel: tyres for asphalt, springs and brakes, in the physics of the racing cars (physics.js). Nothing steers for the driver, and there is no handbrake.
 import { Car, Pilot } from './physics.js';
 const cut = 7600, final = 4.1, gears = [3.05, 2.12, 1.60, 1.27, 1.03, .85], R = .325;

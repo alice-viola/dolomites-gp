@@ -16,6 +16,25 @@ export class Parts {
   lathe(prof, seg = 40, M = null) { const g = new THREE.LatheGeometry(prof.map(([r, x]) => new THREE.Vector2(r, x)), seg); return this.add(g, (M ? M.clone() : new THREE.Matrix4()).multiply(new THREE.Matrix4().makeRotationZ(-Math.PI / 2))); }
   /** flat shape (list of [a, b]) of some thickness, axes given by a matrix: a -> x, b -> y, thickness -> z */
   plate(sh, t, M) { return this.add(new THREE.ExtrudeGeometry(new THREE.Shape(sh.map(p => new THREE.Vector2(...p))), { depth: t, bevelEnabled: true, bevelThickness: .004, bevelSize: .004, bevelSegments: 2, curveSegments: 8 }), M); }
+  /** box with truly round edges: r radius, n steps around an edge (small ones get fewer) */
+  soft(x, y, z, w, h, d, r, rx = 0, ry = 0, rz = 0, n = r < .0035 ? 1 : r < .010 ? 2 : 3) {
+    const H = [w / 2, h / 2, d / 2], e = Math.min(r, ...H.map(t => t * .999)), line = [...Array.from({ length: n + 1 }, (_, i) => [-1, 1 - i / n]), ...Array.from({ length: n + 1 }, (_, i) => [1, i / n])], P = [], N = [], I = [], m = line.length;
+    for (let k = 0; k < 3; k++) for (const s of [-1, 1]) { const a = (k + 1) % 3, b = (k + 2) % 3, o = P.length / 3; for (const [sa, ta] of line) for (const [sb, tb] of line) { const q = [0, 0, 0], v = [0, 0, 0]; v[k] = s; v[a] = sa * Math.tan(ta * Math.PI / 4); v[b] = sb * Math.tan(tb * Math.PI / 4); const l = Math.hypot(...v); q[k] = s * (H[k] - e); q[a] = sa * (H[a] - e); q[b] = sb * (H[b] - e); for (let c = 0; c < 3; c++) { P.push(q[c] + v[c] / l * e); N.push(v[c] / l); } }
+      for (let i = 0; i < m - 1; i++) for (let j = 0; j < m - 1; j++) { const p = o + i * m + j; if (s > 0) I.push(p, p + m, p + 1, p + 1, p + m, p + m + 1); else I.push(p, p + 1, p + m, p + 1, p + m + 1, p + m); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setIndex(I); return this.add(g, Parts.at(x, y, z, rx, ry, rz)); }
+  /** smooth surface through rows of points; ring: every row is a closed line, ends: the first and the last row are filled */
+  net(rows, { ring = false, ends = false } = {}, M = null) {
+    const m = rows[0].length, P = rows.flat(2), I = [], w = ring ? m : m - 1; for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < w; j++) { const a = i * m + j, b = i * m + (j + 1) % m; I.push(a, b, a + m, b, b + m, a + m); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); this.add(g, M);
+    if (ends) for (const [r, s] of [[rows[0], 1], [rows.at(-1), -1]]) { const c = [0, 1, 2].map(k => r.reduce((t, p) => t + p[k], 0) / m), e = new THREE.BufferGeometry(), J = []; for (let j = 0; j < m; j++) J.push(m, s > 0 ? (j + 1) % m : j, s > 0 ? j : (j + 1) % m); e.setAttribute('position', new THREE.Float32BufferAttribute([...r.flat(), ...c], 3)); e.setIndex(J); e.computeVertexNormals(); this.add(e, M); }
+    return this; }
+  /** grid of (nu + 1) x (nv + 1) points, f(u, v) with u, v from 0 to 1 */
+  sheet(nu, nv, f, M = null) { return this.net(Array.from({ length: nu + 1 }, (_, i) => Array.from({ length: nv + 1 }, (_, j) => f(i / nu, j / nv))), {}, M); }
+  /** band with a rounded cross section along a line: w wide, t thick (numbers or functions of 0..1), `up` is the direction of its thickness */
+  band(pts, w, t, up = [0, 1, 0], n = 0) {
+    const c = new THREE.CatmullRomCurve3(pts.map(p => V(...p)), false, 'centripetal'), k = n || pts.length * 5, U = V(...up), m = w < .012 || t < .0035 ? 8 : 12, of = (f, u) => typeof f === 'function' ? f(u) : f, rows = [];
+    for (let i = 0; i <= k; i++) { const u = i / k, p = c.getPoint(u), d = c.getTangent(u), s = V().crossVectors(d, U).normalize(), h = V().crossVectors(s, d), a = of(w, u) / 2, b = of(t, u) / 2; rows.push(Array.from({ length: m }, (_, j) => { const q = (j + .5) / m * Math.PI * 2, x = Math.sign(Math.cos(q)) * Math.abs(Math.cos(q)) ** .5 * a, y = Math.sign(Math.sin(q)) * Math.abs(Math.sin(q)) ** .5 * b; return [p.x + s.x * x + h.x * y, p.y + s.y * x + h.y * y, p.z + s.z * x + h.z * y]; })); }
+    return this.net(rows, { ring: true, ends: true }); }
   both(fn) { fn(this); const M = this.M.clone(); this.M.multiply(new THREE.Matrix4().makeScale(-1, 1, 1)); fn(this); this.M = M; return this; }
   geo() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setAttribute('aM', new THREE.Float32BufferAttribute(this.m, 3)); g.setIndex(this.i); g.computeBoundingSphere(); return g; }
 }

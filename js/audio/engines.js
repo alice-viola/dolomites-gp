@@ -123,4 +123,36 @@ export const ENGINES = {
       menu: { far: .80, lag: .03, inn: .16, inC: 1300, shell: .1 },
     },
   },
+  // ---- the rally car: 1.62 litre turbocharged inline four, 285 hp, limiter at 7,500 rpm. The displacement is the one of the class, bore, stroke and rod are estimates.
+  // All four blow into one turbine, which takes the edge off the strokes (steep, smear, tail): a flat drone of orders 2 and 4 instead of a scream. Over it lie the whistle of the turbo, the straight-cut gears and, with the throttle closed, the bangs of the anti-lag system, which keeps the turbine turning.
+  turbo4: {
+    banks: 2, per: 2, fires: [0, 3600, 1800, 5400],
+    crank: 41.5, rod: 145, vc: 1 / 9.5, evo: 1220, evd: 2560, ivo: 2130, ivd: 2560,
+    swept: 4.05e-4, port: 1.25e-3, throat: 1.5e-3, runner: .29,
+    spread: [.07, -.05, -.04, .055], skew: [7, -8, -5, 9], reach: [.012, -.016, .018, -.010],
+    seat: [0, 3, 1, 2], seats: 4, side: [1, -1, 1, -1],
+    box: [[118, 2, .5], [212, 3, .4], [330, 3, .2], [455, 3, .5], [760, 3, .6], [980, 3, -.6], [1380, 3, .2], [1700, 3, -.4], [2300, 2.5, .3], [2900, 2.5, .3]],
+    k: { vary: 1, noise: .7, hiss: .5, steep: .95, look: 1.6e-4, smear: 2600, back: .42, echo: .6, blow: 7, valve: .5, prim: .55, tail: .8, rt: 2.2, spread: 2, uneven: 1.4, low: .7, scatter: .8, flutter: .08, drift: .004, turb: .11, wide: .3, pop: 1.3, whine: 3, rattle: .8, rock: .5 },
+    miss: .38, ease: .15, calm: [2100, 3300], head: .02, lull: .9, ve: [1800, 5200], up: [3200, 6600], bite: 1.3,
+    turbo: { rev: [1900, 4600], held: .62, tone: [3100, 8800], up: .22, down: .9, level: .030, dump: .10 },      // the turbine: blows from, fully from; what the anti-lag keeps of it with the throttle closed; its tone (Hz); seconds to speed up and to run down; loudness of the whistle, of the air let off when the throttle closes
+    shake: [7500, 0, .8], teeth: [44, 88, 30, 15], mesh: [12.1, 12.1, 15.4, 18.3, 21.0, 23.2], roll: 1.98,
+    idle: 1700, over: 2700, low: [2900, 1900], rest: [.18, .05], torque: 420, cuts: 4, dim: .3, hard: .06, crack: 3600, gap: .055, bangs: 1, boom: 1.3,
+    scale: 19250 / 7500, form: [720, 1.1, 1150], pres: [2500, 1], deep: 2.5, firm: 2, open: .5, lag: .045, blip: .8, quick: 1, slip: .015, sway: [.16, .18], thin: .05, mute: 1,
+    tin: [[1450, 7, 1], [2250, 9, 1], [3300, 9, .9], [4600, 8, .7]], cab: [[72, 2.5, 1], [124, 3, 1], [205, 3, .9], [360, 3.5, .5]],
+    level: [[0, -40], [1000, -30.5], [1700, -27], [2500, -23.8], [3500, -19.4], [4500, -16], [5500, -13.8], [6500, -12], [7500, -10.7], [7900, -10.5]],
+    views: {
+      chase: { far: .80, lag: .03, width: .16, corner: 2400, air: .5, top: 13000, form: 4, pres: 3, weight: 3, clat: .08, inn: .16, inC: 3000, refl: .34, body: .10, mech: .10, shell: 0 },
+      tcam: { far: .76, lag: .03, width: .16, corner: 2400, air: .5, top: 13500, form: 4, pres: 3, weight: 2, clat: .08, inn: .22, inC: 4200, refl: .36, body: .13, mech: .22, lf: .45, hf: .40, shell: 0 },
+      cockpit: { far: .78, lag: .02, width: .08, corner: 1000, air: .15, top: 4600, form: 2, pres: 0, weight: 4, inn: .20, inC: 1700, refl: .50, body: .40, mech: .50, clat: .22, roar: .2, lf: .30, hf: .05, wet: .25, car: 1.2, out: .12, pat: 1, gain: 1, shell: 0 },
+      trackside: { far: .84, lag: .03, corner: 2900, air: .6, top: 13500, form: 3, pres: 3, weight: 1, clat: .05, inn: .12, mech: .08, gain: 1.7, shell: 0 },
+      menu: { far: .86, lag: .03, inn: .14, inC: 1200, shell: 0 },
+    },
+  },
+};
+// ---- the two cars of the highest rally class: the same kind of four with a wider restrictor, 450 and 430 Nm, limiter at 8,500 rpm. motor: the electric motor of the hybrid one, heard only when the game sends it: its tone in Hz per m/s on the road, loudness when it pushes and when it charges. rise: how quickly a bang rises (Hz)
+ENGINES.rally1 = { ...ENGINES.turbo4,
+  k: { ...ENGINES.turbo4.k, pop: .8, steep: .87, whine: 3.4 }, calm: [2300, 3500], ve: [2000, 5600], up: [3600, 7200], turbo: { rev: [2000, 4700], held: .68, tone: [2900, 8300], up: .20, down: 1, level: .032, dump: .10 },
+  shake: [8500, 0, .8], mesh: [11.7, 11.7, 15.1, 18.4, 21.3, 23.6], roll: 2.04, idle: 1800, over: 2900, low: [3000, 2000], torque: 450, crack: 3900, rise: 1100, scale: 19250 / 8500,
+  level: [[0, -40], [1000, -30.5], [1800, -26.8], [2500, -24], [3500, -20], [4500, -16.9], [5500, -14.8], [6500, -13.1], [7500, -11.8], [8500, -10.7], [8900, -10.5]],
+  motor: { tone: 66, push: .020, charge: .011 }
 };

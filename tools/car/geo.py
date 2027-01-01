@@ -615,7 +615,7 @@ def fill(poly, step, holes=()):
     g = np.array([(lo[0] + (i + .5 * (j % 2)) * step, lo[1] + (j + .5) * step * .866) for j in range(ny + 1) for i in range(nx + 2)]); g = g[ins(g)]
     if len(g): d, _ = cKDTree(B).query(g); g = g[d > .55 * step]
     P = np.r_[B, g]; f = Delaunay(P + 1e-9 * np.random.RandomState(1).randn(*P.shape)).simplices; f = f[ins(P[f].mean(1))]
-    a = np.cross(P[f[:, 1]] - P[f[:, 0]], P[f[:, 2]] - P[f[:, 0]]); f[a < 0] = f[a < 0][:, ::-1]; return P, f[np.abs(a) > 1e-12]
+    u, w = P[f[:, 1]] - P[f[:, 0]], P[f[:, 2]] - P[f[:, 0]]; a = u[:, 0] * w[:, 1] - u[:, 1] * w[:, 0]; f[a < 0] = f[a < 0][:, ::-1]; return P, f[np.abs(a) > 1e-12]
 
 def plate(poly, t, surf, step=.03, edge=3, uvs=1., holes=()):
     """Thin panel: 2D outline, thickness (number or function of 2D points), surf(P2)->(n,3) mid surface. Rounded rim, optional holes."""

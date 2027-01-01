@@ -1,7 +1,7 @@
 // What the game does with a server: sends the drives, knows the places in the rankings, and holds the group of a race or a common drive. One object, game.net. Without a server its `on` stays false and it does nothing.
 import { Api } from './api.js'; import { Live } from './live.js'; import { Crew } from './crew.js'; import { TRACK } from '../world/place.js'; import { fmt, fmtD, BAD } from '../game/timing.js'; import { KIND } from '../game/vehicles.js';
 const $ = s => document.querySelector(s), set = (e, t) => { if (e._t !== t) { e._t = t; e.textContent = t; } };
-export const nth = n => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'), SETS = { all: 'All vehicles', car: 'Race cars', lm: 'Endurance', gt: 'GT', bikes: 'Motorbikes' }, allows = (s, k) => !KIND[k].alone && (s === 'all' || s === k || s === 'bikes' && (k === 'bike' || k === 'gp'));
+export const nth = n => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'), SETS = { all: 'All vehicles', car: 'Race cars', lm: 'Endurance', gt: 'GT', rally: 'Rally', bikes: 'Motorbikes' }, allows = (s, k) => !KIND[k].alone && (s === 'all' || s === k || s === 'rally' && KIND[k].many === 'Rally' || s === 'bikes' && (k === 'bike' || k === 'gp'));
 export class Online {
   constructor(game, store, opt) { this.g = game; this.opt = opt; this.api = new Api(store); this.placed = new Map(); this.state = ''; this.last = null; this.crew = new Crew(game); this.e = { sec: $('#sec'), name: $('#sec i'), time: $('#sec b'), delta: $('#sec u'), note: $('#sec small'), order: $('#order') }; }
   get on() { return this.api.on; }

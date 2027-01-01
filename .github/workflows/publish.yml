@@ -1,0 +1,62 @@
+# Every merge into main: the tests, then new maps to Cloudflare and the game to the VM. README, "Publish a change"
+name: Publish
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', LICENSE]
+  workflow_dispatch:
+    inputs:
+      try_map_key:
+        description: Send one map to Cloudflare again, to try the key
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: publish
+  cancel-in-progress: false
+jobs:
+  test:
+    name: Tests
+    uses: ./.github/workflows/test.yml
+  publish:
+    name: dolomitesgp.com
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment:
+      name: production
+      url: https://dolomitesgp.com
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: game-server
+          path: finished
+      - name: New maps to Cloudflare
+        env:
+          R2_ACCOUNT: ${{ secrets.R2_ACCOUNT }}
+          R2_KEY_ID: ${{ secrets.R2_KEY_ID }}
+          R2_KEY_SECRET: ${{ secrets.R2_KEY_SECRET }}
+          TRY: ${{ inputs.try_map_key }}
+        run: |
+          if [ "$TRY" = true ]; then MOST=1 ONLYSEND=1 sh tools/cloudflare.sh; fi
+          sh tools/cloudflare.sh
+      - name: The game to the VM
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+        run: |
+          [ -n "$DEPLOY_KEY" ] || { echo '::error::The secret DEPLOY_KEY is missing: README, Publish a change'; exit 1; }
+          K=$(mktemp); trap 'rm -f "$K"' EXIT; printf '%s\n' "$DEPLOY_KEY" > "$K"
+          sh server/vm/push.sh dolomitesgp.com finished/trentinogp-server "$K"
+      - name: The public page has this version
+        run: |
+          curl -fsS --retry 5 --retry-all-errors https://dolomitesgp.com/api/hello; echo
+          curl -fsS --retry 5 --retry-all-errors https://dolomitesgp.com/js/world/versions.js | cmp - js/world/versions.js
+          curl -fsS https://dolomitesgp.com/ | cmp - index.html

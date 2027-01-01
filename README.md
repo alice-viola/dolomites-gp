@@ -167,13 +167,17 @@ The packed maps can come from Cloudflare R2: `FAR` in `js/world/cloud.js` is the
 
 ## Publish a change
 
-GitHub Pages shows the `main` branch of this repository. Pack the big data files first (only needed when one of them changed), then commit and push:
+Every merge into `main` goes public by itself: GitHub runs the tests (`.github/workflows/test.yml`), sends new maps to Cloudflare and the game to the VM (`publish.yml`), and looks at https://dolomitesgp.com. A change of text files (`*.md`) alone publishes nothing.
 
-```bash
-sh tools/pack.sh
-```
+1. Make a branch. When a big data file changed, run `sh tools/pack.sh` and commit the packed files (`assets/**/*.gz`) with `js/world/versions.js`.
+2. Open a pull request. The tests take a few minutes: every vehicle on every race, the server with recorded drives, and the page of every race in a browser.
+3. Merge it. The server waits until no group is driving (half an hour at most), then the new version starts. If it does not answer, the earlier one comes back by itself.
 
-The public page updates one or two minutes after the push. Only the packed files (`assets/*.gz`) go to GitHub; the game takes the plain ones on localhost if they are there.
+The tests with pictures, sound and two browsers (`ui_test`, `live_test`, `online_test`, `sound_test`) need a graphics card: run them on your own computer.
+
+`sh server/vm/send.sh` still publishes from the Mac. It is needed when something in `server/vm` changes that belongs to the system (`*.service`, `setup.sh`).
+
+**Setting it up** (once): `sh server/vm/github.sh root@<address> <public key>` lets GitHub in. Its key can only send a version and install it. The environment `production` of the repository, open only to `main`, holds the secrets: `DEPLOY_KEY` (the private key) and, for new maps, `R2_ACCOUNT`, `R2_KEY_ID`, `R2_KEY_SECRET` (an R2 key with "Object Read & Write" for the bucket `dolomitesgp-maps` only).
 
 ## Folders
 

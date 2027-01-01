@@ -78,7 +78,7 @@ export class Engine {
     if (all || tc) missed[b] = Math.min(3, missed[b] + (tc ? 0 : .25) * (f + .1));
     else if (lit && missed[b] > .25 + 1.2 * Math.abs(this.rand())) { this.bang(b, (.35 + .42 * missed[b]) * (.75 + .35 * this.rand()) * (this.soft ? .45 : 1)); missed[b] = 0; }
     film[b] += (f - film[b]) * (1 - Math.exp(-nb * every / (f > film[b] ? .08 : .38)));               // fuel film on the ports, burns off in pops after the throttle closes
-    if (this.over > .5 && Math.abs(this.rand()) < every * (1.2 + 10 * Math.max(0, film[b] - .1))) this.bang(b, .2 + 1.3 * Math.abs(this.rand()) ** 2.5);
+    if (this.over > .5 && Math.abs(this.rand()) < every * (spec.crackle ?? 1) * (1.2 + 10 * Math.max(0, film[b] - .1))) this.bang(b, .2 + 1.3 * Math.abs(this.rand()) ** 2.5);
     this.burn[i] = lit ? Math.max(.03, e * weak + (weak < 1 ? .035 : 0)) : tc ? e * (this.soft ? spec.hard : spec.dim) : 0;
   }
   // The same for engines that fire every turn. They clean themselves badly: at low load much of what a cylinder has burnt stays inside and spoils the next charge. It skips turns until enough fresh gas has come in and then fires all the harder,
@@ -106,7 +106,7 @@ export class Engine {
     const c = this.cg, prim = k.prim / c * fs, tail = k.tail / c * fs, kq = c * spec.port / spec.swept * 1.1 * dt, tback = Math.round(tail);
     const { slow, bk } = this; if (k.drift) for (let i = 0; i < 3; i++) slow[i] += (this.rand() * 2.2 - slow[i]) * (1 - Math.exp(-n / sr / (i ? .5 : 1.8)));      // the gas in the pipes is never equally hot
     const up = lerp(k.low, 1, smooth(spec.up[0], spec.up[1], rpm)), sp = k.spread * up; this.odd = k.uneven * up; this.up = up; for (let i = 0; i < nc; i++) { D[i] = prim * (1 + spec.reach[i] * sp) * (1 + k.drift * (slow[0] + slow[1 + bank[i]])); bk[i] = Math.round(D[i]); }
-    const rt = k.rt, cj = 2 / (per + rt), kl = pole(k.smear, fs), kr = pole(k.end || 3400, fs), kn = pole(3000, fs), kn2 = pole(450, fs), kp = pole(1800, fs), steep = .877 * k.steep, refl = clamp(.93 - .55 * flow, .45, .93) * k.echo, gn = .16 * k.noise, back_ = k.back, vmax = 3 * os, vmin = 1 / vmax, look = Math.round(k.look * fs), look2 = Math.round(k.look * .5 * fs), khz = pole(2600 + 9000 * k.wide, fs), khz2 = pole(4200 + 14000 * k.wide, fs), gv = k.hiss * lerp(.8, k.turb, this.load);
+    const rt = k.rt, cj = 2 / (per + rt), kl = pole(k.smear, fs), kr = pole(k.end || 3400, fs), kn = pole(3000, fs), kn2 = pole(450, fs), kp = pole(spec.rise || 1800, fs), steep = .877 * k.steep, refl = clamp(.93 - .55 * flow, .45, .93) * k.echo, gn = .16 * k.noise, back_ = k.back, vmax = 3 * os, vmin = 1 / vmax, look = Math.round(k.look * fs), look2 = Math.round(k.look * .5 * fs), khz = pole(2600 + 9000 * k.wide, fs), khz2 = pole(4200 + 14000 * k.wide, fs), gv = k.hiss * lerp(.8, k.turb, this.load);
     // intake constants
     const isr = 1 / sr, ikq = 345 * spec.throat / spec.swept * isr, il = spec.runner / 345 * sr, ib = Math.round(il), kim = pole(3000, sr), ath = .02 + .75 * this.thr ** 1.4, bn = box.n, bb = box.b, ba = box.a1, bc = box.a2, by = box.y1, bz = box.y2;
     const kt = pole(420, sr), kr1 = pole(5200, sr), kr2 = pole(1500, sr), rd = Math.exp(-1 / (sr * .0005)), wh = this.wheel, me = this.mesh, dv = this.drive, nzin = .35 * this.thr * (1 - this.thr) * 4, gap = CYC / nc / (spec.taps || 2), dry = this.dry, loose = CYC * .45, [full, s1, s2] = spec.shake, rock = .3 * k.rock * (rpm / full) ** 2 * (.26 + .74 * this.load), [t2, t3, t4, t5] = teeth;

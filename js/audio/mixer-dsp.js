@@ -3,15 +3,15 @@
 import { SINE, clamp, lerp, smooth, db, pole, fade, Rng, Biquad, Modes } from './dsp.js';
 import { ENGINES } from './engines.js';
 import { Engine } from './engine-dsp.js';
-import { Voice } from './voice-dsp.js';
+import { Voice, levelAt } from './voice-dsp.js';
 import { Street, FlyBy } from './space-dsp.js';
-import { Road, Wind, Ambience, Shots, Rain } from './fx-dsp.js';
+import { Road, Wind, Ambience, Shots, Rain, Turbo, Cogs } from './fx-dsp.js';
 
 // Packed state: one Float32Array per game frame.
-export const FIELDS = ['rpm', 'throttle', 'torque', 'cut', 'clutch', 'speed', 'slipLong', 'slipLat', 'tyreLoad', 'roughness', 'wallL', 'wallR', 'height', 'tunnel', 'crowd', 'river', 'tsDist', 'tsRadial', 'tsPan', 'rain', 'limiter', 'shifting', 'gear', 'surface', 'track', 'dt'];
+export const FIELDS = ['rpm', 'throttle', 'torque', 'cut', 'clutch', 'speed', 'slipLong', 'slipLat', 'tyreLoad', 'roughness', 'wallL', 'wallR', 'height', 'tunnel', 'crowd', 'river', 'tsDist', 'tsRadial', 'tsPan', 'rain', 'boost', 'motor', 'limiter', 'shifting', 'gear', 'surface', 'track', 'dt'];
 const F = Object.fromEntries(FIELDS.map((k, i) => [k, i])), SURF = ['asphalt', 'cobble', 'grass', 'kerb'], RAMPED = F.limiter;
-// Lowest, highest and default value of the first 20 fields: whatever the game sends, the sound never breaks.
-const LOW = [0, 0, -900, 0, 0, 0, 0, 0, 0, 0, .3, .3, 0, 0, 0, 0, 1, -200, -1, 0], HIGH = [21000, 1, 900, 1, 1, 140, 2, 2, 4, 1, 60, 60, 80, 1, 1, 1, 2000, 200, 1, 1], DEF = [0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 60, 60, 0, 0, 0, 0, 60, 0, 0, 0];
+// Lowest, highest and default value of the first 22 fields: whatever the game sends, the sound never breaks.
+const LOW = [0, 0, -900, 0, 0, 0, 0, 0, 0, 0, .3, .3, 0, 0, 0, 0, 1, -200, -1, 0, 0, -1], HIGH = [21000, 1, 900, 1, 1, 140, 2, 2, 4, 1, 60, 60, 80, 1, 1, 1, 2000, 200, 1, 1, 1, 1], DEF = [0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 60, 60, 0, 0, 0, 0, 60, 0, 0, 0, 0, 0];
 const num = (v, i) => typeof v === 'number' && v === v ? clamp(i === F.slipLong || i === F.slipLat ? Math.abs(v) : v, LOW[i], HIGH[i]) : DEF[i];
 export function pack(s, out) {
   for (let i = 0; i < RAMPED; i++) out[i] = num(s[FIELDS[i]], i);
@@ -22,19 +22,19 @@ export function pack(s, out) {
 // One virtual microphone per view, see voice-dsp.js. ex: exhaust, far: level of the far bank (1 = both equal: pure order 5, lower = more of the 2.5 / 7.5 howl), lag: its extra path (ms), width: stereo,
 // corner/air: treble shelf (Hz, amount at full load), top: roll-off, form/pres: resonance of exhaust and airbox at 1480 and 3000 Hz (dB), weight: low shelf below 420 Hz (dB), refl: reflections of the bodywork, inn/inC: intake level and corner,
 // mech, clat, body: gears, valve train, chassis, roar: rumble of the jet, drive: overload of the microphone, off: how much quieter with the throttle closed (dB), gain: dB,
-// shell: ring of expansion chambers, lf/hf: wind, wet: share of the street, along: distance to the car, car: tyres and impacts, out/pat: rain around the listener and its patter on helmet and bodywork.
+// shell: ring of expansion chambers, cog: straight-cut gears against the engine (dB, only with cogs in engines.js), lf/hf: wind, wet: share of the street, along: distance to the car, car: tyres and impacts, out/pat: rain around the listener and its patter on helmet and bodywork.
 export const VIEWS = {
-  chase:     { ex: 1,  far: .26, lag: .10, width: .22, corner: 3400, air: 1.4, top: 17000, form: 1.5, pres: 6, weight: 2, refl: 0.34, inn: 0.2, inC: 4200, mech: 0.05, clat: 0.2, body: 0.1, roar: 0.1, drive: 8, off: 5, gain: 0, lf: .11, hf: .20, wet: 1,  along: 6,  car: 1,  out: 1, pat: 0, shell: .5 },
-  tcam:      { ex: 1,  far: 0.12, lag: .06, width: .20, corner: 3400, air: 1.4, top: 17000, form: 0, pres: 6, weight: 2, refl: 0.45, inn: 0.32,  inC: 6500, mech: 0.12, clat: 0.25, body: 0.14, roar: 0.12, drive: 8, off: 5, gain: .4, lf: .42, hf: .40, wet: .7, along: 3,  car: .7, out: .8, pat: .75, shell: .5 },
-  cockpit:   { ex: 1,  far: 0.15, lag: .05, width: .16, corner: 2300, air: 1.2, top: 12500, form: 0, pres: 5.5, weight: 2, refl: 0.45,  inn: .28,  inC: 5200, mech: 0.25, clat: 0.3, body: 0.18, roar: 0.08, drive: 7, off: 5, gain: -.6, lf: .80, hf: .30, wet: .45, along: 3, car: .8, out: .45, pat: 1, shell: .5 },
-  trackside: { ex: 1,  far: 0.45, lag: .05, width: 0,   corner: 3600, air: 1.6, top: 16000, form: 1, pres: 5, weight: 0, refl: 0.35, inn: 0.15, inC: 4200, mech: .05, clat: .20, body: .10, roar: 0.08, drive: 6, off: 5, gain: 1, lf: .10, hf: .30, wet: .8, along: 10, car: .8, out: 1, pat: 0, shell: .5 },
-  menu:      { ex: .8, far: 0.35,  lag: .10, width: .2,  corner: 1400, air: 0,  top: 4500,  form: 0, pres: 0, weight: 0, refl: 0.5, inn: .15, inC: 1200, mech: .03, clat: .20, body: .10, roar: 0.04, drive: 3, off: 4, gain: -3, lf: 0,  hf: 0,   wet: .9, along: 25, car: .4, out: 1, pat: 0, shell: .5 },
+  chase:     { ex: 1,  far: .26, lag: .10, width: .22, corner: 3400, air: 1.4, top: 17000, form: 1.5, pres: 6, weight: 2, refl: 0.34, inn: 0.2, inC: 4200, mech: 0.05, clat: 0.2, body: 0.1, roar: 0.1, drive: 8, off: 5, gain: 0, lf: .11, hf: .20, wet: 1,  along: 6,  car: 1,  out: 1, pat: 0, shell: .5, cog: 0 },
+  tcam:      { ex: 1,  far: 0.12, lag: .06, width: .20, corner: 3400, air: 1.4, top: 17000, form: 0, pres: 6, weight: 2, refl: 0.45, inn: 0.32,  inC: 6500, mech: 0.12, clat: 0.25, body: 0.14, roar: 0.12, drive: 8, off: 5, gain: .4, lf: .42, hf: .40, wet: .7, along: 3,  car: .7, out: .8, pat: .75, shell: .5, cog: 1 },
+  cockpit:   { ex: 1,  far: 0.15, lag: .05, width: .16, corner: 2300, air: 1.2, top: 12500, form: 0, pres: 5.5, weight: 2, refl: 0.45,  inn: .28,  inC: 5200, mech: 0.25, clat: 0.3, body: 0.18, roar: 0.08, drive: 7, off: 5, gain: -.6, lf: .80, hf: .30, wet: .45, along: 3, car: .8, out: .45, pat: 1, shell: .5, cog: 2.5 },
+  trackside: { ex: 1,  far: 0.45, lag: .05, width: 0,   corner: 3600, air: 1.6, top: 16000, form: 1, pres: 5, weight: 0, refl: 0.35, inn: 0.15, inC: 4200, mech: .05, clat: .20, body: .10, roar: 0.08, drive: 6, off: 5, gain: 1, lf: .10, hf: .30, wet: .8, along: 10, car: .8, out: 1, pat: 0, shell: .5, cog: -4 },
+  menu:      { ex: .8, far: 0.35,  lag: .10, width: .2,  corner: 1400, air: 0,  top: 4500,  form: 0, pres: 0, weight: 0, refl: 0.5, inn: .15, inC: 1200, mech: .03, clat: .20, body: .10, roar: 0.04, drive: 3, off: 4, gain: -3, lf: 0,  hf: 0,   wet: .9, along: 25, car: .4, out: 1, pat: 0, shell: .5, cog: -20 },
 };
 const VK = Object.keys(VIEWS.chase), V = Object.fromEntries(VK.map((k, i) => [k, i])), table = (name, spec) => Float64Array.from(VK, k => spec.views[name]?.[k] ?? VIEWS[name][k]), CH = 32;      // an engine may bring its own values for a view
 
 export class GameSound {
   constructor(sr, seed = 7) {
-    this.sr = sr; this.seed = seed; this.name = 'v10'; this.spec = ENGINES.v10; this.eco = false; this.next = null; this.eg = 1; this.eng = new Engine(sr, { spec: this.spec, seed }); this.street = new Street(sr); this.fly = new FlyBy(sr); this.road = new Road(sr); this.wind = new Wind(sr); this.amb = new Ambience(sr); this.rain = new Rain(sr); this.shots = new Shots(sr); this.rng = new Rng(seed + 90); this.mic = new Voice(sr, seed + 90); this.vp = { ...VIEWS.chase };
+    this.sr = sr; this.seed = seed; this.name = 'v10'; this.spec = ENGINES.v10; this.eco = false; this.next = null; this.eg = 1; this.eng = new Engine(sr, { spec: this.spec, seed }); this.street = new Street(sr); this.fly = new FlyBy(sr); this.road = new Road(sr); this.wind = new Wind(sr); this.turbo = new Turbo(sr); this.cogs = new Cogs(sr); this.hot = 0; this.amb = new Ambience(sr); this.rain = new Rain(sr); this.shots = new Shots(sr); this.rng = new Rng(seed + 90); this.mic = new Voice(sr, seed + 90); this.vp = { ...VIEWS.chase };
     const f = n => new Float64Array(n), b = () => new Float32Array(CH);
     this.cur = f(FIELDS.length); this.tgt = f(FIELDS.length); this.stp = f(FIELDS.length); this.left = 0; this.dt = 1 / 60; this.quiet = 1e9; this.live = 0;
     const idle = pack({ rpm: 0 }, new Float32Array(FIELDS.length)); this.cur.set(idle); this.tgt.set(idle);
@@ -63,7 +63,7 @@ export class GameSound {
     if (!ENGINES[name] || name === (this.next?.name ?? this.name)) return; if (name === this.name) { this.next = null; return; } const { sr, seed } = this, spec = ENGINES[name];
     this.next = { name, spec, eng: new Engine(sr, { spec, seed, ...(this.eco ? { os: this.eng.os } : {}) }), mic: new Voice(sr, seed + 90, spec) }; if (now) this.change(true);
   }
-  change(snap = false) { const { name, spec, eng, mic } = this.next, a = this.eng; this.next = null; for (const q of ['fill', 'load', 'thr', 'wheel']) eng[q] = a[q]; Object.assign(this, { name, spec, eng, mic, rpm: 0, shiftT: 0, blip: 0, blipT: 0, pops: 0, osc: 0, open: 0, wasCut: 0, wasShift: false, sinceUp: 9, sinceDown: 9 }); this.setView(this.view, snap); }
+  change(snap = false) { const { name, spec, eng, mic } = this.next, a = this.eng; this.next = null; for (const q of ['fill', 'load', 'thr', 'wheel']) eng[q] = a[q]; Object.assign(this, { name, spec, eng, mic, rpm: 0, shiftT: 0, blip: 0, blipT: 0, pops: 0, osc: 0, open: 0, wasCut: 0, wasShift: false, sinceUp: 9, sinceDown: 9, whistle: null, hum: null, hot: 0, turbo: new Turbo(this.sr), cogs: new Cogs(this.sr) }); this.setView(this.view, snap); }
   setVolume(o) { for (const k in this.vol) if (Number.isFinite(o[k])) this.vol[k] = clamp(o[k], 0, 2); }
   // Half the oversampling: a little more grit at the very top, almost half the engine's cost.
   economy() { const a = this.eng; if (a.os < 3) return false; const b = this.eng = new Engine(this.sr, { spec: this.spec, os: a.os / 2 }); this.eco = true; Object.assign(b.k, a.k); for (const q of ['th', 'rpm', 'fill', 'load', 'thr', 'over', 'cg', 'drive', 'wheel', 'mesh']) b[q] = a[q]; return true; }
@@ -73,8 +73,9 @@ export class GameSound {
     const { shots: s, amb, eng, rng } = this, r = () => .85 + .3 * rng.uni();
     switch (name) {
       case 'upshift': this.shiftT = this.spec.gap || .034; this.sinceUp = 0; s.hit('clunk', .7 * g, 0); break;
-      case 'downshift': this.sinceDown = 0; this.blipT = .1; s.hit('clunk', 1 * g, 0); this.pops = (3 + (rng.uni() * 4 | 0)) * (this.spec.bangs ?? 1); break;
-      case 'backfire': if (this.spec.foot && this.shiftT > this.spec.gap - .02 && !this.held) { this.held = [g, pan]; break; } this.held = null; eng.bang(rng.uni() < .5 ? 0 : 1, 2.2 * g * r()); eng.bang(rng.uni() < .5 ? 0 : 1, 1.2 * g * r()); s.hit('boom', .55 * g * (this.spec.boom || 1), pan); break;
+      case 'downshift': this.sinceDown = 0; this.blipT = .1; s.hit('clunk', 1 * g, 0); this.pops = (3 + (rng.uni() * 4 | 0)) * (this.spec.bangs ?? 1) + (this.spec.lag2 && rng.uni() < .3 ? 1 : 0); break;
+      case 'handbrake': s.hit('clunk', .55 * g, 0); break;
+      case 'backfire': if (this.spec.lag2 && this.tgt[F.throttle] < .3 && this.sinceDown > .05) { s.hit('lag', this.spec.lag2.gain * (.6 + .5 * rng.uni()) * (.6 + .4 * this.hot) * Math.min(1, .2 + 1.6 * g), pan); break; } /* anti-lag: with the throttle closed the fuel goes on burning in the manifold to keep the turbine turning, one bang with every flame, as strong as the flame */ if (this.spec.foot && this.shiftT > this.spec.gap - .02 && !this.held) { this.held = [g, pan]; break; } this.held = null; eng.bang(rng.uni() < .5 ? 0 : 1, 2.2 * g * r()); eng.bang(rng.uni() < .5 ? 0 : 1, 1.2 * g * r()); s.hit('boom', .55 * g * (this.spec.boom || 1), pan); break;
       case 'wall': s.hit('wall', g * r(), pan); if (g > .6) s.hit('scrape', g * .5, pan); break;
       case 'scrape': case 'bottom': case 'kerbhit': s.hit(name, g * r(), pan); break;
       case 'land': s.hit('land', g * r(), pan); if (g > .7) s.hit('bottom', g * .5, pan); break;
@@ -101,7 +102,7 @@ export class GameSound {
     this.controls(dt, spd, thr0, lost && menu ? this.spec.idle : lost ? 0 : cur[F.rpm], lost);
     this.live_ += ((lost && !menu ? 0 : 1) - this.live_) * (1 - Math.exp(-dt / .12));
     { const q = ts ? clamp(cur[F.tsRadial] / Math.max(12, spd), -1, 1) : 1; this.asp += (Math.sqrt(1 - q * q) - this.asp) * (1 - Math.exp(-dt / .03)); }
-    eng.run(n, this.rpm); this.voice(n, spd); if (this.next || this.eg < 1) this.swap(n);
+    eng.run(n, this.rpm); this.voice(n, spd); if (this.spec.lag2) this.turbo.run(eL, eR, n, lost ? 0 : cur[F.boost], thr0, dt, this.view === 'cockpit' ? .5 : 1); if (this.spec.cogs) this.cogs.run(eL, eR, n, this.spec.cogs, this.rpm, lost || cur[F.shifting] || cur[F.clutch] < .3 ? 0 : Math.min(cur[F.gear], 6) | 0, eng.load, 10 ** ((levelAt(this.rpm, this.spec.level) + v[V.cog]) / 20), dt); if (this.next || this.eg < 1) this.swap(n);
     L.fill(0); R.fill(0); fL.fill(0); fR.fill(0); aL.fill(0); aR.fill(0);
 
     // car effects
@@ -126,6 +127,7 @@ export class GameSound {
   // Driver aids and driveline: turns game state into what each cylinder does.
   controls(dt, spd, thr0, rpm0, lost) {
     const { cur, eng, rng, spec } = this; this.sinceUp += dt; this.sinceDown += dt;
+    if (spec.lag2) this.hot = clamp(this.hot + (thr0 > .3 ? dt * cur[F.boost] / spec.lag2.fill : -dt / spec.lag2.last));
     // auto-blip: rev match on a downshift even if the game keeps the throttle closed
     if (this.blipT > 0) this.blipT -= dt; this.blip += ((this.blipT > 0 ? spec.blip : 0) - this.blip) * (1 - Math.exp(-dt / (this.blipT > 0 ? .008 : .022)));
     const thr1 = clamp(Math.max(thr0, this.blip)); this.shiftT -= dt;
@@ -154,7 +156,19 @@ export class GameSound {
   }
 
   // Engine stems through the microphone of the current view: eL, eR.
-  voice(n, v) { const { v: t, vp } = this; for (let i = 0; i < VK.length; i++) vp[VK[i]] = t[i]; this.mic.run(n, this.eng, vp, this.rpm, v, this.asp, this.eL, this.eR, this.open); }
+  voice(n, v) { const { v: t, vp } = this; for (let i = 0; i < VK.length; i++) vp[VK[i]] = t[i]; this.mic.run(n, this.eng, vp, this.rpm, v, this.asp, this.eL, this.eR, this.open); if (this.spec.turbo) this.turbine(n, vp); if (this.spec.motor) this.electric(n, vp, v); }
+  // A turbo engine: the whistle of the turbine, which speeds up behind the throttle and runs down slowly, and the air that is let off when the throttle closes.
+  turbine(n, vp) {
+    const { eL, eR, eng, sr, rng } = this, q = this.spec.turbo, w = this.whistle ||= { x: 0, p: 0, a: 0, air: 0, was: 0, lo: 0, hi: 0, j: 0 }, dt = n / sr, on = this.live_, thr = eng.thr, to = smooth(q.rev[0], q.rev[1], this.rpm) * Math.max(Math.min(1, thr * 1.4), q.held * (this.over > .3 ? 1 : .35));
+    w.x += (to - w.x) * (1 - Math.exp(-dt / (to > w.x ? q.up : q.down))); if (w.was > .55 && thr < .3 && w.x > .45) { w.air = w.x; w.was = 0; } else w.was += (thr - w.was) * (1 - Math.exp(-dt / .03)); w.air *= Math.exp(-dt / .085); w.j += (rng.next() - w.j) * .2;
+    const near = .55 + 1.6 * vp.mech, a1 = q.level * near * w.x ** 2.2 * (1 + .12 * w.j), a0 = w.a, d = Math.PI * 2 * (q.tone[0] + (q.tone[1] - q.tone[0]) * w.x ** 1.5) * (1 + .002 * w.j) / sr, k0 = pole(900, sr), k1 = pole(5200, sr), g = q.dump * near * w.air; w.a = a1;
+    for (let i = 0; i < n; i++) { w.p += d; if (w.p > 6.283185307179586) w.p -= 6.283185307179586; w.lo += k1 * (rng.next() - w.lo); w.hi += k0 * (w.lo - w.hi); const s = (Math.sin(w.p) * (a0 + (a1 - a0) * i / n) + (w.lo - w.hi) * g) * on; eL[i] += s; eR[i] += s; }
+  }
+  // The electric motor of a hybrid car turns with the wheels: a thin, rising tone and its octave while it pushes, a softer one while it charges.
+  electric(n, vp, v) {
+    const { eL, eR, sr, cur } = this, q = this.spec.motor, w = this.hum ||= { p: 0, a: 0, f: 0 }, m = cur[F.motor], to = (.55 + 1.6 * vp.mech) * (m > 0 ? q.push * m : q.charge * -m) * smooth(3, 14, v) * this.live_, a0 = w.a, a1 = w.a += (to - w.a) * (1 - Math.exp(-n / sr / .05)), f0 = w.f || v, f1 = w.f = f0 + (v - f0) * (1 - Math.exp(-n / sr / .03)); if (a1 < 1e-6 && a0 < 1e-6) return;
+    for (let i = 0; i < n; i++) { const u = i / n; w.p += Math.PI * 2 * q.tone * (f0 + (f1 - f0) * u) / sr; if (w.p > 6.283185307179586) w.p -= 6.283185307179586; const s = (a0 + (a1 - a0) * u) * (Math.sin(w.p) + .45 * Math.sin(2 * w.p)); eL[i] += s; eR[i] += s; }
+  }
   // the change of engines, see setEngine
   swap(n) { const { eL, eR, sr } = this, to = this.next ? 0 : 1, st = 1 / ((to ? .12 : .03) * sr); let g = this.eg; for (let i = 0; i < n; i++) { g = to ? Math.min(1, g + st) : Math.max(0, g - st); const q = g * g * (3 - 2 * g); eL[i] *= q; eR[i] *= q; } this.eg = g; if (!to && g === 0) this.change(); }
 

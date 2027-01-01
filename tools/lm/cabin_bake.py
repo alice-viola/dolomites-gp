@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
-"""Bakes the inside of the endurance car: python3 tools/lm/cabin_bake.py [--fast]   ->  assets/car/cabin0.bin (parts: cabin.py, shown by js/car/cabin.js). With --gt the one of the GT car: tools/gt/inside.py -> gtcabin0.bin"""
+"""Bakes the inside of the endurance car: python3 tools/lm/cabin_bake.py [--fast]   ->  assets/car/cabin0.bin (parts: cabin.py, shown by js/car/cabin.js). With --gt the one of the GT car: tools/gt/inside.py -> gtcabin0.bin, with --rally the one of the rally car: tools/rally/inside.py -> tremalzocabin0.bin (--rally pasubio or zugna: tools/rally1/inside.py -> pasubiocabin0.bin, zugnacabin0.bin)"""
 import sys, os, time, hashlib, pickle, tempfile, inspect
-HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[0:1] = [os.path.join(HERE, '../car')]; GT = '--gt' in sys.argv; sys.path += [os.path.join(HERE, '../gt')] * GT + [HERE]      # tools/car first: "body" is the one of the V10 car
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[0:1] = [os.path.join(HERE, '../car')]; OF = 'gt' if '--gt' in sys.argv else 'rally' if '--rally' in sys.argv else ''; NAME = OF and next((a for a in sys.argv[1:] if a in ('pasubio', 'zugna')), 'tremalzo' if OF == 'rally' else OF); OF = 'rally1' if NAME in ('pasubio', 'zugna') else OF; sys.path += [os.path.join(HERE, '../' + OF)] * bool(OF) + [HERE]      # tools/car first: "body" is the one of the V10 car
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 import pack
-if GT: import inside as C
+if OF: import inside as C
 else: import cabin as C
 from geo import *
 from wheels import bone
-FAST = '--fast' in sys.argv; OUT = os.path.join(os.environ.get('LM_OUT', os.path.join(HERE, '../../assets/car')), 'gtcabin0.bin' if GT else 'cabin0.bin'); CACHE = os.environ.get('LM_CCACHE', os.path.join(tempfile.gettempdir(), 'gt-cabin' if GT else 'lm-cabin')); os.makedirs(CACHE, exist_ok=True); T0 = time.time()
+FAST = '--fast' in sys.argv; OUT = os.path.join(os.environ.get('LM_OUT', os.path.join(HERE, '../../assets/car')), NAME + 'cabin0.bin'); CACHE = os.environ.get('LM_CCACHE', os.path.join(tempfile.gettempdir(), (NAME or 'lm') + '-cabin')); os.makedirs(CACHE, exist_ok=True); T0 = time.time()
 def say(*a): print('%6.1fs' % (time.time() - T0), *a, flush=True)
 text = lambda p: open(os.path.join(HERE, p)).read()
 SRC = {k: inspect.getsource(f) for k, f in C.PARTS.items()}; head = text('cabin.py')
 for q in SRC.values(): head = head.replace(q, '')
-BASE = head + text('../car/geo.py') + (text('../gt/inside.py') + text('../gt/dims.py') if GT else text('dims.py')); SHAPE = text('../gt/shape.py') if GT else text('shape.py') if os.path.exists(os.path.join(HERE, 'shape.py')) else ''
+BASE = head + text('../car/geo.py') + ((text('../rally/inside.py') if OF == 'rally1' else '') + text(f'../{OF}/inside.py') + text(f'../{OF}/dims.py') if OF else text('dims.py')); SHAPE = text(f'../{OF}/shape.py') if OF else text('shape.py') if os.path.exists(os.path.join(HERE, 'shape.py')) else ''
 def make(k):
     """One part, cached by its own source text (and by the shape of the body, if it depends on it)."""
     h = hashlib.sha1((BASE + SRC[k] + ('' if k in C.FIXED else SHAPE)).encode()).hexdigest()[:16]; p = f'{CACHE}/{k}-{h}.pkl'
@@ -26,6 +26,7 @@ def ik(S, W, l1, l2, pole):
     d = W - S; L = min(np.linalg.norm(d), (l1 + l2) * .999); d /= np.linalg.norm(d); a = (l1 * l1 - l2 * l2 + L * L) / (2 * L); p = pole - d * (pole @ d); return S + d * a + p / np.linalg.norm(p) * np.sqrt(max(l1 * l1 - a * a, 0))
 def rest():
     R = {i: np.eye(4) for i in C.B.values()}; R[C.B['wheel']] = R[C.B['haL']] = R[C.B['haR']] = C.WH; R[C.B['head']] = T4(C.HEAD); R[C.B['lever']] = T4(C.PIVOT, rz=-C.TILT)
+    if 'pull' in C.B: R[C.B['pull']] = T4(C.PULL[:3])
     for s, u, f in ((1, 'uaR', 'faR'), (-1, 'uaL', 'faL')):
         W = (C.WH @ np.r_[C.WRIST * [s, 1, 1], 1])[:3]; S = C.SHO * [s, 1, 1] + [C.X0, 0, 0]; E = ik(S, W, C.L1, C.L2, np.array([C.POLE[0] * s, C.POLE[1], C.POLE[2]])); fr = lambda a, b: frame(a, x=np.cross((b - a) / np.linalg.norm(b - a), [0, 0, 1.]), y=b - a); R[C.B[u]] = fr(S, E); R[C.B[f]] = fr(E, W)
     return R

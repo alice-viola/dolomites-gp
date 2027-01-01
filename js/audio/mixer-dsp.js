@@ -101,7 +101,7 @@ export class GameSound {
     this.controls(dt, spd, thr0, lost && menu ? this.spec.idle : lost ? 0 : cur[F.rpm], lost);
     this.live_ += ((lost && !menu ? 0 : 1) - this.live_) * (1 - Math.exp(-dt / .12));
     { const q = ts ? clamp(cur[F.tsRadial] / Math.max(12, spd), -1, 1) : 1; this.asp += (Math.sqrt(1 - q * q) - this.asp) * (1 - Math.exp(-dt / .03)); }
-    eng.run(n, this.rpm); this.voice(n, spd); if (this.spec.lag2) this.turbo.run(eL, eR, n, lost ? 0 : cur[F.boost], thr0, dt); if (this.spec.cogs) this.cogs.run(eL, eR, n, this.spec.cogs, this.rpm, lost || cur[F.shifting] || cur[F.clutch] < .3 ? 0 : Math.min(cur[F.gear], 6) | 0, eng.load, 10 ** ((levelAt(this.rpm, this.spec.level) + v[V.cog]) / 20), dt); if (this.next || this.eg < 1) this.swap(n);
+    eng.run(n, this.rpm); this.voice(n, spd); if (this.spec.lag2) this.turbo.run(eL, eR, n, lost ? 0 : cur[F.boost], thr0, dt, this.view === 'cockpit' ? .5 : 1); if (this.spec.cogs) this.cogs.run(eL, eR, n, this.spec.cogs, this.rpm, lost || cur[F.shifting] || cur[F.clutch] < .3 ? 0 : Math.min(cur[F.gear], 6) | 0, eng.load, 10 ** ((levelAt(this.rpm, this.spec.level) + v[V.cog]) / 20), dt); if (this.next || this.eg < 1) this.swap(n);
     L.fill(0); R.fill(0); fL.fill(0); fR.fill(0); aL.fill(0); aR.fill(0);
 
     // car effects

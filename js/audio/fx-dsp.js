@@ -59,15 +59,14 @@ export class Road {
   }
 }
 
-// The turbine of a turbo: a rush of air that climbs while the wheel gathers speed and is gone once the pressure stands (then the engine covers it), and the sneeze of the valve when the throttle closes on a full pipe.
+// The valve of a turbo: with the throttle open nothing of the turbine is heard, the engine covers it. When the throttle closes on a full pipe, the pressure leaves through the valve: a short, light breath of air, dull as it ends, and cut off when the throttle opens again.
 export class Turbo {
-  constructor(sr) { this.sr = sr; this.rng = new Rng(21); this.b = this.w = this.u = this.puff = this.t = this.last = 0; this.bp = new Biquad(sr); this.air = new Biquad(sr); this.a = buf(); this.o = buf(); }
-  /** boost 0..1, thr: throttle */
-  run(L, R, n, boost, thr, dt) {
-    const { a, o, rng } = this; this.b += (boost - this.b) * Math.min(1, dt * 9); if (thr < .25 && this.last > .45 && this.b > .35 && this.puff < .1) { this.puff = Math.min(1, this.b * 1.1); this.t = 0; } this.last += (thr - this.last) * Math.min(1, dt * 22);
-    const w0 = this.w; this.w += (this.b - w0) * Math.min(1, dt * (this.b > w0 ? 7 : 1.2)); const w = this.w, want = smooth(.15, 1.3, (w - w0) / dt); this.u += (want - this.u) * Math.min(1, dt / (want > this.u ? .05 : .16)); if (this.u < .004 && this.puff < .004) return; rng.fill(a, n); o.fill(0);
-    if (this.puff > .004) { this.t += dt; const fl = .55 + .45 * Math.cos(this.t * 2 * Math.PI * 23); this.bp.bp(1500 + 2300 * this.puff, .8).mix(a, o, n, .16 * this.puff * fl); this.puff *= Math.exp(-dt / .11); }
-    this.air.bp(900 + 3000 * w, 3).mix(a, o, n, .3 * this.u * w); for (let i = 0; i < n; i++) { L[i] += o[i]; R[i] += o[i] * .92; }
+  constructor(sr) { this.sr = sr; this.rng = new Rng(21); this.b = this.puff = this.e = this.last = 0; this.air = new Biquad(sr); this.a = buf(); this.o = buf(); }
+  /** boost 0..1, thr: throttle, g: how much of it reaches the listener */
+  run(L, R, n, boost, thr, dt, g = 1) {
+    const { a, o, rng } = this; this.b += (boost - this.b) * Math.min(1, dt * 9); if (thr < .25 && this.last > .45 && this.b > .35 && this.puff < .1) this.puff = Math.min(1, this.b * 1.1); this.last += (thr - this.last) * Math.min(1, dt * 22);
+    this.puff *= Math.exp(-dt / (thr > .4 ? .03 : .15)); if (this.puff < .002) { this.puff = 0; if (this.e < .0005) return; }
+    rng.fill(a, n); o.fill(0); this.air.bp(2600 + 3800 * this.puff, .42).mix(a, o, n, .3 * g); const k = pole(60, this.sr); let e = this.e; for (let i = 0; i < n; i++) { e += k * (this.puff - e); const y = o[i] * e; L[i] += y; R[i] += y * .92; } this.e = e;
   }
 }
 // Straight-cut gears: every tooth meets the next one over its whole width at once, and that sings. The note follows the turning shafts, not the firing of the engine, so it jumps with every gear and climbs with the speed of the car.

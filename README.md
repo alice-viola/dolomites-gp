@@ -33,7 +33,7 @@ The start page offers **Free drive** and **Time attack**. The bar at the bottom 
 | Mode | What it does |
 |---|---|
 | Free drive | No clock. Eighteen places on the map to start from; keys 1–9 jump to nine places of the same road |
-| Time attack | One of three routes, standing start, three sectors, best time saved, against the ghost of the autopilot, of your best run, or of nobody |
+| Time attack | One of the eight routes, chosen in a carousel (arrow keys, gamepad, mouse wheel, a drag, or its arrows and dots), standing start, three sectors, best time saved, against the ghost of the autopilot, of your best run, or of nobody |
 | Just watch the autopilot drive it (in Time attack) | The autopilot drives, TV cameras follow |
 
 **Vehicle** in the bar goes through all cars and motorbikes; a click on its name opens the garage. Each type of vehicle has its own best times and its own ghost. A new type is one more entry in `js/game/vehicles.js`. The address also accepts `?vehicle=lm` (endurance car), `gt` (GT car), `rally`, `tremalzo`, `pasubio` and `zugna` (rally cars), `gp` (500), `bike` (600) and `sim` (V10 Simulation).

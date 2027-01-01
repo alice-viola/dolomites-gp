@@ -1,0 +1,70 @@
+# The tests for every pull request, and before every publication (publish.yml). They see no secrets.
+name: Tests
+on:
+  pull_request:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  server:
+    name: Server and recorded drives
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: The list of versions fits the maps
+        run: node tools/maps.mjs && git diff --exit-code --stat js/world/versions.js
+      - name: Build the server
+        run: cargo build --release --locked
+        working-directory: server
+      - name: Every vehicle on every race, checked by the server
+        run: |
+          find assets -name '*.gz' -exec gunzip -k {} +
+          server/target/release/trentinogp-server --game . --data "$(mktemp -d)" --http 8820 --https 8821 > server.txt 2>&1 &
+          for i in $(seq 1 20); do curl -fs http://localhost:8820/api/hello && break; sleep 1; done; echo
+          printf '%s\n' lap rovereto garda polsa bondone stua | xargs -P 3 -I {} sh -c 'TRACK={} node tools/judge_test.mjs http://localhost:8820' || { cat server.txt; exit 1; }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: game-server
+          path: server/target/release/trentinogp-server
+          if-no-files-found: error
+          retention-days: 5
+  race:
+    name: Race
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        race: [lap, rovereto, garda, polsa, bondone, stua]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: All vehicles drive it
+        run: sh tools/race_test.sh ${{ matrix.race }}
+      - name: The page opens in a browser
+        env:
+          CHROME: google-chrome
+          ANGLE: swiftshader
+          NODRAW: 1
+          LIMIT: 150
+        run: |
+          python3 serve.py > /dev/null 2>&1 &
+          sleep 1; sh tools/page_test.sh ${{ matrix.race }}
+  all:
+    name: All tests
+    needs: [server, race]
+    if: always()
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - run: '[ "${{ needs.server.result }} ${{ needs.race.result }}" = "success success" ]'

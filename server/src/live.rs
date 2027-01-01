@@ -199,6 +199,15 @@ impl Hub {
             (s.public && s.count() < SEATS && s.seats.iter().flatten().any(|m| m.out.is_some())).then(|| json!({ "code": r.code, "host": host.name, "mode": s.mode, "race": s.race, "kinds": s.kinds, "rounds": s.rounds, "players": s.count(), "seats": SEATS, "racing": s.phase == Phase::Race }))
         }).take(20).collect()
     }
+    /// Groups that a restart of the server would disturb, also the private ones: in a race, or driving together. server/vm/install.sh waits for them.
+    pub fn busy(&self) -> usize {
+        let l: Vec<_> = self.rooms.lock().unwrap().values().cloned().collect();
+        l.iter().filter(|r| {
+            let s = r.st.lock().unwrap();
+            let n = s.seats.iter().flatten().filter(|m| m.out.is_some()).count();
+            n > 0 && s.phase == Phase::Race || n > 1 && s.mode == "drive"
+        }).count()
+    }
     fn make(self: &Arc<Self>, v: &Value) -> Option<Arc<Room>> {
         let mut m = self.rooms.lock().unwrap();
         if m.len() >= 400 {

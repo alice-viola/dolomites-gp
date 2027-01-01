@@ -2,17 +2,18 @@
 // node tools/shot.mjs <url> [--size 1280x720] [--wait "js expression"] [--timeout 60] [--log] step...
 //   environment SWAP=js/gfx/pipeline.js=my/copy.js,...  serves a local copy in place of a file: try a change without touching the live game
 //   environment OPTS='{"v":3,"vehicle":"car"}'  the options that the game finds saved on its first start
+//   environment NODRAW=1  everything but the drawing: for a computer without a graphics card (with ANGLE=swiftshader). The pictures stay black, but files, shaders and menus are checked
 //   step = eval:<js>   (awaited, result printed)   |   shot:<file.png|jpg>   |   sleep:<ms>   |   prof:<ms>   |   key:<code>, down:<code>, up:<code>  (real key presses)   |   click:<start of a button's text>  (real mouse)
 import { spawn } from 'node:child_process'; import { mkdtempSync, writeFileSync, rmSync, readFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
 const a = process.argv.slice(2), url = a.shift(); let size = [1280, 720], wait = null, timeout = 60, log = false, dpr = 1; const steps = [];
 while (a.length) { const k = a.shift(); if (k === '--size') size = a.shift().split('x').map(Number); else if (k === '--wait') wait = a.shift(); else if (k === '--timeout') timeout = +a.shift(); else if (k === '--dpr') dpr = +a.shift(); else if (k === '--log') log = true; else steps.push(k); }
 const dir = mkdtempSync(join(tmpdir(), 'shot-')), port = 20000 + Math.floor(Math.random() * 20000);
-const ch = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--hide-scrollbars', '--mute-audio', '--no-first-run', '--no-default-browser-check', '--autoplay-policy=no-user-gesture-required', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', `--force-device-scale-factor=${dpr}`, `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, `--window-size=${size.join(',')}`, 'about:blank'], { stdio: 'ignore' });
+const ch = spawn(process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', '--use-angle=' + (process.env.ANGLE || 'metal'), '--enable-gpu', '--ignore-gpu-blocklist', '--hide-scrollbars', '--mute-audio', '--no-first-run', '--no-default-browser-check', '--autoplay-policy=no-user-gesture-required', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', `--force-device-scale-factor=${dpr}`, `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, `--window-size=${size.join(',')}`, 'about:blank'], { stdio: 'ignore' });
 const sleep = ms => new Promise(r => setTimeout(r, ms)); let code = 0;
 const quit = () => { try { ch.kill('SIGKILL'); } catch { } setTimeout(() => { try { rmSync(dir, { recursive: true, force: true }); } catch { } process.exit(code); }, 200); };
 const hard = setTimeout(() => { console.error('TIMEOUT'); code = 2; quit(); }, timeout * 1000 + 15000);
 try {
-  let t; for (let i = 0; i < 80; i++) { try { t = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(x => x.type === 'page'); if (t) break; } catch { } await sleep(100); }
+  let t; for (let i = 0; i < 400; i++) { try { t = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(x => x.type === 'page'); if (t) break; } catch { } await sleep(100); }
   const swap = (process.env.SWAP || '').split(',').filter(Boolean).map(s => s.split('=')); const ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r); let id = 0, bad = 0; const pend = new Map();
   ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id) { pend.get(d.id)?.(d); pend.delete(d.id); return; }
     if (d.method === 'Fetch.requestPaused') { const f = swap.find(([u]) => new URL(d.params.request.url).pathname === '/' + u); cmd(f ? 'Fetch.fulfillRequest' : 'Fetch.continueRequest', f ? { requestId: d.params.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'text/javascript' }], body: readFileSync(f[1]).toString('base64') } : { requestId: d.params.requestId }); return; }
@@ -24,6 +25,8 @@ try {
   await cmd('Runtime.enable'); await cmd('Page.enable'); await cmd('Log.enable'); await cmd('Emulation.setDeviceMetricsOverride', { width: size[0], height: size[1], deviceScaleFactor: dpr, mobile: false });
   if (swap.length) await cmd('Fetch.enable', { patterns: swap.map(([u]) => ({ urlPattern: '*' + u + '*' })) });
   if (process.env.OPTS) await cmd('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage['trento-v10.options'] ??= ${JSON.stringify(process.env.OPTS)}; } catch { }` });
+  if (process.env.NODRAW) await cmd('Page.addScriptToEvaluateOnNewDocument', { source: `{ const G = WebGL2RenderingContext.prototype; for (const k of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements', 'clear', 'blitFramebuffer', 'generateMipmap']) G[k] = () => { };
+    const ext = G.getExtension; G.getExtension = function (n) { const e = ext.call(this, n); if (e && /multi_draw/.test(n)) for (const k in e) if (typeof e[k] === 'function') e[k] = () => { }; return e; }; }` });
   await cmd('Page.navigate', { url }); await sleep(300);
   const ev = async s => { const r = await cmd('Runtime.evaluate', { expression: s, awaitPromise: true, returnByValue: true, replMode: true, userGesture: true }); if (r.result?.exceptionDetails) { console.log('EVAL ERROR', (r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text).slice(0, 1200)); code = 1; } return r.result?.result?.value; };
   if (wait) { const t0 = Date.now(); while (!(await ev(`!!(${wait})`))) { if (bad && Date.now() - t0 > 2500) { console.log('PAGE ERROR while waiting'); await sleep(200); clearTimeout(hard); code = 4; ws.close(); quit(); await sleep(1000); } if (Date.now() - t0 > timeout * 1000) { console.log('WAIT TIMEOUT', wait); code = 3; break; } await sleep(150); } }

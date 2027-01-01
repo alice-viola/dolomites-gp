@@ -111,7 +111,7 @@ impl App {
 async fn hello(St(a): S, ConnectInfo(Peer(ip)): ConnectInfo<Peer>) -> Json<Value> {
     // a link with "localhost" is of no use to others: the game on this computer learns its address in the network
     let lan = if ip.to_canonical().is_loopback() && a.pin.is_some() { addresses().first().map(|i| format!("http://{i}:{}", a.http)) } else { None };
-    Json(json!({ "lan": lan, "game": "DolomitesGP", "physics": db::PHYSICS, "https": a.https, "pin": a.pin, "groups": a.hub.open().len() }))
+    Json(json!({ "lan": lan, "game": "DolomitesGP", "physics": db::PHYSICS, "https": a.https, "pin": a.pin, "groups": a.hub.open().len(), "busy": a.hub.busy() }))
 }
 async fn sign_up(St(a): S, ConnectInfo(Peer(ip)): ConnectInfo<Peer>, Json(v): Json<Value>) -> Answer {
     a.calm(ip, "name", 12., 1.)?;

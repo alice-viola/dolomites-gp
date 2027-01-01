@@ -15,7 +15,7 @@ export class Timing {
   u(s) { return this.T.open ? s - this.start : this.T.wrap(s - this.start); }
   // the run to beat. chase: 'next' the player just ahead in the ranking (this.next, from the server), 'auto' the autopilot, 'me' your best run (the autopilot until there is one), 'none' your best run without its ghost
   get ref() { return this.chase === 'next' && this.next ? this.next : this.chase === 'auto' || this.chase === 'next' ? this.rival || this.best : this.best || (this.chase === 'me' ? this.rival : null); }
-  state(c) { return [c.x, c.y, c.z, c.yaw, c.pitch, c.roll, c.steer, c.vx]; }
+  state(c) { return [c.x, c.y, c.z, c.yaw, c.pitch, c.roll, c.hands ?? c.steer, c.vx]; }
   begin(t0) { this.on = true; this.bad = false; this.t = t0; this.sector = 0; this.splits = []; this.rec = []; this.grid = new Float32Array(this.N).fill(NaN); this.grid[0] = 0; this.gi = 0; this.k = 0; }
   // call once per frame after the car moved; returns events
   update(dt, c) { const T = this.T, s1 = c.s, ev = [], s0 = this.prev ? this.prev.s : s1, d = T.delta(s0, s1), u0 = this.u(s0), u1 = this.u(s1), st = this.state(c); if (this.on) this.t += dt; if (this.on && c.hard && !this.bad) { this.bad = true; ev.push({ type: 'bad' }); } // the clock runs on, but this time does not count

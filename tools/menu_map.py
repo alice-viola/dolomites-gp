@@ -10,7 +10,7 @@ def dp(p, e):
 path = lambda p: 'M' + 'L'.join(f'{x:.1f} {y:.1f}' for x, y in p)
 on = lambda p: any(0 <= x <= W and 0 <= y <= H for x, y in p)
 roads = {'big': [], 'mid': [], 'small': []}; seen = set(); K = {'motorway': 'big', 'trunk': 'big', 'primary': 'big', 'secondary': 'mid', 'tertiary': 'mid', 'unclassified': 'small', 'residential': 'small'}
-for f in ('raw/roads.json', 'raw/rovereto/roads.json', 'raw/garda/roads.json', 'raw/polsa/roads.json', 'raw/polsa/roads2.json', 'raw/bondone/roads.json', 'raw/stua/roads.json', 'raw/stua/south.json', 'raw/patone/roads.json'):
+for f in ('raw/roads.json', 'raw/rovereto/roads.json', 'raw/garda/roads.json', 'raw/polsa/roads.json', 'raw/polsa/roads2.json', 'raw/bondone/roads.json', 'raw/stua/roads.json', 'raw/stua/south.json', 'raw/patone/roads.json', 'raw/cei/roads.json'):
     el = json.load(open(f))['elements']; N = {e['id']: e for e in el if e.get('type') == 'node'}
     for e in el:
         h = e.get('tags', {}).get('highway')
@@ -29,8 +29,8 @@ for f in ('raw/rovereto/land.json', 'raw/polsa/land.json'):
         if e.get('type') == 'way' and e.get('tags', {}).get('waterway') == 'river' and 'geometry' in e and e['id'] not in seen: seen.add(e['id']); p = line(e['geometry']); on(p) and riv.append(path(dp(p, .35)))
 svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W * 2}" height="{H * 2}" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="{lake}" fill="#2b2d31" stroke="#565a62" stroke-width="1"/><path d="{"".join(riv)}" stroke="#565a62" stroke-width="2.4"/><path d="{"".join(roads["small"])}" stroke="#323335" stroke-width=".7"/><path d="{"".join(roads["mid"])}" stroke="#58595c" stroke-width="1.1"/><path d="{"".join(roads["big"])}" stroke="#959699" stroke-width="1.6"/></svg>'
 open('assets/menu/map.svg', 'w').write(svg); print(W, 'x', H, len(svg) // 1024, 'KB')
-AT = {'lap': (40, 4560), 'rovereto': (15400, 10520, 7180, 143), 'garda': (9220, 5640, 1500), 'polsa': (190, 2700, 6200, 6400, 7885, 8100, 10800, 14700, 15300, 15600), 'bondone': (262, 3500, 8700, 12960, 17400), 'stua': (262, 4560, 11500), 'patone': (98, 5620)}
-for d, n in (('assets', 'lap'), ('assets/rovereto', 'rovereto'), ('assets/garda', 'garda'), ('assets/polsa', 'polsa'), ('assets/bondone', 'bondone'), ('assets/stua', 'stua'), ('assets/patone', 'patone')):
+AT = {'lap': (40, 4560), 'rovereto': (15400, 10520, 7180, 143), 'garda': (9220, 5640, 1500), 'polsa': (190, 2700, 6200, 6400, 7885, 8100, 10800, 14700, 15300, 15600), 'bondone': (262, 3500, 8700, 12960, 17400), 'stua': (262, 4560, 11500), 'patone': (98, 5620), 'cei': (170, 11800)}
+for d, n in (('assets', 'lap'), ('assets/rovereto', 'rovereto'), ('assets/garda', 'garda'), ('assets/polsa', 'polsa'), ('assets/bondone', 'bondone'), ('assets/stua', 'stua'), ('assets/patone', 'patone'), ('assets/cei', 'cei')):
     j = json.load(open(d + '/track.json')); f = d + '/track.bin'; b = open(f, 'rb').read() if os.path.exists(f) else gzip.open(f + '.gz').read(); w = len(j['fields']); a = np.frombuffer(b, '<f4').reshape(-1, w)[:j['n']].astype(float); op = j.get('open')
     p = [((x - X0) * S, (z - Z0) * S) for x, z in ((a[:, 0] + (a[:, 10] if op else 0)).tolist() and zip((a[:, 0] + (a[:, 10] if op else 0)).tolist(), (a[:, 2] + (a[:, 11] if op else 0)).tolist()))]
     print(n, path(dp(p[::6] + [p[-1]], .3)) + ('' if op else 'Z')); print('  ', {s: tuple(round(v, 1) for v in p[s]) for s in AT[n]})

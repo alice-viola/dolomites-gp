@@ -1,5 +1,5 @@
 #!/bin/sh
-# All driving tests of one race, at the same time, without a browser: sh tools/race_test.sh lap|rovereto|garda|polsa|bondone|stua|patone
+# All driving tests of one race, at the same time, without a browser: sh tools/race_test.sh lap|rovereto|garda|polsa|bondone|stua|patone|cei
 # Every vehicle's autopilot reaches the finish, nobody gains time with a wall, the bikes ride as they should. It changes no file of the game. GitHub runs it for each pull request.
 cd "$(dirname "$0")/.." || exit 1; R=${1:-lap}; D=assets/; [ "$R" = lap ] || D=assets/$R/; [ -e "${D}track.json" ] || { sed -n 2p "$0"; exit 1; }; export TRACK=$R
 for f in "$D"*.gz; do [ -e "${f%.gz}" ] || { gunzip -k "$f"; touch "$f"; }; done # the touch: pack.sh would pack them again

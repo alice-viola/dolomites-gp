@@ -21,6 +21,8 @@ __pycache__/
 /assets/stua/*.bc1
 /assets/patone/*.bin
 /assets/patone/*.bc1
+/assets/cei/*.bin
+/assets/cei/*.bc1
 
 # the server: what it builds and what it stores (names, times, its certificate)
 /server/target/

@@ -1,5 +1,5 @@
-// The simulation (js/game/sim.js): figures on a flat road against the published ones, handling, recording, a run of the autopilot on one of the seven races, and players with keys and with a stick, careful and hasty ones. The run becomes the ghost to beat.
-// [TRACK=rovereto|garda|polsa|bondone|stua|patone] node tools/sim_test.mjs [skill] [nowrite]
+// The simulation (js/game/sim.js): figures on a flat road against the published ones, handling, recording, a run of the autopilot on one of the eight races, and players with keys and with a stick, careful and hasty ones. The run becomes the ghost to beat.
+// [TRACK=rovereto|garda|polsa|bondone|stua|patone|cei] node tools/sim_test.mjs [skill] [nowrite]
 import { writeFileSync } from 'node:fs'; import { track } from './moto_test.mjs'; import { Sim, SimPilot, SIM, warm } from '../js/game/sim.js'; import { Drive } from '../js/game/drive.js'; import { Timing, fmt } from '../js/game/timing.js'; import { RACE, ROAD, TRACK } from '../js/world/place.js';
 const skill = +(process.argv[2] || .93), A = new URL('../assets/' + (ROAD ? TRACK + '/' : ''), import.meta.url), T = track(), dt = 1 / 60, deg = 180 / Math.PI, f = (v, d = 2) => (+v).toFixed(d), clamp = (v, a, b) => v < a ? a : v > b ? b : v, body = t => new Sim(t), slip = c => Math.atan2(c.vy, Math.max(3, c.vx)) * deg;
 const ok = (c, m) => { console.log(c ? 'PASS' : 'FAIL', m); if (!c) process.exitCode = 1; }, in_ = (v, a, b) => v >= a && v <= b;

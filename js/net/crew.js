@@ -1,6 +1,6 @@
 // The other players of a group in the picture: their vehicles, shadows, names and the sound of the nearest one.
 import * as THREE from 'three'; import { adoptTree, LAMPLIGHT } from '../gfx/lib.js'; import { KIND } from '../game/vehicles.js'; import { GameAudio } from '../audio/audio.js'; import { audioState } from '../game/audiostate.js';
-const NEAR = 48, FAR = 1500, TORQUE = { car: 340, lm: 600, gt: 474, rally: 420, pasubio: 450, zugna: 430, bike: 64, gp: 125 }, clamp = (v, a, b) => v < a ? a : v > b ? b : v; // metres: up to NEAR the full model, then the light one, beyond FAR none
+const NEAR = 48, FAR = 1500, TORQUE = { car: 340, lm: 600, gt: 474, tremalzo: 420, pasubio: 450, zugna: 430, bike: 64, gp: 125 }, clamp = (v, a, b) => v < a ? a : v > b ? b : v; // metres: up to NEAR the full model, then the light one, beyond FAR none
 export class Crew {
   constructor(game) { this.g = game; this.l = new Map(); this.tags = document.querySelector('#tags'); this.v = new THREE.Vector3(); }
   /** Everybody of the group except me gets the vehicle they chose. */

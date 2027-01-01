@@ -10,7 +10,7 @@ sys.modules['shape'] = S
 inside_ = C.inside_ = lambda P: S.WHOLE.pts(np.ascontiguousarray(np.asarray(P, float).reshape(-1, 3) + D.CABIN), S.TAB) + .03
 open_ = lambda P: np.minimum(P[:, 1] + D.CABIN[1] - .88, 1.21 - P[:, 1] - D.CABIN[1]); ROUGH = C.ROUGH = False; SH = C.SH = types.SimpleNamespace(view=open_, WINDOWS=dict(side=open_))
 RING = 'green'; PULL = (.585, .352, -.440, .360); B['pull'] = 10          # handbrake: where its lever turns, its length
-HEAD_ = dict(seq=1, pull=PULL, text=dict(tag=['BALDO R5', 'CHASSIS 07   285 PS'], hub='07', revs=8, dials=['MAP', 'ALS', 'LAUNCH'], lamps=['OIL', 'ALT', 'TEMP', 'DIFF'], keys=['IGN', 'START', 'PUMP', 'LIGHT', 'FAN', 'WIPER', 'INTERC', 'MAIN']))
+HEAD_ = dict(seq=1, pull=PULL, text=dict(tag=['TREMALZO R5', 'CHASSIS 07   285 PS'], hub='07', revs=8, dials=['MAP', 'ALS', 'LAUNCH'], lamps=['OIL', 'ALT', 'TEMP', 'DIFF'], keys=['IGN', 'START', 'PUMP', 'LIGHT', 'FAN', 'WIPER', 'INTERC', 'MAIN']))
 for k, v in dict(helm='#f1f1ec', helm2='#14ad1f', helmsep='#101113', suit='#e2e2dc', suit1='#14ad1f', suit2='#17181a', belt='#14a81f', glove2='#14ad1f', mark='#14ad1f', seat='#1b1c1f').items(): PALETTE[PAL[k]] = v
 LCD = C.LCD = T4((X0, .6050, -.5480), rx=-14 * RAD); PANEL = C.PANEL = T4((X0 + .345, .5750, -.5450), rx=-16 * RAD, ry=-12 * RAD)
 # ------------------------------------------------------------------ steering wheel: the one of the endurance car, larger

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Bakes a rally car: python3 tools/rally/bake.py [pasubio | zugna] [--fast]   ->  assets/car/rally0.bin (the car), rally1.bin (ghost); with a name one of the two cars of tools/rally1 -> pasubio0.bin, pasubio1.bin. Driver, wheel and lever have their own baker (tools/lm/cabin_bake.py --rally [name])"""
+"""Bakes a rally car: python3 tools/rally/bake.py [pasubio | zugna] [--fast]   ->  assets/car/tremalzo0.bin (the car), tremalzo1.bin (ghost); with a name one of the two cars of tools/rally1 -> pasubio0.bin, pasubio1.bin. Driver, wheel and lever have their own baker (tools/lm/cabin_bake.py --rally [name])"""
 import os, sys, time, hashlib, pickle, tempfile
-ONE = next((a for a in sys.argv[1:] if a in ('pasubio', 'zugna')), ''); NAME = ONE or 'rally'
+ONE = next((a for a in sys.argv[1:] if a in ('pasubio', 'zugna')), ''); NAME = ONE or 'tremalzo'
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [os.path.join(HERE, '../rally1')] * bool(ONE) + [HERE, os.path.join(HERE, '../car')]; OUT = os.environ.get('RALLY_OUT', os.path.join(HERE, '../../assets/car'))
 import body as BD, pack, trim, geo, livery as CL
 if ONE: import parts1 as PT

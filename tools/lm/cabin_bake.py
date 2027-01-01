@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Bakes the inside of the endurance car: python3 tools/lm/cabin_bake.py [--fast]   ->  assets/car/cabin0.bin (parts: cabin.py, shown by js/car/cabin.js). With --gt the one of the GT car: tools/gt/inside.py -> gtcabin0.bin, with --rally the one of the rally car: tools/rally/inside.py -> rallycabin0.bin (--rally pasubio or zugna: tools/rally1/inside.py -> pasubiocabin0.bin, zugnacabin0.bin)"""
+"""Bakes the inside of the endurance car: python3 tools/lm/cabin_bake.py [--fast]   ->  assets/car/cabin0.bin (parts: cabin.py, shown by js/car/cabin.js). With --gt the one of the GT car: tools/gt/inside.py -> gtcabin0.bin, with --rally the one of the rally car: tools/rally/inside.py -> tremalzocabin0.bin (--rally pasubio or zugna: tools/rally1/inside.py -> pasubiocabin0.bin, zugnacabin0.bin)"""
 import sys, os, time, hashlib, pickle, tempfile, inspect
-HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[0:1] = [os.path.join(HERE, '../car')]; OF = 'gt' if '--gt' in sys.argv else 'rally' if '--rally' in sys.argv else ''; NAME = OF and next((a for a in sys.argv[1:] if a in ('pasubio', 'zugna')), OF); OF = 'rally1' if NAME != OF else OF; sys.path += [os.path.join(HERE, '../' + OF)] * bool(OF) + [HERE]      # tools/car first: "body" is the one of the V10 car
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[0:1] = [os.path.join(HERE, '../car')]; OF = 'gt' if '--gt' in sys.argv else 'rally' if '--rally' in sys.argv else ''; NAME = OF and next((a for a in sys.argv[1:] if a in ('pasubio', 'zugna')), 'tremalzo' if OF == 'rally' else OF); OF = 'rally1' if NAME in ('pasubio', 'zugna') else OF; sys.path += [os.path.join(HERE, '../' + OF)] * bool(OF) + [HERE]      # tools/car first: "body" is the one of the V10 car
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 import pack

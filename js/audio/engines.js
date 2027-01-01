@@ -140,7 +140,7 @@ export const ENGINES = {
     miss: .16, ve: [1500, 6200], up: [3200, 6000], bite: 1.5,
     shake: [7300, .2, 1], teeth: [41, 82, 17, 36], mesh: [6.2, 6.2, 7.6, 8.5, 9.6, 10.9, 11.4], roll: 2.04,
     idle: 1100, over: 2700, low: [2400, 1700], rest: [.18, .06], torque: 380, cuts: 6, dim: .3, hard: .05, crack: 3800, gap: .15,
-    scale: 19250 / 7600, form: [420, 1.46, 900], pres: [1900, 1.1], deep: 4.95, firm: 5, open: 1, lag: .05, blip: .7, quick: 1, slip: .03, sway: [.14, .16], thin: 0, mute: .55, bangs: 0, boom: .45, crackle: .3, // crackle: share of the small pops with the throttle closed, the anti-lag has its own
+    scale: 19250 / 7600, form: [420, 1.46, 900], pres: [1900, 1.1], deep: 4.95, firm: 5, open: 1, lag: .05, blip: .7, quick: 1, slip: .03, sway: [.14, .16], thin: 0, mute: .55, bangs: 0, boom: .45, crackle: .2, // crackle: share of the small pops with the throttle closed, the anti-lag has its own
     tin: [[1450, 7, 1], [2300, 9, 1], [3300, 9, .9], [4700, 8, .7]], cab: [[74, 2.5, 1], [128, 3, 1], [214, 3.5, .9], [340, 4, .7]],
     level: [[0, -40], [900, -27], [1500, -24], [2500, -20.5], [3500, -17.5], [4500, -15.5], [5500, -14], [6500, -12.8], [7600, -11.8], [8200, -11.6]],
     views: {

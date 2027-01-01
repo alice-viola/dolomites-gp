@@ -13,7 +13,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms)); let code = 0;
 const quit = () => { try { ch.kill('SIGKILL'); } catch { } setTimeout(() => { try { rmSync(dir, { recursive: true, force: true }); } catch { } process.exit(code); }, 200); };
 const hard = setTimeout(() => { console.error('TIMEOUT'); code = 2; quit(); }, timeout * 1000 + 15000);
 try {
-  let t; for (let i = 0; i < 80; i++) { try { t = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(x => x.type === 'page'); if (t) break; } catch { } await sleep(100); }
+  let t; for (let i = 0; i < 400; i++) { try { t = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(x => x.type === 'page'); if (t) break; } catch { } await sleep(100); }
   const swap = (process.env.SWAP || '').split(',').filter(Boolean).map(s => s.split('=')); const ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r); let id = 0, bad = 0; const pend = new Map();
   ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id) { pend.get(d.id)?.(d); pend.delete(d.id); return; }
     if (d.method === 'Fetch.requestPaused') { const f = swap.find(([u]) => new URL(d.params.request.url).pathname === '/' + u); cmd(f ? 'Fetch.fulfillRequest' : 'Fetch.continueRequest', f ? { requestId: d.params.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'text/javascript' }], body: readFileSync(f[1]).toString('base64') } : { requestId: d.params.requestId }); return; }

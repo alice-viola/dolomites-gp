@@ -55,16 +55,11 @@ jobs:
         env:
           CHROME: google-chrome
           ANGLE: swiftshader
-          LIMIT: 600
+          NODRAW: 1
+          LIMIT: 150
         run: |
           python3 serve.py > /dev/null 2>&1 &
-          sleep 1; sh tools/page_test.sh ${{ matrix.race }} page.png
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: page-${{ matrix.race }}
-          path: page.png
-          retention-days: 5
+          sleep 1; sh tools/page_test.sh ${{ matrix.race }}
   all:
     name: All tests
     needs: [server, race]

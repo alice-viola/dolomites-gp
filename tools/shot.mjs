@@ -2,6 +2,7 @@
 // node tools/shot.mjs <url> [--size 1280x720] [--wait "js expression"] [--timeout 60] [--log] step...
 //   environment SWAP=js/gfx/pipeline.js=my/copy.js,...  serves a local copy in place of a file: try a change without touching the live game
 //   environment OPTS='{"v":3,"vehicle":"car"}'  the options that the game finds saved on its first start
+//   environment NODRAW=1  everything but the drawing: for a computer without a graphics card (with ANGLE=swiftshader). The pictures stay black, but files, shaders and menus are checked
 //   step = eval:<js>   (awaited, result printed)   |   shot:<file.png|jpg>   |   sleep:<ms>   |   prof:<ms>   |   key:<code>, down:<code>, up:<code>  (real key presses)   |   click:<start of a button's text>  (real mouse)
 import { spawn } from 'node:child_process'; import { mkdtempSync, writeFileSync, rmSync, readFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
 const a = process.argv.slice(2), url = a.shift(); let size = [1280, 720], wait = null, timeout = 60, log = false, dpr = 1; const steps = [];
@@ -24,6 +25,8 @@ try {
   await cmd('Runtime.enable'); await cmd('Page.enable'); await cmd('Log.enable'); await cmd('Emulation.setDeviceMetricsOverride', { width: size[0], height: size[1], deviceScaleFactor: dpr, mobile: false });
   if (swap.length) await cmd('Fetch.enable', { patterns: swap.map(([u]) => ({ urlPattern: '*' + u + '*' })) });
   if (process.env.OPTS) await cmd('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage['trento-v10.options'] ??= ${JSON.stringify(process.env.OPTS)}; } catch { }` });
+  if (process.env.NODRAW) await cmd('Page.addScriptToEvaluateOnNewDocument', { source: `{ const G = WebGL2RenderingContext.prototype; for (const k of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements', 'clear', 'blitFramebuffer', 'generateMipmap']) G[k] = () => { };
+    const ext = G.getExtension; G.getExtension = function (n) { const e = ext.call(this, n); if (e && /multi_draw/.test(n)) for (const k in e) if (typeof e[k] === 'function') e[k] = () => { }; return e; }; }` });
   await cmd('Page.navigate', { url }); await sleep(300);
   const ev = async s => { const r = await cmd('Runtime.evaluate', { expression: s, awaitPromise: true, returnByValue: true, replMode: true, userGesture: true }); if (r.result?.exceptionDetails) { console.log('EVAL ERROR', (r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text).slice(0, 1200)); code = 1; } return r.result?.result?.value; };
   if (wait) { const t0 = Date.now(); while (!(await ev(`!!(${wait})`))) { if (bad && Date.now() - t0 > 2500) { console.log('PAGE ERROR while waiting'); await sleep(200); clearTimeout(hard); code = 4; ws.close(); quit(); await sleep(1000); } if (Date.now() - t0 > timeout * 1000) { console.log('WAIT TIMEOUT', wait); code = 3; break; } await sleep(150); } }

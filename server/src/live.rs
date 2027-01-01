@@ -11,7 +11,7 @@ use tokio::{io::AsyncWriteExt, sync::mpsc};
 pub const SEATS: usize = 8;
 const POS: usize = 32; // bytes of one place, see js/net/place.js. The server only reads the first four, the time
 const RACES: [&str; 6] = ["lap", "rovereto", "garda", "polsa", "bondone", "stua"];
-const KINDS: [&str; 8] = ["car", "lm", "gt", "tremalzo", "pasubio", "zugna", "bike", "gp"];
+const KINDS: [&str; 9] = ["car", "lm", "gt", "rally", "tremalzo", "pasubio", "zugna", "bike", "gp"];
 const SETS: [&str; 6] = ["all", "car", "lm", "gt", "rally", "bikes"]; // which vehicles a group allows
 const WORDS: [&str; 16] = ["duomo", "adige", "povo", "fersina", "bondone", "paganella", "stivo", "calisio", "marzola", "vigolana", "ledro", "torbole", "arco", "beseno", "polsa", "brione"];
 const AWAY: Duration = Duration::from_secs(45); // a seat is kept that long: a page that loads another road comes back
@@ -97,7 +97,7 @@ struct Link {
 fn allows(set: &str, kind: &str) -> bool {
     match set {
         "all" => true,
-        "rally" => kind == "tremalzo" || kind == "pasubio" || kind == "zugna",
+        "rally" => kind == "rally" || kind == "tremalzo" || kind == "pasubio" || kind == "zugna",
         "bikes" => kind == "bike" || kind == "gp",
         k => k == kind,
     }

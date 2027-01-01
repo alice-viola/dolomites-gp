@@ -78,7 +78,7 @@ export class Engine {
     if (all || tc) missed[b] = Math.min(3, missed[b] + (tc ? 0 : .25) * (f + .1));
     else if (lit && missed[b] > .25 + 1.2 * Math.abs(this.rand())) { this.bang(b, (.35 + .42 * missed[b]) * (.75 + .35 * this.rand()) * (this.soft ? .45 : 1)); missed[b] = 0; }
     film[b] += (f - film[b]) * (1 - Math.exp(-nb * every / (f > film[b] ? .08 : .38)));               // fuel film on the ports, burns off in pops after the throttle closes
-    if (this.over > .5 && Math.abs(this.rand()) < every * (1.2 + 10 * Math.max(0, film[b] - .1))) this.bang(b, .2 + 1.3 * Math.abs(this.rand()) ** 2.5);
+    if (this.over > .5 && Math.abs(this.rand()) < every * (spec.crackle ?? 1) * (1.2 + 10 * Math.max(0, film[b] - .1))) this.bang(b, .2 + 1.3 * Math.abs(this.rand()) ** 2.5);
     this.burn[i] = lit ? Math.max(.03, e * weak + (weak < 1 ? .035 : 0)) : tc ? e * (this.soft ? spec.hard : spec.dim) : 0;
   }
   // The same for engines that fire every turn. They clean themselves badly: at low load much of what a cylinder has burnt stays inside and spoils the next charge. It skips turns until enough fresh gas has come in and then fires all the harder,

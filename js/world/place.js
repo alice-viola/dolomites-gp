@@ -1,4 +1,4 @@
-// Which race the page shows: the lap of Trento, the road from Rovereto to Trento (?track=rovereto), the lake road from the border to Torbole (?track=garda), the climb from Chizzola to Polsa (?track=polsa), or the climb from Trento to Monte Bondone (?track=bondone). It is fixed for the life of the page, a change loads the page again.
+// Which race the page shows: the lap of Trento, the road from Rovereto to Trento (?track=rovereto), the lake road from the border to Torbole (?track=garda), the climb from Chizzola to Polsa (?track=polsa), the climb from Trento to Monte Bondone (?track=bondone), or the climb from Avio to the lake of Pra da Stua (?track=stua). It is fixed for the life of the page, a change loads the page again.
 const asked = globalThis.location ? new URLSearchParams(location.search).get('track') : globalThis.process?.env?.TRACK;
 // marks: ends of the first two sectors, in metres. auto: seconds of the autopilot with each type of vehicle, the same as in the rival files (tools/timing_test.mjs compares them)
 export const RACES = [
@@ -6,10 +6,11 @@ export const RACES = [
   { id: 'rovereto', key: 'rovereto-trento', name: 'Rovereto → Trento', km: '26 km', about: 'down the valley past Castel Beseno', best: 'Best time', marks: [8800, 17500], auto: { car: 382.957, lm: 410.823, gt: 472.048, bike: 519.773, gp: 472.535, sim: 398.640 } },
   { id: 'garda', key: 'gardesana-torbole', name: 'Gardesana → Torbole', km: '10.7 km', about: 'cliffs and galleries above the lake', best: 'Best time', marks: [5058, 7903], auto: { car: 143.143, lm: 164.436, gt: 197.260, bike: 216.431, gp: 200.237, sim: 155.088 } },
   { id: 'polsa', key: 'chizzola-polsa', name: 'Chizzola → Polsa', km: '15.5 km', about: 'hairpins up Monte Baldo', best: 'Best time', marks: [5318, 10166], auto: { car: 391.522, lm: 438.364, gt: 494.007, bike: 526.955, gp: 509.832, sim: 440.992 } },
-  { id: 'bondone', key: 'trento-bondone', name: 'Trento → Monte Bondone', km: '17.4 km', about: 'forty hairpins and 1,350 m of climb', best: 'Best time', marks: [7191, 11616], auto: { car: 511.870, lm: 566.034, gt: 629.942, bike: 664.824, gp: 645.793, sim: 570.580 } }];
-export const TRACK = RACES.some(r => r.id === asked) ? asked : 'lap', ROAD = TRACK !== 'lap', GARDA = TRACK === 'garda', POLSA = TRACK === 'polsa', BONDONE = TRACK === 'bondone', HIGH = POLSA || BONDONE, CLIFF = GARDA || HIGH; // HIGH: a climb to more than 1,000 m. ROAD: one way, from a start to a finish. CLIFF: the ground model knows how steep the real rock is
+  { id: 'bondone', key: 'trento-bondone', name: 'Trento → Monte Bondone', km: '17.4 km', about: 'forty hairpins and 1,350 m of climb', best: 'Best time', marks: [7191, 11616], auto: { car: 511.870, lm: 566.034, gt: 629.942, bike: 664.824, gp: 645.793, sim: 570.580 } },
+  { id: 'stua', key: 'avio-pradastua', name: 'Avio → Pra da Stua', km: '11.4 km', about: 'under the cliffs to a mountain lake', best: 'Best time', marks: [4100, 7800], auto: { car: 287.032, lm: 322.031, gt: 364.970, bike: 397.688, gp: 386.046, sim: 321.089 } }];
+export const TRACK = RACES.some(r => r.id === asked) ? asked : 'lap', ROAD = TRACK !== 'lap', GARDA = TRACK === 'garda', POLSA = TRACK === 'polsa', BONDONE = TRACK === 'bondone', STUA = TRACK === 'stua', HIGH = POLSA || BONDONE || STUA, CLIFF = GARDA || HIGH; // HIGH: a climb to more than 1,000 m. ROAD: one way, from a start to a finish. CLIFF: the ground model knows how steep the real rock is
 // files that each race has for itself; the cars, leaves and so on are shared
-const OWN = /^assets\/(track|line|retain|terrain|ground_class|ground_albedo|blocks|props|city|landmarks|trees|street|vines|rail|over|water|far|far0|far1|far0_n|far1_n|mid|mid_n|mid_photo|acoustic|cams|rival|rival_lm|rival_gt|rival_bike|rival_gp|rival_sim|sails)\./;
+const OWN = /^assets\/(track|line|retain|terrain|ground_class|ground_albedo|blocks|props|city|landmarks|dam|trees|street|vines|rail|over|water|far|far0|far1|far0_n|far1_n|mid|mid_n|mid_photo|acoustic|cams|rival|rival_lm|rival_gt|rival_bike|rival_gp|rival_sim|sails)\./;
 export const own = u => ROAD ? u.replace(OWN, `assets/${TRACK}/$1.`) : u;
 // the texts and places of a race. places: keys 1-9 of the free drive; cameras: speed cameras, [metre, limit]
 const lapZone = s => s < 1300 || s > 11900 || s >= 9190 && s < 10500 ? 2 : s < 2350 || s >= 10500 ? 1 : 0;
@@ -25,6 +26,10 @@ export const RACE = { ...RACES.find(r => r.id === TRACK), ...GARDA ? {
   demo: 'AUTOPILOT', load: 'the mountain', jump: 'keys 1–9 jump along the road', one: 'run', map: [215, 290], duomo: 3820,
   zone: s => s > 17380 || s > 3440 && s < 3990 || s > 12960 && s < 13430 ? 2 : s < 420 || s > 8650 && s < 9100 || s > 14570 && s < 14870 ? 1 : 0,
   places: [['The start', 262], ['Sant’Antonio', 1500], ['Sardagna', 3500], ['Hairpins above Sardagna', 5200], ['Candriai', 8700], ['Vaneze', 12960], ['Norge', 14560], ['The meadows', 16700], ['Vason', 17400]], cameras: [[3600, 50], [8900, 50], [13250, 50], [17480, 50]]
+} : STUA ? {
+  demo: 'AUTOPILOT', load: 'the mountain', jump: 'keys 1–9 jump along the road', one: 'run', map: [165, 290], duomo: 420,
+  zone: s => s < 760 || s > 11300 ? 1 : 0,
+  places: [['The start', 262], ['Valle dei Molini', 1400], ['Bridge over the Aviana', 2420], ['First hairpins', 3050], ['Under the cliff', 4560], ['Piazzo', 5180], ['Hairpins above Piazzo', 6000], ['Fratte Grande', 7860], ['Pra da Stua', 11500]], cameras: [[420, 50], [5300, 50], [11350, 50]]
 } : ROAD ? {
   demo: 'AUTOPILOT', load: 'the valley', jump: 'keys 1–9 jump along the road', one: 'run', map: [150, 400], duomo: 25863,
   // how much neon a rainy night shows: 2 centre, 1 town, 0 country. From 21,600 on it is the lap's own road, 12,345 m further on

@@ -10,7 +10,7 @@ use tokio::{io::AsyncWriteExt, sync::mpsc};
 
 pub const SEATS: usize = 8;
 const POS: usize = 32; // bytes of one place, see js/net/place.js. The server only reads the first four, the time
-const RACES: [&str; 5] = ["lap", "rovereto", "garda", "polsa", "bondone"];
+const RACES: [&str; 6] = ["lap", "rovereto", "garda", "polsa", "bondone", "stua"];
 const KINDS: [&str; 5] = ["car", "lm", "gt", "bike", "gp"];
 const SETS: [&str; 5] = ["all", "car", "lm", "gt", "bikes"]; // which vehicles a group allows
 const WORDS: [&str; 16] = ["duomo", "adige", "povo", "fersina", "bondone", "paganella", "stivo", "calisio", "marzola", "vigolana", "ledro", "torbole", "arco", "beseno", "polsa", "brione"];

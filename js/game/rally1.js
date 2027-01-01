@@ -4,7 +4,7 @@
 import { Car, Pilot } from './physics.js';
 const Rr = .325, cut = 8500, gears = speeds => speeds.map(v => cut / 9.549 * Rr / (v / 3.6)); // speeds: km/h at the limiter in each gear
 const BOTH = {
-  g: 9.81, tf: .81, tr: .81, Rf: .325, Rr, rho: 1.2, bump: .046, mu: 1.60, muT: 1.74, load0: 3400, sens: .06, awd: .5, aim: [.11, .15], most: .48, swing: .50, span: 2.63,
+  g: 9.81, tf: .81, tr: .81, Rf: .325, Rr, rho: 1.2, bump: .046, mu: 1.60, muT: 1.74, load0: 3400, sens: .06, awd: .5, aim: [.11, .15], most: .48, swing: .50, slide: { swing: .75, back: [.5, 1.3, 4], hold: .7, pull: 4, push: 6 }, span: 2.63,
   rev: -14, idle: 1800, red: 8300, cut, Ie: .15, Iw: [1.4, 1.4], half: .94, noseW: .78, tailW: .78, shift: [.050, .070], up: 8050, need: 4700, down: [7250, 4650], pick: 7000, crack: [3900, 5600, .9, .7], eb: [30, 46], free: 5600, hum: 230, lock: 2700, go: [5000, 60], bite: [1500, 2000], grab: 560, pops: [2900, .09], flame: 1.6, marks: [.21, .21], rear: true
 };
 // bar: revs at the left and right end of the display and where it flashes; lamps: shift lights from, over how many; d, o: see makeEngine(). Above 6,000 rpm the restrictor holds the power

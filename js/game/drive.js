@@ -2,7 +2,7 @@
 // whoever has the starting place and the keys can drive it again and gets the same car at the same place. The server checks the times of the rankings that way. No three.js, no DOM: runs in Node.
 // A vehicle with `fine` set (the simulation) has a fifth number: the steering 128 times finer, which a real steering wheel needs, and in bit 7 whether it is such a wheel. For a car with a handbrake (K.hand) the fifth number is how far that is pulled.
 import { exact } from './exact.js';
-export const TICK = 1 / 60, PHYSICS = 2; // PHYSICS counts up when a change of the driving makes old recordings useless (2: walls cost speed). The server has the same number in server/src/db.rs
+export const TICK = 1 / 60, PHYSICS = 2, SLIDE = 1; // PHYSICS counts up when a change of the driving makes old recordings useless (2: walls cost speed). The server has the same number in server/src/db.rs. SLIDE counts the same for the rally cars alone (js/game/slide.js): a drive from before it is not checked with the new driving
 const UP = 1, DOWN = 2, ANALOG = 4, AUTO = 32, BACK = 64, HOLD = 128, I = { throttle: 0, brake: 0, steer: 0, up: false, down: false, analog: false, hand: 0 }; // bits 3 and 4: traction control
 /** Back on the road, two metres behind (key R). */
 export const back = (c, T) => { const s = T.wrap(c.s - 2); c.reset(s, exact.max(-9, exact.min(9, T.line.d[exact.round(s) % T.n])), 0, true); }; // true: the simulation keeps its worn tyres and its fuel, the hybrid car its charge
@@ -10,7 +10,7 @@ export const back = (c, T) => { const s = T.wrap(c.s - 2); c.reset(s, exact.max(
 export function tick(c, T, a, b, w, f, x = 0) { if (f & BACK) back(c, T); c.aids.tc = f >> 3 & 3; c.aids.auto = !!(f & AUTO); c.hold = !!(f & HOLD); if (c.K?.hand) { I.hand = x / 255; x = 0; } else I.hand = 0; I.throttle = a / 255; I.brake = b / 255; I.steer = (w - 128 + (x & 127) / 128) / 127; if (c.fine) c.wheel = x > 127; I.up = !!(f & UP); I.down = !!(f & DOWN); I.analog = !!(f & ANALOG); c.step(TICK, I); }
 export class Drive {
   // where: { s, d } the place of the reset it starts with
-  constructor(car, T, where, about = {}) { this.c = car; this.T = T; this.head = { ...about, v: PHYSICS, s: where.s, d: where.d, ...car.fine && { fine: 1 }, ...car.K?.hand && { hand: 1 } }; this.m = car.fine || car.K?.hand ? 5 : 4; this.k = new Uint8Array(this.m * 3600); this.n = 0; this.back = false; this.max = 60 * 3600; }
+  constructor(car, T, where, about = {}) { this.c = car; this.T = T; this.head = { ...about, v: PHYSICS, s: where.s, d: where.d, ...car.fine && { fine: 1 }, ...car.K?.hand && { hand: 1 }, ...car.K?.slide && { slide: SLIDE } }; this.m = car.fine || car.K?.hand ? 5 : 4; this.k = new Uint8Array(this.m * 3600); this.n = 0; this.back = false; this.max = 60 * 3600; }
   get time() { return this.n * TICK; }
   /** Moves the vehicle with what the player presses now, and keeps it. */
   step(p, up, down) { const c = this.c, u = (v, m) => exact.round(exact.max(0, exact.min(1, v)) * m), a = u(p.throttle, 255), b = u(p.brake, 255), m = this.m, W = exact.max(-1, exact.min(1, p.steer)) * 127 + 128, W2 = exact.round(W * 128), w = c.fine ? W2 >> 7 : exact.round(W), x = c.fine ? W2 & 127 | (p.wheel ? 128 : 0) : m > 4 ? u(p.hand || 0, 255) : 0, f = (up ? UP : 0) | (down ? DOWN : 0) | (p.analog ? ANALOG : 0) | c.aids.tc << 3 | (c.aids.auto ? AUTO : 0) | (c.hold ? HOLD : 0);

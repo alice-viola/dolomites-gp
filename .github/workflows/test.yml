@@ -27,7 +27,7 @@ jobs:
           find assets -name '*.gz' -exec gunzip -k {} +
           server/target/release/trentinogp-server --game . --data "$(mktemp -d)" --http 8820 --https 8821 > server.txt 2>&1 &
           for i in $(seq 1 20); do curl -fs http://localhost:8820/api/hello && break; sleep 1; done; echo
-          printf '%s\n' lap rovereto garda polsa bondone stua | xargs -P 3 -I {} sh -c 'TRACK={} node tools/judge_test.mjs http://localhost:8820' || { cat server.txt; exit 1; }
+          printf '%s\n' lap rovereto garda polsa bondone stua patone | xargs -P 3 -I {} sh -c 'TRACK={} node tools/judge_test.mjs http://localhost:8820' || { cat server.txt; exit 1; }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: game-server
@@ -41,7 +41,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        race: [lap, rovereto, garda, polsa, bondone, stua]
+        race: [lap, rovereto, garda, polsa, bondone, stua, patone]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

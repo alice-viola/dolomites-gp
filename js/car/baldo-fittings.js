@@ -2,10 +2,13 @@
 import * as THREE from 'three'; import { Parts } from './parts.js';
 const { abs, sin, cos, PI, sign, sqrt } = Math, BK = '#111214', W0 = '#efece4', V = (x, y, z) => new THREE.Vector3(x, y, z);
 const oval = (w, h, z, n = 3, f = () => 1, N = 40) => Array.from({ length: N }, (_, i) => { const a = i / N * PI * 2, c = cos(a), s = sin(a), x = sign(c) * abs(c) ** (2 / n); return [x * w / 2, sign(s) * abs(s) ** (2 / n) * h / 2 * f(x), z]; });
+/** a triangle with the ball around it, and whether a line passes through that ball: almost all triangles are left out with this */
+export const ball = t => { const c = t[0].clone().add(t[1]).add(t[2]).divideScalar(3); t.c = [c.x, c.y, c.z, Math.max(...t.map(v => v.distanceToSquared(c))) + 1e-9]; return t; };
+export const near = ({ origin: o, direction: d }, { c }) => { const x = c[0] - o.x, y = c[1] - o.y, z = c[2] - o.z, k = x * d.x + y * d.y + z * d.z; return x * x + y * y + z * z - k * k <= c[3]; };
 /** first point of the painted shell under or beside a point */
 export function touch(g, keep) {
-  const Q = g.attributes.position, J = g.index.array, L = [], ray = new THREE.Ray(), hit = V(), a = [V(), V(), V()]; for (let i = 0; i < J.length; i += 3) if (keep(Q.getX(J[i]), Q.getY(J[i]), Q.getZ(J[i]))) L.push(J[i], J[i + 1], J[i + 2]);
-  return (o, d) => { ray.set(V(...o), V(...d).normalize()); let m = 1e9, r = null; for (let i = 0; i < L.length; i += 3) { a.forEach((v, k) => v.fromBufferAttribute(Q, L[i + k])); if (ray.intersectTriangle(a[0], a[1], a[2], false, hit)) { const e = hit.distanceToSquared(ray.origin); if (e < m) { m = e; const n = V().crossVectors(a[1].clone().sub(a[0]), a[2].clone().sub(a[0])).normalize(); if (n.dot(ray.direction) > 0) n.negate(); r = { p: hit.clone(), n }; } } } return r; };
+  const Q = g.attributes.position, J = g.index.array, L = [], ray = new THREE.Ray(), hit = V(); for (let i = 0; i < J.length; i += 3) if (keep(Q.getX(J[i]), Q.getY(J[i]), Q.getZ(J[i]))) L.push(ball([0, 1, 2].map(k => V().fromBufferAttribute(Q, J[i + k]))));
+  return (o, d) => { ray.set(V(...o), V(...d).normalize()); let m = 1e9, r = null; for (const a of L) { if (near(ray, a) && ray.intersectTriangle(a[0], a[1], a[2], false, hit)) { const e = hit.distanceToSquared(ray.origin); if (e < m) { m = e; const n = V().crossVectors(a[1].clone().sub(a[0]), a[2].clone().sub(a[0])).normalize(); if (n.dot(ray.direction) > 0) n.negate(); r = { p: hit.clone(), n }; } } } return r; };
 }
 /** frame on the body: x backwards or to the side, y up along the skin, z out of it */
 const frame = ({ p, n }, x) => { const X = V(...x).addScaledVector(n, -V(...x).dot(n)).normalize(); return new THREE.Matrix4().makeBasis(X, V().crossVectors(n, X), n).setPosition(p); };

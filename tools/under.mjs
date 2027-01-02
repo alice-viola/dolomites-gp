@@ -1,7 +1,7 @@
 // The shade of every vehicle on the road under and around it: node tools/under.mjs   ->  assets/under.bin   (run it again after a vehicle has got another shape; node tools/under.mjs rally computes only this one and keeps the others)
 // The server must be running (GAME=http://localhost:8797/). For 256 directions of the sky the vehicle is drawn flat on the ground, as a shadow from there; the share of directions that stay free is the light a point gets.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { browser } from './browser.mjs';
-const U = process.env.GAME || 'http://localhost:8797/', OUT = new URL('../assets/under.bin', import.meta.url), ALL = ['car', 'lm', 'gt', 'bike', 'gp', 'rally', 'tremalzo', 'pasubio', 'zugna'], some = process.argv.slice(2), old = some.length ? existsSync(OUT) ? readFileSync(OUT) : gunzipSync(readFileSync(new URL('../assets/under.bin.gz', import.meta.url))) : null;
+const U = process.env.GAME || 'http://localhost:8797/', OUT = new URL('../assets/under.bin', import.meta.url), ALL = ['car', 'lm', 'gt', 'bike', 'gp', 'rally', 'tremalzo', 'pasubio', 'zugna', 'marmolada'], some = process.argv.slice(2), old = some.length ? existsSync(OUT) ? readFileSync(OUT) : gunzipSync(readFileSync(new URL('../assets/under.bin.gz', import.meta.url))) : null;
 
 const bake = async (N, kinds) => {
   const THREE = await import('three'), { KIND } = await import('/js/game/vehicles.js'), { W, H, LONG, STEP, LEANS, LAYER, COUNT } = await import('/js/gfx/under.js'), g = window.game, r = g.P.r, K = 4, w = W * K, h = H * K, all = new Uint8Array(W * H * COUNT), log = [];

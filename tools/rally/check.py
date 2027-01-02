@@ -1,8 +1,8 @@
-"""Checks of a baked rally car: python3 tools/rally/check.py [pasubio | zugna]   (after bake.py, which leaves the final meshes in its cache)
+"""Checks of a baked rally car: python3 tools/rally/check.py [pasubio | zugna | marmolada]   (after bake.py, which leaves the final meshes in its cache)
 1 ground clearance, 2 wheels free at full steering and spring travel."""
 import os, sys, math, pickle, tempfile
 import numpy as np
-HERE = os.path.dirname(os.path.abspath(__file__)); ONE = next((a for a in sys.argv[1:] if a in ('pasubio', 'zugna')), ''); sys.path[:0] = [os.path.join(HERE, '../rally1') if ONE else HERE]; import dims as D
+HERE = os.path.dirname(os.path.abspath(__file__)); OWN = dict(pasubio='rally1', zugna='rally1', marmolada='marmolada'); ONE = next((a for a in sys.argv[1:] if a in OWN), ''); sys.path[:0] = [os.path.join(HERE, '..', OWN[ONE]) if ONE else HERE]; import dims as D
 M = pickle.load(open(os.path.join(os.environ.get('RALLY_CACHE', os.path.join(tempfile.gettempdir(), 'rally-bake')), ONE, 'last.pkl'), 'rb')); ok = True; WH, SP = 5, 9; still = {k: m['bone'][:, 0] == 0 for k, m in M.items()}
 y = min(float(m['v'][still[k], 1].min()) for k, m in M.items() if still[k].any()); print('lowest point of the body %.3f m' % y); ok &= y > .045      # the rubber lip in front hangs lowest
 def dense(m, sel, lo, hi, step=.012):

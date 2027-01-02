@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Bakes the inside of the endurance car: python3 tools/lm/cabin_bake.py [--fast]   ->  assets/car/cabin0.bin (parts: cabin.py, shown by js/car/cabin.js). With --gt the one of the GT car: tools/gt/inside.py -> gtcabin0.bin, with --rally the one of the rally car: tools/rally/inside.py -> tremalzocabin0.bin (--rally pasubio or zugna: tools/rally1/inside.py -> pasubiocabin0.bin, zugnacabin0.bin)"""
+"""Bakes the inside of the endurance car: python3 tools/lm/cabin_bake.py [--fast]   ->  assets/car/cabin0.bin (parts: cabin.py, shown by js/car/cabin.js). With --gt the one of the GT car: tools/gt/inside.py -> gtcabin0.bin, with --rally the one of the rally car: tools/rally/inside.py -> tremalzocabin0.bin (--rally pasubio or zugna: tools/rally1/inside.py -> pasubiocabin0.bin, zugnacabin0.bin; --rally marmolada: tools/marmolada/inside.py)"""
 import sys, os, time, hashlib, pickle, tempfile, inspect
-HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[0:1] = [os.path.join(HERE, '../car')]; OF = 'gt' if '--gt' in sys.argv else 'rally' if '--rally' in sys.argv else ''; NAME = OF and next((a for a in sys.argv[1:] if a in ('pasubio', 'zugna')), 'tremalzo' if OF == 'rally' else OF); OF = 'rally1' if NAME in ('pasubio', 'zugna') else OF; sys.path += [os.path.join(HERE, '../' + OF)] * bool(OF) + [HERE]      # tools/car first: "body" is the one of the V10 car
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[0:1] = [os.path.join(HERE, '../car')]; OF = 'gt' if '--gt' in sys.argv else 'rally' if '--rally' in sys.argv else ''; NAME = OF and next((a for a in sys.argv[1:] if a in ('pasubio', 'zugna', 'marmolada')), 'tremalzo' if OF == 'rally' else OF); OF = dict(pasubio='rally1', zugna='rally1', marmolada='marmolada').get(NAME, OF); sys.path += [os.path.join(HERE, '../' + OF)] * bool(OF) + [HERE]      # tools/car first: "body" is the one of the V10 car
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 import pack
@@ -14,7 +14,7 @@ def say(*a): print('%6.1fs' % (time.time() - T0), *a, flush=True)
 text = lambda p: open(os.path.join(HERE, p)).read()
 SRC = {k: inspect.getsource(f) for k, f in C.PARTS.items()}; head = text('cabin.py')
 for q in SRC.values(): head = head.replace(q, '')
-BASE = head + text('../car/geo.py') + ((text('../rally/inside.py') if OF == 'rally1' else '') + text(f'../{OF}/inside.py') + text(f'../{OF}/dims.py') if OF else text('dims.py')); SHAPE = text(f'../{OF}/shape.py') if OF else text('shape.py') if os.path.exists(os.path.join(HERE, 'shape.py')) else ''
+BASE = head + text('../car/geo.py') + ((text('../rally/inside.py') if OF in ('rally1', 'marmolada') else '') + text(f'../{OF}/inside.py') + text(f'../{OF}/dims.py') if OF else text('dims.py')); SHAPE = text(f'../{OF}/shape.py') if OF else text('shape.py') if os.path.exists(os.path.join(HERE, 'shape.py')) else ''
 def make(k):
     """One part, cached by its own source text (and by the shape of the body, if it depends on it)."""
     h = hashlib.sha1((BASE + SRC[k] + ('' if k in C.FIXED else SHAPE)).encode()).hexdigest()[:16]; p = f'{CACHE}/{k}-{h}.pkl'

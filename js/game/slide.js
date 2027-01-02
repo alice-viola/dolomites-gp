@@ -1,4 +1,4 @@
-// How a rally car slides: only for cars with `slide` in their data (the four rally cars), no other vehicle comes here.
+// How a rally car slides: only for cars with `slide` in their data (the five rally cars), no other vehicle comes here.
 // The model is the rally car of the big console racing games on a loose road: it turns its nose into the bend first, then all four wheels pull it to where the nose points, and it comes out of the slide because its path has caught up with the nose.
 // It drives by the rules of all cars. This file counts only from the pull of the handbrake until the slide that it makes is over, see thrown(). Turning the wheel alone never brings the car here, at no speed.
 // The rules of all cars take back what is too much slide by turning the nose to the old path. With a handbrake that made no sense, the car stood across the road, went straight on and stood straight again after it.

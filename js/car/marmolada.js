@@ -2,7 +2,7 @@
 import * as TX from './textures.js';
 import { tex } from './lm.js';
 import { write } from './rally.js';
-const NARROW = '"Avenir Next Condensed","DIN Condensed","Roboto Condensed","Arial Narrow",sans-serif', wh = '#f5f6f4', ink = '#0b0c0e', red = '#d8261c', gold = '#f6b21b';
+const NARROW = '"Avenir Next Condensed","DIN Condensed","Roboto Condensed","Arial Narrow",sans-serif', wh = '#f5f6f4', ink = '#0b0c0e', red = '#d8261c';
 /** The colours of the glacier, as in tools/marmolada/body.py: the three lines above the ridge, the words on the body and on the mountain, the 4. */
 const L = { dusk: '#1590c4', rose: '#62c6e6', sun: '#e5432c', word: '#0a4f78', on: '#eef6fa', hot: '#e5432c' }, NO = '43';
 /** A ridge with its three lines, the sign of the car. */
@@ -22,6 +22,6 @@ export const decals = A => {
   box('wing', (w, h, T) => { T('MARMOLADA', 260, 32, 850, h - 64, L.word, { sx: 1.8 }); T('4', 1150, 26, 110, h - 52, L.hot, { sx: 1.8 }); }); box('deck', (w, h, T) => T('CANEDERLI', 40, 34, w - 80, h - 68, L.word, { font: NARROW, sx: 1.9 }));
   box('fin', (w, h, T) => { peak(g, 40, 20, 260, 140); T('3343 m', 50, 176, 240, 44, L.word, { font: NARROW, sx: 1.6 }); }); box('plate', (w, h, T) => { rr(4, 4, w - 8, h - 8, 12, ink); rr(10, 10, w - 20, h - 20, 8, wh); T('TN·MR 3343', 36, 32, w - 72, h - 64, ink, { font: NARROW, sx: 1.6, weight: 700 }); });
   box('crew', (w, h, T) => { [['R. Ombretta', 18], ['L. Fedaia', 86]].forEach(([n, y]) => { flag(10, y, 46); T(n, 90, y, 440, 46, L.on, { weight: 600, sx: 1.1, align: 0 }); }); });
-  box('perf', (w, h) => { g.fillStyle = '#16171a'; const d = 13; for (let j = 0; j * d * .87 < h; j++) for (let x = (j % 2) * d / 2; x < w; x += d) { g.beginPath(); g.arc(x, j * d * .87 + 5, 3.9, 0, 7); g.fill(); } g.strokeStyle = '#55585c'; g.lineWidth = 5; g.strokeRect(3, 3, w - 6, h - 6); }); box('sun', (w, h) => { g.fillStyle = gold; g.beginPath(); g.arc(w / 2, h / 2, w * .47, 0, 7); g.fill(); g.save(); g.beginPath(); g.arc(w / 2, h / 2, w * .47, 0, 7); g.clip(); g.fillStyle = '#5b1410'; g.beginPath(); [[0, .8], [.3, .5], [.45, .66], [.68, .44], [1, .8], [1, 1], [0, 1]].forEach(([a, b]) => g.lineTo(a * w, b * h)); g.fill(); g.restore(); });
+  box('perf', (w, h) => { g.fillStyle = '#16171a'; const d = 13; for (let j = 0; j * d * .87 < h; j++) for (let x = (j % 2) * d / 2; x < w; x += d) { g.beginPath(); g.arc(x, j * d * .87 + 5, 3.9, 0, 7); g.fill(); } g.strokeStyle = '#55585c'; g.lineWidth = 5; g.strokeRect(3, 3, w - 6, h - 6); });
   const t = tex(c, true); t.premultiplyAlpha = true; t.anisotropy = 16; return t;
 };

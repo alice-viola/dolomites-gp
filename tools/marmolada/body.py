@@ -11,7 +11,7 @@ SLOT = dict(snow=('#dfe9ee', 0), rock=('#0a4f78', 0), dusk=('#1590c4', 0), rose=
 SLOT.update(black=('#0b0c0d', 0), film=('#0a0a0c', .5), satin=('#121316', 1), strip=('#17181b', 1), inner=('#0b0b0c', 1), edge=('#08080a', 1), mesh=('#b9bcbe', 0), helmsep=('#ffffff', 0), glass=('#000000', 0), lens=('#ffffff', 0), grille=('#000000', 0), intake=('#000000', 0), blink=('#d9822b', 0), vent=('#000000', 0), side=('#000000', 0), louvre=('#000000', 0), corner=('#000000', 0), tail=('#ff0000', 0))
 AWAY = ('glass', 'lens', 'grille', 'intake', 'blink', 'vent', 'side', 'louvre', 'corner', 'tail'); BASE = 'snow'
 CL.PAL = {k: i for i, k in enumerate(SLOT)}; CL.PART = dict(skin=0, wing=1)
-CL.ATLAS = dict(doorL=[4, 4, 1000, 440], doorR=[4, 452, 1000, 440], hood=[1012, 4, 1000, 420], band=[1012, 432, 1000, 120], fend=[1012, 560, 640, 110], quarter=[1012, 678, 640, 110], tail=[1012, 796, 1000, 96], wing=[4, 900, 1500, 170], sill=[4, 1078, 1300, 84], lip=[4, 1170, 800, 130], stack=[812, 1170, 400, 420], crew=[1220, 1170, 560, 150], fin=[1660, 560, 340, 228], roof=[1512, 900, 500, 260], plate=[1220, 1328, 520, 130], perf=[4, 1600, 2040, 120], deck=[4, 1310, 800, 180], sun=[1220, 1466, 128, 128], skirt=[1360, 1466, 380, 128])
+CL.ATLAS = dict(doorL=[4, 4, 1000, 440], doorR=[4, 452, 1000, 440], hood=[1012, 4, 1000, 420], band=[1012, 432, 1000, 120], fend=[1012, 560, 640, 110], quarter=[1012, 678, 640, 110], tail=[1012, 796, 1000, 96], wing=[4, 900, 1500, 170], sill=[4, 1078, 1300, 84], lip=[4, 1170, 800, 130], stack=[812, 1170, 400, 420], crew=[1220, 1170, 560, 150], fin=[1660, 560, 340, 228], roof=[1512, 900, 500, 260], plate=[1220, 1328, 520, 130], perf=[4, 1600, 2040, 120], deck=[4, 1310, 800, 180], skirt=[1360, 1466, 380, 128])
 vec_holes = vec(S.holes); deep = lambda P: -pts(S.WHOLE)(P) - .012                     # inside of the wheel arches
 flat3 = lambda a, b: (lambda P: np.stack([a(P), b(P)], 1))
 flank, plan, face = flat3(Z, Y), flat3(X, Z), flat3(X, Y)
@@ -20,7 +20,7 @@ def area(at_, p, r, *masks):
 def even(p, r, at_, *masks):
     """The same for an outline that crosses the middle: given from the middle outwards and back."""
     return area(at_, list(p) + [(-x, y) for x, y in p[-2:0:-1]], r, *masks)
-up = lambda y: (lambda P: Y(P) - y); front_ = lambda z: (lambda P: z - Z(P)); back_ = lambda z: (lambda P: Z(P) - z); out = lambda x: (lambda P: X(P) - x); below = lambda y: (lambda P: y - Y(P)); within = lambda x: (lambda P: x - X(P))
+up = lambda y: (lambda P: Y(P) - y); front_ = lambda z: (lambda P: z - Z(P)); back_ = lambda z: (lambda P: Z(P) - z); out = lambda x: (lambda P: X(P) - x); below = lambda y: (lambda P: y - Y(P))
 lin = lambda *p: (lambda z, q=np.array(p, float): np.interp(z, q[:, 0], q[:, 1]))
 # ---- glass
 SCREEN = [(0, -.652), (.35, -.628), (.680, -.548), (.540, -.100), (.50, -.086), (.25, -.108), (0, -.118)]

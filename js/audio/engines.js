@@ -177,6 +177,15 @@ export const ENGINES = {
     },
   },
 };
+// ---- the rally car of the eighties: 2.11 litre turbocharged inline five, 79.5 x 85 mm, 476 hp, limiter at 8,400 rpm. One cylinder every 144 degrees (1 2 4 5 3), all into one pipe and one large turbine: orders 2.5 and 5 instead of 2 and 4, and because two strokes always overlap in part, the half orders 0.5 to 2 between them beat. That is the warble of a five. Over it the whistle of the turbine, which comes late and dies away slowly, and the bangs when the throttle closes
+ENGINES.turbo5 = { ...ENGINES.turbo4, banks: 1, per: 5, fires: [0, 1440, 5760, 2880, 4320],
+  crank: 42.5, rod: 144, vc: 1 / 6.5, evo: 1160, evd: 2720, ivo: 2100, ivd: 2760, swept: 4.22e-4, port: 1.45e-3, throat: 1.6e-3, runner: .30,
+  spread: [.13, -.09, .05, -.12, .06], skew: [12, -14, 9, -10, 6], reach: [-.020, .012, .030, .008, -.024], seat: [0, 1, 2, 3, 4], seats: 5, side: [1, -1, 1, -1, 1],
+  box: [[112, 2, .5], [196, 3, .4], [318, 3, .5], [455, 3, .5], [640, 3, .6], [905, 3, -.6], [1290, 3, .4], [1760, 3, -.4], [2350, 2.5, .3], [2950, 2.5, .3]],
+  k: { ...ENGINES.turbo4.k, steep: .96, smear: 2700, uneven: 1.6, scatter: 1, pop: .9, whine: 1.4, tail: 1.05, turb: .10 }, calm: [1900, 3000], ve: [2200, 6200], up: [3600, 7200], turbo: { rev: [3000, 5600], held: .35, tone: [2400, 7600], up: .30, down: 1.1, level: .038, dump: .07 }, miss: .38, lull: .8, head: .035, rise: 1100, views: { ...ENGINES.turbo4.views, cockpit: { ...ENGINES.turbo4.views.cockpit, mech: .36, body: .38 } },
+  shake: [8400, .3, .7], teeth: [44, 88, 30, 15], mesh: [10.6, 10.6, 13.1, 15.8, 18.2, 20.4, 22.6], roll: 1.96, idle: 1300, over: 2800, low: [2600, 1700], torque: 480, crack: 3900, gap: .09, bangs: 1, boom: 1.2, scale: 19250 / 8400, form: [640, 1.2, 1250], pres: [2400, 1], deep: 3, firm: 2, open: .5, lag: .06,
+  level: [[0, -40], [800, -31], [1300, -28], [2200, -25], [3200, -21], [4200, -17.4], [5200, -14.9], [6200, -13], [7200, -11.7], [8300, -10.7], [8800, -10.5]]
+};
 // ---- the two cars of the highest rally class: the same kind of four with a wider restrictor, 450 and 430 Nm, limiter at 8,500 rpm. motor: the electric motor of the hybrid one, heard only when the game sends it: its tone in Hz per m/s on the road, loudness when it pushes and when it charges. rise: how quickly a bang rises (Hz)
 ENGINES.rally1 = { ...ENGINES.turbo4,
   k: { ...ENGINES.turbo4.k, pop: .8, steep: .87, whine: 3.4 }, calm: [2300, 3500], ve: [2000, 5600], up: [3600, 7200], turbo: { rev: [2000, 4700], held: .68, tone: [2900, 8300], up: .20, down: 1, level: .032, dump: .10 },

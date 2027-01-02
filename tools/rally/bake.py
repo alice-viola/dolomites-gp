@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Bakes a rally car: python3 tools/rally/bake.py [pasubio | zugna] [--fast]   ->  assets/car/tremalzo0.bin (the car), tremalzo1.bin (ghost); with a name one of the two cars of tools/rally1 -> pasubio0.bin, pasubio1.bin. Driver, wheel and lever have their own baker (tools/lm/cabin_bake.py --rally [name])"""
+"""Bakes a rally car: python3 tools/rally/bake.py [pasubio | zugna | marmolada] [--fast]   ->  assets/car/tremalzo0.bin (the car), tremalzo1.bin (ghost); with a name one of the two cars of tools/rally1 or the one of tools/marmolada -> pasubio0.bin, pasubio1.bin. Driver, wheel and lever have their own baker (tools/lm/cabin_bake.py --rally [name])"""
 import os, sys, time, hashlib, pickle, tempfile
-ONE = next((a for a in sys.argv[1:] if a in ('pasubio', 'zugna')), ''); NAME = ONE or 'tremalzo'
-HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [os.path.join(HERE, '../rally1')] * bool(ONE) + [HERE, os.path.join(HERE, '../car')]; OUT = os.environ.get('RALLY_OUT', os.path.join(HERE, '../../assets/car'))
+OWN = dict(pasubio='rally1', zugna='rally1', marmolada='marmolada'); ONE = next((a for a in sys.argv[1:] if a in OWN), ''); NAME = ONE or 'tremalzo'
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [os.path.join(HERE, '..', OWN.get(ONE, ''))] * bool(ONE) + [HERE, os.path.join(HERE, '../car')]; OUT = os.environ.get('RALLY_OUT', os.path.join(HERE, '../../assets/car'))
 import body as BD, pack, trim, geo, livery as CL
 if ONE: import parts1 as PT
 else: import parts as PT
@@ -69,14 +69,14 @@ def ghost():
     out = [(half(m), 0, True)]; col = lambda q, n: (setattr(q, 'at', {}), setattr(q, 'fa', {}), q.set('ci', float(I[n])), q)[-1]; q = lambda P, n, place, t=.010, two=True: out.append((col(plate(outline([(a, c, 0) for a, c in P], 0, 9), t, place, 9., 1), n), 0, two)); b = lambda x0, x1, y0, y1, z0, z1, n, two=True: out.append((col(geo.box(x1 - x0, y1 - y0, z1 - z0, .002, 0).xf(T4(((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))), n), 0, two))
     if ONE: PT.coarse(q, b, out, col)
     else: small(q, b, out)
-    f = PT.SIZE[2] * .955; r = np.array([.05, .12, .231]); W = [(PT.tyre(20, 1), 'tyre'), (lathe([(.2450, f - .004), (.2430, f + .005), (.2270, f - .006), (.2160, f - .09)], 18), 'rim'), (lathe([(.2160, f - .09), (0, f - .09)], 18), 'dark')]; k_ = 1.5 if ONE and not D.HY else 1.
-    for i in range(PT.NS): a = 2 * math.pi * i / PT.NS + .157; P = np.stack([f - .010 - PT.ARM(r), np.sin(a) * r, np.cos(a) * r], 1); t = np.stack([0 * r, np.cos(a) + 0 * r, -np.sin(a) + 0 * r], 1) * (np.array([.022, .012, .022]) * (k_ if PT.NS != 15 else .7))[:, None]; W.append((grid(np.stack([P - t, P + t])), 'rim'))
+    f = PT.SIZE[2] * .955; r = np.array([.05, .12, .231]); W = PT.coarse_wheel() if hasattr(PT, 'coarse_wheel') else [(PT.tyre(20, 1), 'tyre'), (lathe([(.2450, f - .004), (.2430, f + .005), (.2270, f - .006), (.2160, f - .09)], 18), 'rim'), (lathe([(.2160, f - .09), (0, f - .09)], 18), 'dark')]; k_ = 1.5 if ONE and not D.HY else 1.
+    for i in range(0 if hasattr(PT, 'coarse_wheel') else PT.NS): a = 2 * math.pi * i / PT.NS + .157; P = np.stack([f - .010 - PT.ARM(r), np.sin(a) * r, np.cos(a) * r], 1); t = np.stack([0 * r, np.cos(a) + 0 * r, -np.sin(a) + 0 * r], 1) * (np.array([.022, .012, .022]) * (k_ if PT.NS != 15 else .7))[:, None]; W.append((grid(np.stack([P - t, P + t])), 'rim'))
     for k in range(4):
         K = T4((D.TF / 2, D.RF, D.ZF if k < 2 else D.ZR))
         for m, n in W: m = m.xf(K); out.append((col(m if k % 2 else m.mirror(), n), PT.WH + k, False))
     return out
 H = []
-for m, b, two in cached('ghost', (*getattr(BD, 'SRC', ('shape.py', 'body.py')), 'parts.py', 'bake.py', '../car/geo.py', '../car/livery.py', *(('../rally1/parts1.py',) if ONE else ())), ghost):
+for m, b, two in cached('ghost', (*getattr(BD, 'SRC', ('shape.py', 'body.py')), 'parts.py', 'bake.py', '../car/geo.py', '../car/livery.py', *((f'../{OWN[ONE]}/parts1.py',) if ONE else ())), ghost):
     for x in (m, m.mirror()) if two else (m,): H.append(bone(x.copy(), b)); H[-1].fa = {}; H[-1].at = {k: a for k, a in H[-1].at.items() if k in ('ci', 'bone')}
 g = join(H); g.at['ci'] = np.round(g.at['ci']); g.at['pl'] = np.array([m[2] for m in MATS])[g.at['ci'][:, 0].astype(int)][:, None]; g.at['ao'] = shade(g, [g], 160)[:, None]
 save(NAME + '1.bin', dict(body=g), KEEP, palette=[m[1] for m in MATS], metal=[m[3] for m in MATS])
